@@ -27,7 +27,7 @@ Copy this file to `docs/sessions/<date>-<slice>-<n>.md`. The coding agent writes
 | Model and context (from `docs/STACK.md`) | |
 | Commit before, commit after | |
 | Score before, after (locked tests passing) | |
-| Tokens in, out (`opencode stats`) | |
+| Tokens in, out (`opencode stats --project . --models`) | |
 | Tool calls, failed tool calls | |
 | Typical generation speed (tok/s) | |
 | Why it ended | finished / stuck / time limit / crash |

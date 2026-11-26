@@ -14,7 +14,7 @@ session.
 | Context length | 32768 tokens | TBD | 64K is an open question (`docs/OPEN_QUESTIONS.md`, Q3) |
 | Sampling | LM Studio's defaults for the model | TBD | record any change here |
 | Generation speed | TBD tok/s (one chat reply, as LM Studio reports it) | TBD | |
-| Harness | OpenCode TBD | TBD | config: `opencode.json` (locked) |
+| Harness | OpenCode V2, version TBD | TBD | config: `opencode.json` (locked), written for V2 |
 | Commit trailer | `Model: local-qwen3.8-27b` | | how commits by the agent are counted |
 
 ## Machines and network

@@ -35,8 +35,8 @@ reviewing model keep it; the coding agent doesn't edit it.
 | Score per run (passed, failed, skipped, per tier) | `docs/metrics/score.csv` | `make score` |
 | Tests that have ever passed | `docs/metrics/ratchet.txt` | `make score-update` |
 | Each session: plan, result, measurements, verdict | `docs/sessions/<date>-<slice>-<n>.md` | the agent (plan, result); the owner or the reviewing model (the rest) |
-| The session transcript | `docs/sessions/exports/<session id>.json` | `opencode export <id> --sanitize` |
-| Tokens and tool calls | the session file's "Measurements" | `opencode stats` |
+| The session transcript | `docs/sessions/exports/<session id>.json` | `opencode session export <id> --sanitize` |
+| Tokens and tool calls | the session file's "Measurements" | `opencode stats --project . --models` |
 | Interventions | `docs/INTERVENTIONS.md` | the owner or the reviewing model |
 | Who wrote each commit | commit trailers: `Model: local-qwen3.8-27b` (the agent), `Co-Authored-By: Claude ...` (the reviewing model), none (the owner) | everyone |
 | Manual UX results | `docs/UX-TESTS.md` and `docs/screenshots/` | the owner |
@@ -69,7 +69,7 @@ Each failing test at the end of a session, and each intervention, gets one main 
    prompt is not an intervention; typing anything that changes what it does is.
 3. Stop when the agent ends, when it has looped for about 15 minutes without progress, or after
    2 hours. Record which.
-4. After: `make score`, `opencode stats`, `opencode export <id> --sanitize`, then fill in
+4. After: `make score`, `opencode stats --project . --models`, `opencode session export <id> --sanitize`, then fill in
    "Measurements" and "Verdict" in the session file and add any interventions.
 5. Review the diff before the next session (the reviewing model may do this). A problem found in
    review and fixed by someone other than the agent is an intervention.

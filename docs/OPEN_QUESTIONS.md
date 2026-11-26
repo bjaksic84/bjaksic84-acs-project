@@ -33,7 +33,7 @@ OpenCode's current (V2) configuration: `providers`, `permissions` rules with
 `action`/`resource`/`effect`, last match wins. Check that OpenCode starts with it, that an edit
 under `tests/` is refused, and that `{env:...}` works in `baseURL`.
 
-**Q8. What do `opencode stats` and `opencode export` record?** (owner, after the smoke session)
+**Q8. What do `opencode stats` and `opencode session export` record?** (owner, after the first S0 session)
 Tokens, tool calls, timings? This decides which "Measurements" fields are automatic.
 
 ## Answered
