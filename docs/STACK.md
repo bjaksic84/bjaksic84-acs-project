@@ -24,8 +24,8 @@ session.
 | Model host | The owner's Windows gaming PC, AMD Radeon RX 7800 XT (16 GiB VRAM) | runs LM Studio only |
 | Workstation | The owner's Mac (arm64) | runs OpenCode, Go, git and the tests |
 | Link | Tailscale: `tailscale serve --bg 1234` on the PC, HTTPS inside the tailnet only | LM Studio listens on the PC's loopback only |
-| Endpoint | `LM_BASE_URL` = `https://<pc-name>.<tailnet>.ts.net/v1` | kept out of the repository (`opencode.json` reads it from the environment) |
-| Token | `LM_API_TOKEN`, an LM Studio API token named `flagwire-mac`, stored in Bitwarden, entered with `read -rs` | never committed or logged |
+| Endpoint | `https://<pc-name>.<tailnet>.ts.net/v1` | in the owner's global OpenCode config, `~/.config/opencode/opencode.json`, as provider `lmstudio-pc`; kept out of the repository (D-015). `LM_BASE_URL` holds it for curl checks |
+| Token | `LM_API_TOKEN`, an LM Studio API token named `flagwire-mac`, stored in Bitwarden and the Mac's Keychain, read by `~/.zshrc` | never committed or logged; the provider takes it through `env` |
 
 ## Reviewing model (spec, tests, reviews; no `src/` except logged interventions)
 

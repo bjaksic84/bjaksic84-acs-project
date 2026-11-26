@@ -100,3 +100,13 @@ provider only for models it discovers itself. `opencode.json` now declares a cus
 `lmstudio-pc`, with the OpenAI-compatible package, the endpoint, the credential and the model
 together, as the docs show for a server of your own.
 
+## D-015 The provider lives in the owner's global OpenCode config (2026-11-26)
+
+With `"baseURL": "{env:LM_BASE_URL}"` in the repository's `opencode.json`, OpenCode still started
+the model without an address, while the same provider with the address typed out worked. So the
+`lmstudio-pc` provider (D-014), with the address typed out and the token taken from
+`LM_API_TOKEN` through `env`, is in `~/.config/opencode/opencode.json` on the owner's Mac, and the
+repository's `opencode.json` keeps only the model choice and the permissions. The tailnet's name
+stays out of this public repository. Global and repository configs merge; the repository's wins
+where both set the same field, which is why the provider is defined in one place only.
+
