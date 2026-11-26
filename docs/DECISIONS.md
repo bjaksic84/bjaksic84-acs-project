@@ -110,3 +110,14 @@ repository's `opencode.json` keeps only the model choice and the permissions. Th
 stays out of this public repository. Global and repository configs merge; the repository's wins
 where both set the same field, which is why the provider is defined in one place only.
 
+## D-016 The KV cache is quantised to Q8_0 (2026-11-26)
+
+At 64K with a 16-bit cache the model needed more than the card's 16 GB: with other apps open,
+3.0 GB went to shared memory (system RAM, read over PCIe); with them closed, still 1.9 GB. That is
+why long prompts ran at 20 tok/s (D-013). With the K and V caches at Q8_0 the cache is about half
+the size, shared memory stays at the 0.1 to 0.2 GB baseline, and both short prompts and a
+13K-token prompt run at about 30 tok/s. Q8_0 keeps the cache close to full precision; it is a
+pin in `docs/STACK.md`, and a suspect if late, long-context answers in sessions go wrong.
+Other GPU apps on the PC stay closed during sessions, since anything using video memory pushes
+the cache out again.
+

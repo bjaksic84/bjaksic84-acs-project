@@ -11,9 +11,12 @@ session.
 |---|---|---|---|
 | Model | Qwen3.8 27B, GSQ RCO quantisation, IQ3_S GGUF (12.70 GB), from `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF` | 2026-11-26 | LM Studio model identifier: `qwen3.8-27b-gsq-rco`. LM Studio also loads the BF16 vision projector (`mmproj`) |
 | Model server | LM Studio TBD, llama.cpp runtime TBD (Vulkan) | TBD | full GPU offload; Require Authentication on; Serve on Local Network off |
-| Context length | 65536 tokens | 2026-11-26 | 14.9 of 16 GB dedicated GPU memory used with it loaded (D-013) |
+| Context length | 65536 tokens | 2026-11-26 | D-013 |
+| KV cache | K and V quantised to Q8_0; offload KV cache to GPU memory on; unified KV cache on | 2026-11-26 | without it, 64K spilled 2 to 3 GB into shared memory (D-016) |
+| Load settings | full GPU offload; max concurrent predictions 1 | 2026-11-26 | checked at every load (the guide's part H) |
+| GPU memory | with the model loaded: 15.0 of 16 GB dedicated, 0.2 GB shared; with nothing loaded and other apps closed: 0.7 GB dedicated, 0.1 GB shared | 2026-11-26 | other GPU apps on the PC stay closed during sessions |
 | Sampling | LM Studio's defaults for the model | 2026-11-26 | record any change here. Reasoning is kept between turns (the chat template's default) |
-| Generation speed | about 30 tok/s on short prompts at 32K and 64K; on a 13K-token prompt (`docs/SPEC.md`), about 30 tok/s at 32K and 20 tok/s at 64K | 2026-11-26 | time to first token about 24 s for that 13K-token prompt, so about 540 tok/s of prompt processing |
+| Generation speed | about 30 tok/s, on short prompts and on a 13K-token prompt (`docs/SPEC.md`), at 64K with the Q8_0 cache | 2026-11-26 | time to first token about 24 s for that 13K-token prompt, so about 540 tok/s of prompt processing. Before the Q8_0 cache: 20 tok/s on the long prompt (D-016) |
 | Harness | OpenCode V2, version TBD | TBD | config: `opencode.json` (locked), written for V2 |
 | Commit trailer | `Model: local-qwen3.8-27b` | | how commits by the agent are counted |
 
@@ -57,3 +60,4 @@ session.
 |---|---|---|
 | 2026-11-09 | First version | |
 | 2026-11-26 | Model identifier, 64K context, measured speeds | Set-up, part B (D-013) |
+| 2026-11-26 | Q8_0 KV cache, load settings, GPU memory | 64K spilled into shared memory (D-016) |

@@ -36,4 +36,5 @@ Tokens, tool calls, timings? This decides which "Measurements" fields are automa
 **Q3. Can the coding set-up use a 64K context?** Yes (2026-11-26, owner measured). At 65536 the
 model uses 14.9 of 16 GB of GPU memory. Short prompts run at about 30 tok/s at either length; a
 13K-token prompt runs at about 30 tok/s at 32K and 20 tok/s at 64K. Chosen: 65536 (D-013,
-`docs/STACK.md`).
+`docs/STACK.md`). The slowdown was the cache spilling into shared memory; with a Q8_0 KV cache
+and other GPU apps closed, everything fits and the long prompt runs at about 30 tok/s too (D-016).
