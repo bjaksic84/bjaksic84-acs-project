@@ -9,11 +9,11 @@ session.
 
 | Part | Pin | Since | Notes |
 |---|---|---|---|
-| Model | Qwen3.8 27B, GSQ RCO quantisation, IQ3_S GGUF (12.70 GB) | TBD | LM Studio model identifier: TBD |
+| Model | Qwen3.8 27B, GSQ RCO quantisation, IQ3_S GGUF (12.70 GB), from `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF` | 2026-11-26 | LM Studio model identifier: `qwen3.8-27b-gsq-rco`. LM Studio also loads the BF16 vision projector (`mmproj`) |
 | Model server | LM Studio TBD, llama.cpp runtime TBD (Vulkan) | TBD | full GPU offload; Require Authentication on; Serve on Local Network off |
-| Context length | 32768 tokens | TBD | 64K is an open question (`docs/OPEN_QUESTIONS.md`, Q3) |
-| Sampling | LM Studio's defaults for the model | TBD | record any change here |
-| Generation speed | TBD tok/s (one chat reply, as LM Studio reports it) | TBD | |
+| Context length | 65536 tokens | 2026-11-26 | 14.9 of 16 GB dedicated GPU memory used with it loaded (D-013) |
+| Sampling | LM Studio's defaults for the model | 2026-11-26 | record any change here. Reasoning is kept between turns (the chat template's default) |
+| Generation speed | about 30 tok/s on short prompts at 32K and 64K; on a 13K-token prompt (`docs/SPEC.md`), about 30 tok/s at 32K and 20 tok/s at 64K | 2026-11-26 | time to first token about 24 s for that 13K-token prompt, so about 540 tok/s of prompt processing |
 | Harness | OpenCode V2, version TBD | TBD | config: `opencode.json` (locked), written for V2 |
 | Commit trailer | `Model: local-qwen3.8-27b` | | how commits by the agent are counted |
 
@@ -56,3 +56,4 @@ session.
 | Date | What changed | Why |
 |---|---|---|
 | 2026-11-09 | First version | |
+| 2026-11-26 | Model identifier, 64K context, measured speeds | Set-up, part B (D-013) |

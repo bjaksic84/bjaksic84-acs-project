@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "lmstudio/MODEL_ID_FROM_SETUP",
+  "model": "lmstudio/qwen3.8-27b-gsq-rco",
   "providers": {
     "lmstudio": {
       "settings": {
@@ -8,9 +8,9 @@
         "apiKey": "{env:LM_API_TOKEN}"
       },
       "models": {
-        "MODEL_ID_FROM_SETUP": {
+        "qwen3.8-27b-gsq-rco": {
           "name": "Qwen3.8 27B (local, LM Studio)",
-          "limit": { "context": 32768, "output": 8192 }
+          "limit": { "context": 65536, "output": 8192 }
         }
       }
     }

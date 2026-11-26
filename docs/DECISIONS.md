@@ -81,3 +81,12 @@ frontier model through Claude Code on the owner's subscription, on a throwaway b
 Apps that already use a flag vendor often don't type-check in a fresh checkout (private modules,
 missing `go.sum`). Detection by import path and method name works anyway. Unleash's docs show both
 `unleash-go-sdk/v5` and `/v6` in use in 2026.
+
+## D-013 The coding model runs with a 64K context (2026-11-26)
+
+Measured on the owner's PC: at 65536 tokens the model fits on the GPU with 1.1 GB to spare, and
+short prompts keep about 30 tok/s, but a 13K-token prompt drops from about 30 tok/s (at 32K) to
+about 20. 64K is chosen anyway: an OpenCode session holds OpenCode's own instructions, the slice's
+docs and tests, source files, test output and the model's kept reasoning, and at 32K it would have
+to compact after a few rounds. The speed cost is a finding for the report, not a reason to stay
+at 32K.

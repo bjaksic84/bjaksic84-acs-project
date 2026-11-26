@@ -13,11 +13,6 @@ the demo script (UX tests U13 to U15).
 real pull request to Glas that EloRSL reviews. A real one also needs Glas's own rules: a
 `LICENSES.md` entry for the OpenFeature SDK, and its `make check`. Blocks: S19, U15.
 
-**Q3. Can the coding set-up use a 64K context?** (owner, measured) The model runs at 32K now.
-OpenCode's own instructions take a large share of that. Measure LM Studio at 65536 with full GPU
-offload: does it fit in 16 GiB, and how fast is it? Blocks: nothing; changes `docs/STACK.md` and
-`opencode.json` if yes.
-
 **Q4. The GitHub OAuth app for the device flow.** (owner) `auth login github` needs an OAuth app
 with device flow enabled; its client id goes in `DECISIONS.md` and becomes the default. Tests use
 a fake GitHub, so this blocks only the real UX test (U11) and the demo.
@@ -38,4 +33,7 @@ Tokens, tool calls, timings? This decides which "Measurements" fields are automa
 
 ## Answered
 
-None yet.
+**Q3. Can the coding set-up use a 64K context?** Yes (2026-11-26, owner measured). At 65536 the
+model uses 14.9 of 16 GB of GPU memory. Short prompts run at about 30 tok/s at either length; a
+13K-token prompt runs at about 30 tok/s at 32K and 20 tok/s at 64K. Chosen: 65536 (D-013,
+`docs/STACK.md`).
