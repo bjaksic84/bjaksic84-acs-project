@@ -90,3 +90,13 @@ about 20. 64K is chosen anyway: an OpenCode session holds OpenCode's own instruc
 docs and tests, source files, test output and the model's kept reasoning, and at 32K it would have
 to compact after a few rounds. The speed cost is a finding for the report, not a reason to stay
 at 32K.
+
+## D-014 OpenCode reaches LM Studio as a custom OpenAI-compatible provider (2026-11-26)
+
+With the model declared under OpenCode V2's built-in `lmstudio` provider and the server's address
+in `settings.baseURL`, OpenCode listed the model but failed to start it: "Route.model
+(openai-compatible-chat) requires an endpoint baseURL". OpenCode's docs describe the built-in
+provider only for models it discovers itself. `opencode.json` now declares a custom provider,
+`lmstudio-pc`, with the OpenAI-compatible package, the endpoint, the credential and the model
+together, as the docs show for a server of your own.
+

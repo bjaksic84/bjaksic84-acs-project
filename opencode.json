@@ -1,8 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "lmstudio/qwen3.8-27b-gsq-rco",
+  "model": "lmstudio-pc/qwen3.8-27b-gsq-rco",
   "providers": {
-    "lmstudio": {
+    "lmstudio-pc": {
+      "name": "LM Studio on the PC",
+      "env": ["LM_API_TOKEN"],
+      "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "{env:LM_BASE_URL}",
         "apiKey": "{env:LM_API_TOKEN}"
