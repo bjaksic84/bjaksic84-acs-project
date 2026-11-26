@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-11-09.
+Updated 2026-11-26.
 
 ## Current slice
 
@@ -16,12 +16,13 @@ prints the table; `docs/metrics/score.csv` keeps the history.
 - 2026-11-09: the seed pack, written before any code: the spec, the plan, the locked acceptance
   suite (59 scripts, fixtures, golden files), the agent instructions and permissions, the
   Makefiles, CI and these docs. Written by Claude Opus 5.5 with the owner (`docs/AI-USE.md`).
+- 2026-11-26: set-up finished. LM Studio 0.4.29 serves Qwen3.8 27B (IQ3_S) at 64K with a Q8_0
+  KV cache to OpenCode V2 on the Mac over Tailscale; pins in `docs/STACK.md`, decisions D-013
+  to D-017, Q2, Q3, Q6 and Q7 answered.
 
 ## Next
 
-1. Owner: finish the set-up (LM Studio, Tailscale, OpenCode) and fill in the TBD fields in
-   `docs/STACK.md` and the model id in `opencode.json`.
-2. Owner: `make hooks`, then a smoke session on S0 with the standard prompt.
+S0, the first coding session (`docs/PLAN.md`).
 
 ## Blocked
 

@@ -42,5 +42,5 @@ HashiCorp MPL-2.0 modules) are used by its own tests and are not compiled into a
 |---|---|---|---|
 | flagd (`ghcr.io/open-feature/flagd`) | v0.18.2 | Apache-2.0 | the flag server in the demo |
 | OpenCode | see `docs/STACK.md` | MIT (to check at the pinned version) | the coding agent's harness |
-| LM Studio | see `docs/STACK.md` | proprietary (terms to check) | serves the local model; not shipped |
-| Qwen3.8 27B weights | see `docs/STACK.md` | to check (must allow this use) | the coding model; not shipped |
+| LM Studio | 0.4.29 | proprietary (terms to check) | serves the local model; not shipped |
+| Qwen3.8 27B weights, GSQ RCO IQ3_S quantisation (`ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF`) | see `docs/STACK.md` | Apache-2.0: the quantised weights inherit the base model's licence (their model card); Qwen3.8-27B is Apache-2.0 ([eWeek](https://www.eweek.com/news/alibaba-qwen3-8-27b-license-apac-china/), [NVIDIA's catalog](https://catalog.ngc.nvidia.com/orgs/nim/qwen/models/qwen3.8-27b/)). Checked 2026-11-26 | the coding model; not shipped. The GSQ-RCO tooling has its own repository licence and isn't used here |

@@ -121,3 +121,11 @@ pin in `docs/STACK.md`, and a suspect if late, long-context answers in sessions 
 Other GPU apps on the PC stay closed during sessions, since anything using video memory pushes
 the cache out again.
 
+## D-017 Glas gets a draft pull request, reviewed by EloRSL (2026-11-26)
+
+The demo's pull request goes to Glas itself, as a draft. EloRSL reviews it as every
+Glas pull request is reviewed, and it is merged only if both owners want it, after Glas's own assignment
+deadlines. Glas's rules apply to it: a `LICENSES.md` entry for the OpenFeature Go SDK and Glas's
+`make check` passing. A real review is stronger evidence for the demo than a branch nobody reads.
+EloRSL agreed. This answers Q2.
+

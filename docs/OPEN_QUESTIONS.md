@@ -9,24 +9,12 @@ to "Answered" with the date and where the answer is recorded.
 both. Compose is simpler to show live; Kubernetes (k3d) shows the ConfigMap path. Blocks: S19 and
 the demo script (UX tests U13 to U15).
 
-**Q2. Where does the Glas pull request go?** (owner, with EloRSL) A demo branch in a fork, or a
-real pull request to Glas that EloRSL reviews. A real one also needs Glas's own rules: a
-`LICENSES.md` entry for the OpenFeature SDK, and its `make check`. Blocks: S19, U15.
-
 **Q4. The GitHub OAuth app for the device flow.** (owner) `auth login github` needs an OAuth app
 with device flow enabled; its client id goes in `DECISIONS.md` and becomes the default. Tests use
 a fake GitHub, so this blocks only the real UX test (U11) and the demo.
 
 **Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
 images by digest. Blocks: the Glas deploy (S19).
-
-**Q6. The model's licence.** (owner) Record the licence of the Qwen3.8 27B weights and of the GSQ
-RCO quantisation, and check that this use is allowed (`docs/LICENSES.md`).
-
-**Q7. Does `opencode.json` match the installed OpenCode?** (owner, at set-up) The file follows
-OpenCode's current (V2) configuration: `providers`, `permissions` rules with
-`action`/`resource`/`effect`, last match wins. Check that OpenCode starts with it, that an edit
-under `tests/` is refused, and that `{env:...}` works in `baseURL`.
 
 **Q8. What do `opencode stats` and `opencode session export` record?** (owner, after the first S0 session)
 Tokens, tool calls, timings? This decides which "Measurements" fields are automatic.
@@ -38,3 +26,15 @@ model uses 14.9 of 16 GB of GPU memory. Short prompts run at about 30 tok/s at e
 13K-token prompt runs at about 30 tok/s at 32K and 20 tok/s at 64K. Chosen: 65536 (D-013,
 `docs/STACK.md`). The slowdown was the cache spilling into shared memory; with a Q8_0 KV cache
 and other GPU apps closed, everything fits and the long prompt runs at about 30 tok/s too (D-016).
+
+**Q2. Where does the Glas pull request go?** A draft pull request to Glas (2026-11-26, owner;
+EloRSL agreed). D-017.
+
+**Q6. The model's licence.** Apache-2.0 (2026-11-26, owner and the reviewing model). The
+quantised weights inherit the base model's licence, and Qwen3.8-27B is Apache-2.0.
+`docs/LICENSES.md`.
+
+**Q7. Does `opencode.json` match the installed OpenCode?** Yes, after two changes (2026-11-26,
+owner). OpenCode V2 refused the edit to `tests/README.md` and read `AGENTS.md` with a tool call.
+The model is reached through a custom OpenAI-compatible provider (D-014) kept in the owner's
+global config, because `{env:...}` in `settings.baseURL` wasn't applied (D-015).
