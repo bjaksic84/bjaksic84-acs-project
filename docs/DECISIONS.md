@@ -129,3 +129,25 @@ deadlines. Glas's rules apply to it: a `LICENSES.md` entry for the OpenFeature G
 `make check` passing. A real review is stronger evidence for the demo than a branch nobody reads.
 EloRSL agreed. This answers Q2.
 
+## D-018 S0 counts routes from syntax until S3 (2026-11-30)
+
+`cli/standard` runs `scan --dir shop` and expects `Candidates (7)`, so S0 needed some route
+detection, though the S0 card names only the CLI skeleton. The agent added `internal/scan` with a
+syntactic count: every `.HandleFunc` or `.Handle` call whose first argument is a string literal
+shaped like a spec 6.3.2 pattern, whatever the receiver. Its report prints the three headings,
+with Toggles and Flags in use always empty. It is accepted as a placeholder, not as the detection
+spec 6.3 describes. S2 (typed loading, toggles) and S3 (routes, with registrars and route tables)
+replace it, and their reviews check that it is gone.
+
+## D-019 Measurements come from the export and git; the agent's account is checked (2026-11-30)
+
+The sanitised export has every step's timings and token counts (Q8), so the "Measurements" fields
+are computed from it, not read off the OpenCode screen: duration, tokens, tool calls and failures,
+compactions, cut-off responses, waits, and generation speed against context size. It has no
+commands or text. For those, the review uses the owner's copy of the chat, and it checks the code
+itself in git: each commit's tests, the locked files' hashes, CI. The agent's Result is a claim to
+check, not evidence. In S0 its fixes were right but two of its explanations were wrong: it blamed
+Go 1.27 for `CommentGroup.Text` being a method, which it has always been, and said a package doc
+comment isn't in `File.Comments`, which it is. The report quotes the reviewed Verdict, not the
+agent's explanations.
+
