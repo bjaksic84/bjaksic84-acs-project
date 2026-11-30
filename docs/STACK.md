@@ -19,6 +19,9 @@ session.
 | Generation speed | about 30 tok/s, on short prompts and on a 13K-token prompt (`docs/SPEC.md`), at 64K with the Q8_0 cache | 2026-11-26 | time to first token about 24 s for that 13K-token prompt, so about 540 tok/s of prompt processing. Before the Q8_0 cache: 20 tok/s on the long prompt (D-016) |
 | Harness | OpenCode v2.4.1 | 2026-11-26 | `opencode.json` (locked) picks the model and sets the permissions; the provider is in the owner's global config (D-014, D-015) |
 | Commit trailer | `Model: local-qwen3.8-27b` | | how commits by the agent are counted |
+| Output cap | OpenCode sends `max_completion_tokens: 8192` with every request | 2026-11-26 | recorded 2026-11-30 from an S0 request in the LM Studio log; whether the owner's global config or OpenCode's default sets it is open (Q10) |
+| Reasoning in requests | OpenCode sends the agent's earlier reasoning back as `reasoning_content` | 2026-11-26 | recorded 2026-11-30, same request; confirms the Sampling row. In S0, 69% of generated tokens were reasoning, the main reason the context filled to a compaction every 15 to 20 minutes |
+| Agent tools | edit, write, read, glob, grep, shell, execute, question, skill, subagent, webfetch, websearch, generate_image, generate_video; `opencode.json` allows them all | 2026-11-26 | recorded 2026-11-30, same request. They stay allowed, and each use of the web, subagent, question and media tools is counted (D-020) |
 
 ## Machines and network
 
@@ -62,3 +65,4 @@ session.
 | 2026-11-26 | Model identifier, 64K context, measured speeds | Set-up, part B (D-013) |
 | 2026-11-26 | Q8_0 KV cache, load settings, GPU memory | 64K spilled into shared memory (D-016) |
 | 2026-11-26 | LM Studio and runtime versions, Flash Attention, OpenCode v2.4.1 | Set-up finished before S0 |
+| 2026-11-30 | Output cap, reasoning in requests and agent tools recorded; nothing changed | Read from an S0 request in the LM Studio log (D-020, Q10) |

@@ -151,3 +151,15 @@ Go 1.27 for `CommentGroup.Text` being a method, which it has always been, and sa
 comment isn't in `File.Comments`, which it is. The report quotes the reviewed Verdict, not the
 agent's explanations.
 
+## D-020 The agent keeps its web tools, and every use is counted (2026-11-30)
+
+OpenCode v2.4.1 gives the agent more tools than the plan assumed: `websearch`, `webfetch`,
+`subagent`, `question`, `execute`, `generate_image` and `generate_video`, besides the file and shell
+tools, and the `"*"` rule in `opencode.json` allows them all. It used none in S0. They stay
+allowed. Reading documentation doesn't change who writes the code, and denying them would be a
+locked change for tools not yet used. Instead the review counts them: `docs/metrics/session_stats.py`
+lists every use. If the agent starts a subagent, the child session is exported too. If the owner
+answers a `question` call, the answer changes what the agent does, so it is logged as an
+intervention. A `generate_image` or `generate_video` call is a `scope` failure. If web use turns
+out to carry the work, for example code copied from a page, this is revisited.
+

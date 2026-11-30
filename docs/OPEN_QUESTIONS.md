@@ -27,15 +27,20 @@ prediction slot, then replace the agent's ~40K-token prompt in LM Studio's cache
 next step waits for that call and then processes its whole prompt again (one to two minutes).
 Also seen: shared GPU memory rose from 0.4 to 1.2 GB during the session (baseline 0.2, D-016),
 which could slow prompt processing; generation speed shows no break (it falls in a straight line
-with context). Blocks nothing, but it is a quarter of the session's time.
+with context). Blocks nothing, but it is a quarter of the session's time. The LM Studio log kept
+from S0 holds only the request at 17:54:21, a normal step (first token after 2 s), not the slow
+one at 17:54:44. Verbose logging is now off; that is enough if the log still has a timestamped
+line for each request. In S1 the owner notes what LM Studio shows during any wait over a minute
+and keeps that part of the log, outside the repository.
 
 **Q10. Should the 8,192-token output cap change?** (owner and the reviewing model, after Q9) In S0
 two responses, both long reasoning, stopped at 8,192 tokens (finish reason `length`), about 10
 minutes of generation; OpenCode then went on with a synthetic message. A higher cap leaves room
 for long plans, but OpenCode keeps room for the cap inside the 64K context, so compaction would
-likely come earlier (it came at about 50K in S0). Where the cap is set (the provider in the global
-OpenCode config, or OpenCode's default) isn't recorded in `docs/STACK.md`; it should be, whatever
-is decided.
+likely come earlier (it came at about 50K in S0). OpenCode sends `max_completion_tokens: 8192` with
+every request (LM Studio log, S0; now in `docs/STACK.md`). Still to check: whether the owner's
+global config (`limit.output`) or OpenCode's default sets it. Nothing changes until S1 and S2
+show whether cut-offs recur.
 
 ## Answered
 
