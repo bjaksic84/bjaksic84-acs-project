@@ -1,15 +1,17 @@
 # Status
 
-Updated 2026-11-26.
+Updated 2026-11-30.
 
 ## Current slice
 
-**S0 Skeleton and CLI** (`docs/PLAN.md`). Tests: `cli`. Nothing in `src/` exists yet.
+**S1 init** (`docs/PLAN.md`). Tests: `init`. S0 is done: all three `cli` tests pass, and
+`src/` has the module, command dispatch, `version`, `help`, exit codes, `--dir`, the
+module/init precondition checks and a minimal syntactic route count for `scan`.
 
 ## Score
 
-0 of 56 locked tests pass (31 tier 1, 25 tier 2); 3 tier 3 drafts aren't counted. `make score`
-prints the table; `docs/metrics/score.csv` keeps the history.
+3 of 56 locked tests pass (tier 1: 3/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+`make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
 
@@ -19,10 +21,15 @@ prints the table; `docs/metrics/score.csv` keeps the history.
 - 2026-11-26: set-up finished. LM Studio 0.4.29 serves Qwen3.8 27B (IQ3_S) at 64K with a Q8_0
   KV cache to OpenCode V2 on the Mac over Tailscale; pins in `docs/STACK.md`, decisions D-013
   to D-017, Q2, Q3, Q6 and Q7 answered.
+- 2026-11-30: S0 done (`docs/sessions/2026-11-30-S0-1.md`). `src/go.mod`, `cmd/flagwire`,
+  command dispatch with per-command flag sets, `version` and `help`, exit codes 0 to 4, the
+  `--dir` flag, module/init precondition checks (exit 4), and a minimal syntactic route count
+  for `scan`. All three `cli` tests pass; score is 3 of 56.
 
 ## Next
 
-S0, the first coding session (`docs/PLAN.md`).
+S1 init (`docs/PLAN.md`): `flagwire.toml`, `flags.json`, `.gitignore`, checks before writing.
+Tests: `init` (3).
 
 ## Blocked
 
