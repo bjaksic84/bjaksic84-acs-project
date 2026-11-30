@@ -9,15 +9,34 @@ import (
 // a function (not a var) so the list can reference handlers that render it.
 func commands() []command {
 	return []command{
-		{name: "init", desc: "initialise flagwire in a Go module", run: notImplemented("init")},
-		{name: "scan", desc: "report toggles, route candidates and flags in use", run: notImplemented("scan")},
-		{name: "propose", desc: "group findings into proposed features", run: notImplemented("propose")},
-		{name: "apply", desc: "apply a proposed feature to the code", run: notImplemented("apply")},
-		{name: "adopt", desc: "adopt an existing toggle as a flag", run: notImplemented("adopt")},
-		{name: "status", desc: "show the state of this module's flags", run: notImplemented("status")},
+		{name: "init", desc: "initialise flagwire in a Go module", flags: registerDir, needsModule: true, run: notImplemented("init")},
+		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: registerDir, needsModule: true, run: notImplemented("scan")},
+		{
+			name:        "propose",
+			desc:        "group findings into proposed features",
+			flags:       proposeFlags,
+			needsModule: true,
+			needsInit:   true,
+			run:         notImplemented("propose"),
+		},
+		{name: "apply", desc: "apply a proposed feature to the code", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("apply")},
+		{name: "adopt", desc: "adopt an existing toggle as a flag", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("adopt")},
+		{name: "status", desc: "show the state of this module's flags", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("status")},
 		{name: "version", desc: "print the version", run: runVersion},
 		{name: "help", desc: "show this help text", run: runHelp},
 	}
+}
+
+// registerDir adds --dir, accepted by every command that reads a module.
+func registerDir(fs *flag.FlagSet) {
+	fs.String("dir", ".", "select the Go module (default: current directory)")
+}
+
+// proposeFlags registers propose's flags. --no-llm is defined from S0 even
+// though the heuristic it selects only exists once propose is implemented.
+func proposeFlags(fs *flag.FlagSet) {
+	registerDir(fs)
+	fs.Bool("no-llm", false, "group findings with the built-in heuristics, without a model")
 }
 
 func runVersion(fs *flag.FlagSet, args []string) int {

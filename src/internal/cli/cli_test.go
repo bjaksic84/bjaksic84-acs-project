@@ -5,6 +5,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,41 @@ func TestHelpListsEveryCommand(t *testing.T) {
 		if !strings.Contains(out, "\n  "+c.name+"  ") {
 			t.Errorf("help does not list %q as '  %s  <desc>'", c.name, c.name)
 		}
+	}
+}
+
+func TestModulePreconditions(t *testing.T) {
+	empty := t.TempDir() // a directory that is not a Go module
+	mod := t.TempDir()   // a Go module that flagwire has not initialised
+	if err := os.WriteFile(filepath.Join(mod, "go.mod"), []byte("module example.com/x\n\ngo 1.27.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name    string
+		args    []string
+		wantErr string // substring of stderr
+	}{
+		{name: "scan outside a module", args: []string{"scan", "--dir", empty}, wantErr: "no go.mod in"},
+		{name: "init outside a module", args: []string{"init", "--dir", empty}, wantErr: "no go.mod in"},
+		{
+			name:    "propose before init",
+			args:    []string{"propose", "--dir", mod, "--no-llm"},
+			wantErr: "flagwire is not initialised in " + mod + "; run flagwire init",
+		},
+		{name: "status before init", args: []string{"status", "--dir", mod}, wantErr: "run flagwire init"},
+		{name: "apply before init", args: []string{"apply", "--dir", mod, "admin"}, wantErr: "run flagwire init"},
+		{name: "adopt before init", args: []string{"adopt", "--dir", mod, "FEATURE_X"}, wantErr: "run flagwire init"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, errOut := capture(t, tc.args)
+			if code != ExitNoModule {
+				t.Fatalf("exit code = %d, want %d (stdout %q, stderr %q)", code, ExitNoModule, out, errOut)
+			}
+			if !strings.Contains(errOut, tc.wantErr) {
+				t.Errorf("stderr = %q, want it to contain %q", errOut, tc.wantErr)
+			}
+		})
 	}
 }
 

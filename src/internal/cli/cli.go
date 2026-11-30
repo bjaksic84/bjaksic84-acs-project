@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -23,10 +24,12 @@ const (
 var Version = "dev"
 
 type command struct {
-	name  string
-	desc  string
-	flags func(fs *flag.FlagSet) // registers the command's flags; nil for none
-	run   func(fs *flag.FlagSet, args []string) int
+	name        string
+	desc        string
+	flags       func(fs *flag.FlagSet) // registers the command's flags; nil for none
+	needsModule bool                   // requires a go.mod in --dir (exit 4 if missing)
+	needsInit   bool                   // additionally requires flagwire init there
+	run         func(fs *flag.FlagSet, args []string) int
 }
 
 // Main dispatches os.Args[1:] and returns the process exit code.
@@ -56,7 +59,34 @@ func Main(args []string) int {
 	if err != nil {
 		return failf(ExitUsage, "%v", err)
 	}
+	if cmd.needsModule {
+		dir := fs.Lookup("dir").Value.String()
+		if err := checkGoMod(dir); err != nil {
+			return failf(ExitNoModule, "%v", err)
+		}
+		if cmd.needsInit {
+			if err := checkInit(dir); err != nil {
+				return failf(ExitNoModule, "%v", err)
+			}
+		}
+	}
 	return cmd.run(fs, pos)
+}
+
+// checkGoMod reports whether dir is the root of a Go module (spec section 4).
+func checkGoMod(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+		return fmt.Errorf("no go.mod in %s", dir)
+	}
+	return nil
+}
+
+// checkInit reports whether flagwire has been initialised in the module at dir.
+func checkInit(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "flagwire.toml")); err != nil {
+		return fmt.Errorf("flagwire is not initialised in %s; run flagwire init", dir)
+	}
+	return nil
 }
 
 // splitFlags parses flags from args in any position relative to the
