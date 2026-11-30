@@ -3,6 +3,8 @@ package cli
 import (
 	"flag"
 	"fmt"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
 
 // commands lists every command available in this build, in help order. It is
@@ -10,7 +12,7 @@ import (
 func commands() []command {
 	return []command{
 		{name: "init", desc: "initialise flagwire in a Go module", flags: registerDir, needsModule: true, run: notImplemented("init")},
-		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: registerDir, needsModule: true, run: notImplemented("scan")},
+		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: registerDir, needsModule: true, run: runScan},
 		{
 			name:        "propose",
 			desc:        "group findings into proposed features",
@@ -37,6 +39,18 @@ func registerDir(fs *flag.FlagSet) {
 func proposeFlags(fs *flag.FlagSet) {
 	registerDir(fs)
 	fs.Bool("no-llm", false, "group findings with the built-in heuristics, without a model")
+}
+
+// runScan prints the scan report for the module at --dir (spec 6.3). In S0
+// only route candidates are detected; toggles and flags in use land later.
+func runScan(fs *flag.FlagSet, args []string) int {
+	dir := fs.Lookup("dir").Value.String()
+	report, err := scan.Report(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	fmt.Print(report)
+	return ExitOK
 }
 
 func runVersion(fs *flag.FlagSet, args []string) int {
