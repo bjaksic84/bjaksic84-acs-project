@@ -2,11 +2,13 @@
 """Measurements for a session file, from a sanitised OpenCode export (D-019).
 
 Usage: python3 docs/metrics/session_stats.py docs/sessions/exports/<id>.json [--utc-offset 1]
+       python3 docs/metrics/session_stats.py <unsanitised export outside the repo> --commands
 
 Prints what the "Measurements" table needs: duration, tokens, tool calls and
-failures, compactions, cut-off responses, long first-token waits, generation
-speed against context size, and uses of the tools D-020 counts. Standard
-library only; runs on Python 3.8 or newer.
+failures, compactions, cut-off responses, long first-token waits and the
+compaction summaries they match (Q9), generation speed against context size,
+and uses of the tools D-020 counts. With --commands, also the agent's shell
+commands (D-022). Standard library only; runs on Python 3.8 or newer.
 """
 import argparse
 import collections
@@ -23,6 +25,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("export")
     ap.add_argument("--utc-offset", type=float, default=1.0, help="hours; 1 for Ljubljana in winter")
+    ap.add_argument("--commands", action="store_true",
+                    help="also list the shell commands (needs an unsanitised export; D-022)")
     args = ap.parse_args()
     tz = dt.timezone(dt.timedelta(hours=args.utc_offset))
 
@@ -88,29 +92,68 @@ def main():
         f"\n          {hms(m['time']['created'])} {m['tokens']['output'] + m['tokens']['reasoning']:,} tokens"
         for m in cut))
 
-    # First-token waits. A long "wait" on a response whose tokens came at normal speed
-    # over the whole step is generation before the first recorded token, not waiting.
-    waits, normal, pts = [], [], []
-    prev_ctx = None
-    for m in steps:
+    def timing(m):
         tm, tk = m["time"], m["tokens"]
         gen = tk["output"] + tk["reasoning"]
         wait = (tm["firstToken"] - tm["created"]) / 1000
         stream = (tm["completed"] - tm["firstToken"]) / 1000
         tool_s = sum((c["time"]["completed"] - c["time"]["ran"]) / 1000
                      for c in m.get("content") or [] if c.get("type") == "tool")
+        return gen, wait, stream - tool_s
+
+    pts = []
+    for m in steps:
+        gen, _, gen_s = timing(m)
+        if gen >= SPEED_MIN_TOKENS and m.get("finish") != "length" and gen_s > 1:
+            pts.append((m["tokens"]["input"], gen / gen_s))
+    median_speed = statistics.median(y for _, y in pts) if pts else 27.0
+
+    # First-token waits. Sometimes OpenCode records the first token late, so part of the
+    # "wait" was generation: whatever the stream couldn't hold at the median speed is
+    # taken off the wait (S0 17:09:26). A wait whose stream ran at a normal speed stays
+    # whole, however long the response (S1 10:49:43).
+    waits, normal = [], []
+    prev_ctx = None
+    for m in steps:
+        tk = m["tokens"]
+        gen, wait, gen_s = timing(m)
+        wait -= max(0.0, gen / median_speed - gen_s)
         new = tk["input"] - prev_ctx if prev_ctx is not None else tk["input"]
         prev_ctx = tk["input"]
-        if wait > WAIT_S and gen / max(1e-9, wait + stream - tool_s) < 15:
-            waits.append((hms(tm["created"]), wait, tk["input"], new))
+        if wait > WAIT_S:
+            waits.append((hms(m["time"]["created"]), wait, tk["input"], new))
         else:
             normal.append(wait)
-        if gen >= SPEED_MIN_TOKENS and m.get("finish") != "length" and stream - tool_s > 1:
-            pts.append((tk["input"], gen / (stream - tool_s)))
     print(f"waits >{WAIT_S}s {len(waits)}, {sum(w for _, w, _, _ in waits) / 60:.1f} min in all; "
           f"median wait of the other steps {statistics.median(normal):.1f} s")
     for when, w, ctx, new in waits:
         print(f"          {when}  {w:.0f} s  context {ctx / 1000:.1f}K  new {new / 1000:.1f}K")
+
+    # Compaction summaries. With compaction.background on (OpenCode 2.3 and later), each
+    # summary is written ahead of time, and with one prediction slot in LM Studio the
+    # agent's next step waits for it (Q9). Match each wait above to a summary here.
+    hid_in = t["input"] - seen_in
+    hid_gen = t["output"] + t["reasoning"] - seen_gen
+    print(f"summaries at {median_speed:.1f} tok/s (compare with the waits):")
+    for m in comps:
+        g = m["tokens"]["output"] + m["tokens"]["reasoning"]
+        print(f"          applied {hms(m['time']['created'])}  in {m['tokens']['input'] / 1000:.1f}K  "
+              f"generated {g:,}  about {g / median_speed:.0f} s")
+    if hid_gen > 0:
+        print(f"          never applied (tokens outside the transcript)  in {hid_in / 1000:.1f}K  "
+              f"generated {hid_gen:,}  about {hid_gen / median_speed:.0f} s")
+
+    if args.commands:
+        print("shell commands (an unsanitised export shows them; a sanitised one doesn't):")
+        for m in steps:
+            for c in m.get("content") or []:
+                if c.get("type") != "tool" or c.get("name") != "shell":
+                    continue
+                state = c.get("state", {})
+                inp = state.get("input") or {}
+                cmd = inp.get("command") or inp.get("cmd") or json.dumps(inp)
+                mark = "" if state.get("status") == "completed" else f"  [{state.get('status')}]"
+                print(f"  {hms(c['time']['created'])}{mark}  {cmd}")
 
     if len(pts) >= 3:
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]

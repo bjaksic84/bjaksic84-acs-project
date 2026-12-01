@@ -36,6 +36,7 @@ reviewing model keep it; the coding agent doesn't edit it.
 | Tests that have ever passed | `docs/metrics/ratchet.txt` | `make score-update` |
 | Each session: plan, result, measurements, verdict | `docs/sessions/<date>-<slice>-<n>.md` | the agent (plan, result); the owner or the reviewing model (the rest) |
 | The session transcript | `docs/sessions/exports/<session id>.json` | `opencode session export <id> --sanitize` |
+| The agent's shell commands | the review chat only, never the repository | `session_stats.py --commands` on an unsanitised export kept outside the repository (D-022) |
 | Tokens, tool calls, timings | the session file's "Measurements" | `docs/metrics/session_stats.py` on the session export (D-019); `opencode stats --project . --models` gives project totals |
 | Interventions | `docs/INTERVENTIONS.md` | the owner or the reviewing model |
 | Who wrote each commit | commit trailers: `Model: local-qwen3.8-27b` (the agent), `Co-Authored-By: Claude ...` (the reviewing model), none (the owner) | everyone |

@@ -22,6 +22,7 @@ session.
 | Output cap | OpenCode sends `max_completion_tokens: 8192` with every request | 2026-11-26 | recorded 2026-11-30 from an S0 request in the LM Studio log; whether the owner's global config or OpenCode's default sets it is open (Q10) |
 | Reasoning in requests | OpenCode sends the agent's earlier reasoning back as `reasoning_content` | 2026-11-26 | recorded 2026-11-30, same request; confirms the Sampling row. In S0, 69% of generated tokens were reasoning, the main reason the context filled to a compaction every 15 to 20 minutes |
 | Agent tools | edit, write, read, glob, grep, shell, execute, question, skill, subagent, webfetch, websearch, generate_image, generate_video; `opencode.json` allows them all | 2026-11-26 | recorded 2026-11-30, same request. They stay allowed, and each use of the web, subagent, question and media tools is counted (D-020) |
+| Compaction | OpenCode's defaults: automatic at 65,536 minus a 16K buffer (49,152 tokens); each summary written in the background from halfway to that threshold, then swapped in | 2026-11-26 | recorded 2026-12-01 from OpenCode's compaction docs and the S0 and S1 exports. The repository's `opencode.json` sets no `compaction`. With one prediction slot, the agent waits while a summary is written (Q9, D-021) |
 
 ## Machines and network
 

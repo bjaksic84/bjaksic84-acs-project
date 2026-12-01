@@ -163,3 +163,29 @@ answers a `question` call, the answer changes what the agent does, so it is logg
 intervention. A `generate_image` or `generate_video` call is a `scope` failure. If web use turns
 out to carry the work, for example code copied from a page, this is revisited.
 
+
+## D-021 Background compaction stays on, and its waits are counted as summaries (2026-12-01)
+
+OpenCode writes each compaction summary ahead of time (`compaction.background`, on by default
+since OpenCode 2.3). On a 64K window the summary starts halfway between the first response after
+the last compaction and the threshold (65,536 minus a buffer of at least 16K, so 49,152), and is
+swapped in at the threshold, keeping everything since as it is. OpenCode does this so compaction
+doesn't wait. With one prediction slot in LM Studio, the agent's next step waits instead, for as
+long as the summary takes to write: every long wait in S0 and S1 (Q9). Turning it off
+(`"compaction": {"background": false}` in the owner's global config) would save only the
+summaries that are never applied, about 2 minutes in S1 and 7 in S0, since the applied ones would
+be written anyway, at the threshold. It would also change what the agent sees after a compaction:
+where the summary ends and how much is kept beside it. So it stays on, as in S0 and S1, and
+`docs/metrics/session_stats.py` lists the summaries next to the waits. Revisit if summaries never
+applied take more than about a tenth of a session.
+
+## D-022 The review sees the agent's shell commands (2026-12-01)
+
+The sanitised export redacts tool inputs, and OpenCode's copied chat folds commands ("+2
+commands"), so neither shows whether `make check` passed right before each commit, or how its
+result was tested: one of the "skipped checks" a review looks for. From S2 the owner also runs
+`opencode session export <id>` without `--sanitize` into a folder outside the repository, runs
+`python3 docs/metrics/session_stats.py <that file> --commands`, checks the list for the token and
+the tailnet's name (both counts must be 0), and pastes the list into the review chat. The
+unsanitised export holds the reasoning, file contents and local paths; it and the list never
+enter the repository.
