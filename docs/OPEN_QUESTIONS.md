@@ -42,9 +42,9 @@ the S0 and S1 exports and OpenCode's compaction docs). OpenCode starts the summa
 the first response after the last compaction and the threshold (49,152 tokens) and swaps it in at
 the threshold. LM Studio serves one prediction at a time, so the agent's next request waits until
 the summary is written. Every wait matches a summary's tokens at the session's median speed. S1: 94
-s for 2,401 tokens (applied at 10:44), 135 s for 3,531 (applied at 11:02), and 116 s for 3,514 that
-were never applied, as the session ended first; the summaries started at 34.7K, 35.0K and 37.2K, at
-the first steps past the halfway points (about 31K, 34K and 36K). S0: 96, 263, 176 and 151 s for its
+s for 2,401 tokens (applied at 10:44), 135 s for 3,531 (applied at 11:02), and 116 s for about 3.0K
+never applied, as the session ended first; the summaries started at 34.7K, 35.0K and 37.2K, at the
+first steps past the halfway points (about 31K, 34K and 36K). S0: 96, 263, 176 and 151 s for its
 four applied summaries; 311 s for one of about 8K tokens at 17:31, likely cut at the output cap and
 written again at 17:37 (Q10); 128 s for one never applied at 17:54. Those two are the 72.5K input
 and 11.9K generated tokens that S0's transcript doesn't account for. S0's step at 17:09:26 was not a
@@ -52,9 +52,14 @@ wait: its tokens came before OpenCode recorded the first one. The S1 review fixe
 `session_stats.py`, which had missed the S1 wait at 10:49:43, and it now lists the summaries beside
 the waits. The waits took 5.8 of S1's 35 minutes and 18.7 of S0's 79; summaries never applied took
 1.9 and 7.3. Prompt processing isn't the cause: LM Studio keeps the shared start of the prompt, and
-the other steps waited a median 2 to 3 s. D-021 keeps background compaction on. The owner's LM
-Studio log lines for 10:39:47, 10:49:43 and 11:10:01 should each show a request other than the
-agent's step, ending just before the agent's next first token.
+the other steps waited a median 2 to 3 s. D-021 keeps background compaction on. Confirmed by the
+owner's LM Studio log for S1: at 10:39:38, 10:49:33 and 11:09:47 two requests arrive together, the
+agent's step and the summary, which has one message fewer. LM Studio runs the step, then the summary
+(its prompt processed in 2 s, from the shared start; then 87, 129 and 110 s of generation at 27.4 to
+27.7 tok/s), and the agent's next step waits behind it. The log also explains the first step's 49 s:
+OpenCode's session-title call ran first (10:37:46 to 10:38:09), then the agent's 12.9K-token prompt
+took 25 s, as `docs/STACK.md` measured. The title call and the summary never applied make up S1's
+3,514 tokens outside the transcript.
 
 **Q3. Can the coding set-up use a 64K context?** Yes (2026-11-26, owner measured). At 65536 the
 model uses 14.9 of 16 GB of GPU memory. Short prompts run at about 30 tok/s at either length; a

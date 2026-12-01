@@ -140,7 +140,7 @@ def main():
         print(f"          applied {hms(m['time']['created'])}  in {m['tokens']['input'] / 1000:.1f}K  "
               f"generated {g:,}  about {g / median_speed:.0f} s")
     if hid_gen > 0:
-        print(f"          never applied (tokens outside the transcript)  in {hid_in / 1000:.1f}K  "
+        print(f"          outside the transcript (never applied, plus the session title)  in {hid_in / 1000:.1f}K  "
               f"generated {hid_gen:,}  about {hid_gen / median_speed:.0f} s")
 
     if args.commands:
