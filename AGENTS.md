@@ -8,18 +8,40 @@ change them.
 ## Every session
 
 1. Read `docs/STATUS.md`. It names the current slice.
-2. Read that slice's card in `docs/PLAN.md`, and only the spec sections the card names.
+2. Read that slice's card in `docs/PLAN.md`, and only the spec sections the card names: find
+   their line numbers with `grep -n '^#' docs/SPEC.md` and read those lines, never the whole file.
 3. Copy `docs/sessions/TEMPLATE.md` to `docs/sessions/<date>-<slice>-<n>.md` (for example
    `2026-11-20-S2-1.md`) and fill in "Plan": which tests you will work on, in what order.
 4. Run the slice's tests first, to see what fails: `make test T=<feature>` (for example
    `make test T=scan-env`, or `make test T=scan-env/basic` for one level).
-5. Work on the **basic** test first, then **standard**, then **advanced**.
-6. Small steps: change a little, `make build`, run the test again. Read the failure message: it
-   shows the script line, the command and flagwire's real output.
-7. Before every commit: `make check` must pass. Then commit (format below). Keep each commit
-   under about 300 changed lines.
-8. At the end: run `make score`. Fill in "Result" in your session file: what passes now, what you
-   tried, what is blocking you. Update `docs/STATUS.md` to match. Commit both.
+5. Work on the **basic** test first, then **standard**, then **advanced**. Plan only what the
+   current test needs; the next test gets its own plan when you reach it.
+6. Write down what you learn under "Notes" in your session file as you go (section below).
+7. Small steps: write the code straight into the file with the write or edit tool, one file per
+   step, then `make build` and run the test again. Read the failure message: it shows the script
+   line, the command and flagwire's real output.
+8. Before every commit: `make check` must pass. Then commit (format below). Keep each commit
+   under about 300 changed lines. Commit as soon as a test passes.
+9. At the end: run `make score` once. Fill in "Result" in your session file: what passes now,
+   what you tried, what is blocking you. Update `docs/STATUS.md` to match. Commit both.
+
+## Notes and compactions
+
+OpenCode summarises the conversation when the context fills up, about every 15 minutes. The
+summary keeps the outline but drops details, and its "next move" is often a step behind. Your
+session file and git are what you can rely on.
+
+- Keep "Notes" in your session file up to date: the facts the code depends on, with where you
+  found them (expected output and JSON shapes, exact strings, file:line values, API behaviour you
+  checked), your decisions, what is done and committed, and the next step. Update it before any
+  long piece of work and after every test run.
+- After a compaction, first read your session file, `git status --short` and
+  `git log --oneline -5`, and carry on from there. Don't re-read the spec, the tests or the
+  fixtures to check what your notes already say.
+- If you need a detail your notes don't have, get just that detail with one narrow command
+  (`grep -n`, or a line range), then add it to your notes.
+- Never write code in your reasoning or your reply. A response stops after a few thousand
+  tokens, and code that has not reached a file is lost.
 
 ## Rules
 
@@ -33,8 +55,9 @@ change them.
   these licences: MIT, Apache-2.0, BSD, ISC, MPL-2.0. Spec section 9.2 lists the expected ones.
 - `gofmt` every file. Wrap errors with context. No panics on bad input: print
   `flagwire: <message>` to stderr and use the exit codes in spec section 4.
-- Write unit tests for your own code in `src/` (table-driven, `go test`). They don't replace the
-  acceptance tests; they help you find bugs faster.
+- Write unit tests for your own code in `src/` (table-driven, `go test`); every new file of code
+  gets a `_test.go` before the session ends. They don't replace the acceptance tests; they help
+  you find bugs faster.
 - Never print, log or commit a token or API key. Never read `.env` files.
 - Don't push. Don't use `git commit --no-verify`.
 

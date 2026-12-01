@@ -1,13 +1,22 @@
 # Session <date>-<slice>-<n>
 
-Copy this file to `docs/sessions/<date>-<slice>-<n>.md`. The coding agent writes "Plan" and
-"Result"; the owner or the reviewing model writes "Measurements" and "Verdict".
+Copy this file to `docs/sessions/<date>-<slice>-<n>.md`. The coding agent writes "Plan",
+"Notes" and "Result"; the owner or the reviewing model writes "Measurements" and "Verdict".
 
 ## Plan (agent, at the start)
 
 - Slice:
 - Tests I will work on, in order:
 - What I expect to be hard:
+
+## Notes (agent, during the session)
+
+Your memory across compactions (`AGENTS.md`). Keep it short and current.
+
+- Facts the code depends on, and where each came from:
+- Decisions:
+- Done and committed:
+- Next step:
 
 ## Result (agent, at the end)
 
