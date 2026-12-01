@@ -3,3 +3,6 @@
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
+init/advanced-existing-manifest
+init/basic-creates-files
+init/standard-flags-dir-and-gitignore
