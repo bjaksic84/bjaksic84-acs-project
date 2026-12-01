@@ -20,6 +20,9 @@ type varKey struct {
 
 func keyOf(f *load.File, id *ast.Ident) varKey {
 	if f.Typed && f.Info != nil {
+		if o := f.Info.Defs[id]; o != nil {
+			return varKey{obj: o}
+		}
 		if o := f.Info.Uses[id]; o != nil {
 			return varKey{obj: o}
 		}

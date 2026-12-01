@@ -82,7 +82,7 @@ func assignedVars(scope ast.Node, f *load.File, call *ast.CallExpr) []varKey {
 	var keys []varKey
 	ast.Inspect(scope, func(n ast.Node) bool {
 		as, ok := n.(*ast.AssignStmt)
-		if !ok || as.Tok != token.ASSIGN {
+		if !ok || (as.Tok != token.ASSIGN && as.Tok != token.DEFINE) {
 			return true
 		}
 		contains := false
