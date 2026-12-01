@@ -11,7 +11,7 @@ import (
 // a function (not a var) so the list can reference handlers that render it.
 func commands() []command {
 	return []command{
-		{name: "init", desc: "initialise flagwire in a Go module", flags: registerDir, needsModule: true, run: notImplemented("init")},
+		{name: "init", desc: "initialise flagwire in a Go module", flags: initFlags, needsModule: true, run: runInit},
 		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: registerDir, needsModule: true, run: runScan},
 		{
 			name:        "propose",
@@ -32,6 +32,13 @@ func commands() []command {
 // registerDir adds --dir, accepted by every command that reads a module.
 func registerDir(fs *flag.FlagSet) {
 	fs.String("dir", ".", "select the Go module (default: current directory)")
+}
+
+// initFlags registers init's flags (spec 6.2).
+func initFlags(fs *flag.FlagSet) {
+	registerDir(fs)
+	fs.Bool("force", false, "rewrite flagwire.toml even if it already exists")
+	fs.String("flags-package", "", "package path for the generated flags package (default: internal/flags or flags)")
 }
 
 // proposeFlags registers propose's flags. --no-llm is defined from S0 even
