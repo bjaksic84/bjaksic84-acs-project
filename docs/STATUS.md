@@ -4,14 +4,16 @@ Updated 2026-12-01.
 
 ## Current slice
 
-**S2 Loading and environment toggles** (`docs/PLAN.md`). Tests: `scan-env`. S1 is done: all
-three `init` tests pass, and `src/` has the module, command dispatch, `version`, `help`, exit
-codes, `--dir`, the module/init precondition checks, a minimal syntactic route count for
-`scan`, and `flagwire init` (TOML template, empty manifest, `.gitignore`).
+**S3 Route candidates** (`docs/PLAN.md`). Tests: `scan-routes`. S2 is done: all three
+`scan-env` tests pass, and `src/` loads the module's packages with type information
+(`internal/load`, x/tools go/packages with a syntax fallback), detects env toggles
+(os.Getenv/LookupEnv, lookup-function reads, boolean rules 1–4) and CLI-flag toggles
+(flag.Bool/BoolVar, FlagSet variants), and prints the spec 6.3.4 JSON document or plain
+listing from `scan`.
 
 ## Score
 
-6 of 56 locked tests pass (tier 1: 6/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+9 of 56 locked tests pass (tier 1: 9/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -32,12 +34,19 @@ codes, `--dir`, the module/init precondition checks, a minimal syntactic route c
   manifest kept as-is when already valid, and `.flagwire/` in `.gitignore`; every check runs
   before any write; `--force` rewrites the config. All three `init` tests pass; score is 6 of
   56.
+- 2026-12-01: S2 done (`docs/sessions/2026-12-01-S2-1.md`). `flagwire scan` loads the module's
+  packages with type information (x/tools go/packages, `-mod=readonly`, per-file syntax
+  fallback), finds env toggles — `os.Getenv`/`os.LookupEnv`, calls through variables of lookup
+  function type, boolean rules 1–4 including values flowing through assigned variables — and
+  CLI-flag toggles (`flag.Bool`/`BoolVar`, `FlagSet` variants); prints the spec 6.3.4 JSON
+  document with `--json` or a plain listing, warns on stderr when packages fail to type-check,
+  and writes `.flagwire/scan.json` when that directory exists. All three `scan-env` tests pass;
+  score is 9 of 56.
 
 ## Next
 
-S2 Loading and environment toggles (`docs/PLAN.md`): load packages with type information, find
-`os.Getenv`, `os.LookupEnv`, lookup-function reads and `flag.Bool` toggles; `scan --json` and
-the plain listing. Spec: 6.3 (intro), 6.3.1, 6.3.4. Tests: `scan-env` (3).
+S3 Route candidates (`docs/PLAN.md`): `ServeMux` and `http.Handle*` registrations, registrars
+and route tables from type information. Spec: 6.3.2. Tests: `scan-routes` (3).
 
 ## Blocked
 
