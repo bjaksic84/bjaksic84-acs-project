@@ -21,13 +21,6 @@ var patternRe = regexp.MustCompile(`^((GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CO
 // CommentGroup.Text strips the "//" markers, so match without them.
 var generatedRe = regexp.MustCompile(`^Code generated .* DO NOT EDIT\.$`)
 
-// Candidate is one route registration found in the module.
-type Candidate struct {
-	Pattern string // e.g. "GET /admin/orders" or "/healthz"
-	File    string // module-relative path
-	Line    int    // 1-based line of the call
-}
-
 // CountRoutes walks the Go files under root, excluding _test.go files,
 // vendor/ and testdata/ directories and generated files (spec 6.3), and
 // returns every HandleFunc/Handle registration whose pattern argument is a

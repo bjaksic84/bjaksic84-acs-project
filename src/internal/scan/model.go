@@ -1,0 +1,44 @@
+package scan
+
+// ScanDoc is the JSON document printed by `flagwire scan --json` and written
+// to .flagwire/scan.json (spec 6.3.4).
+type ScanDoc struct {
+	Schema     string      `json:"schema"`
+	Module     string      `json:"module"`
+	Toggles    []Toggle    `json:"toggles"`
+	Candidates []Candidate `json:"candidates"`
+	Flags      []FlagUse   `json:"flags"`
+}
+
+// Toggle is one environment variable or command-line flag toggle found in
+// the module (spec 6.3).
+type Toggle struct {
+	ID      string   `json:"id"`   // "env:NAME" or "flag:name"
+	Kind    string   `json:"kind"` // "env" or "flag"
+	Name    string   `json:"name"`
+	Boolean bool     `json:"boolean"`
+	Via     []string `json:"via"`   // how the toggle is read; sorted, unique
+	Reads   []Read   `json:"reads"` // sorted by file, then line
+}
+
+// Read is one place where a toggle is read.
+type Read struct {
+	File string `json:"file"` // module-relative path
+	Line int    `json:"line"` // 1-based line of the call or declaration
+	Fn   string `json:"func"` // "<pkg>.<Func>" (spec 6.3.4)
+	Via  string `json:"via"`  // how this read happens, e.g. "os.Getenv"
+}
+
+// Candidate is one route registration found in the module (spec 6.3.2).
+type Candidate struct {
+	Pattern string `json:"pattern"` // e.g. "GET /admin/orders" or "/healthz"
+	File    string `json:"file"`    // module-relative path
+	Line    int    `json:"line"`    // 1-based line of the call
+}
+
+// FlagUse is one flagwire-managed flag in use (later slices).
+type FlagUse struct {
+	Name string `json:"name"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
