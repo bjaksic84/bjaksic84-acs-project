@@ -1,9 +1,13 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
 
@@ -12,7 +16,7 @@ import (
 func commands() []command {
 	return []command{
 		{name: "init", desc: "initialise flagwire in a Go module", flags: initFlags, needsModule: true, run: runInit},
-		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: registerDir, needsModule: true, run: runScan},
+		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: scanFlags, needsModule: true, run: runScan},
 		{
 			name:        "propose",
 			desc:        "group findings into proposed features",
@@ -34,6 +38,12 @@ func registerDir(fs *flag.FlagSet) {
 	fs.String("dir", ".", "select the Go module (default: current directory)")
 }
 
+// scanFlags registers scan's flags (spec 6.3).
+func scanFlags(fs *flag.FlagSet) {
+	registerDir(fs)
+	fs.Bool("json", false, "print the report as JSON")
+}
+
 // initFlags registers init's flags (spec 6.2).
 func initFlags(fs *flag.FlagSet) {
 	registerDir(fs)
@@ -48,16 +58,83 @@ func proposeFlags(fs *flag.FlagSet) {
 	fs.Bool("no-llm", false, "group findings with the built-in heuristics, without a model")
 }
 
-// runScan prints the scan report for the module at --dir (spec 6.3). In S0
-// only route candidates are detected; toggles and flags in use land later.
+// runScan prints the scan report for the module at --dir (spec 6.3). It loads
+// the module with type information, reports toggles and route candidates and
+// writes .flagwire/scan.json when that directory exists.
 func runScan(fs *flag.FlagSet, args []string) int {
 	dir := fs.Lookup("dir").Value.String()
-	report, err := scan.Report(dir)
+	jsonOut := fs.Lookup("json").Value.String() == "true"
+
+	mod, err := load.Load(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
-	fmt.Print(report)
+	if mod.IllTyped > 0 {
+		fmt.Fprintf(os.Stderr, "flagwire: warning: %d packages did not type-check; some findings may be missing\n", mod.IllTyped)
+	}
+	doc, err := scan.BuildDoc(dir, mod)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	data, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return failf(ExitFail, "encode report: %v", err)
+	}
+	data = append(data, '\n')
+
+	if jsonOut {
+		os.Stdout.Write(data)
+	} else {
+		printPlain(doc)
+	}
+	if err := writeScanJSON(dir, data); err != nil {
+		return failf(ExitFail, "%v", err)
+	}
 	return ExitOK
+}
+
+// printPlain renders the report without --json (spec 6.3.4): three exact
+// heading lines and one free-format row per item.
+func printPlain(doc scan.ScanDoc) {
+	fmt.Printf("Toggles (%d)\n", len(doc.Toggles))
+	for _, t := range doc.Toggles {
+		if len(t.Reads) == 0 {
+			continue
+		}
+		r := t.Reads[0]
+		kind := "env"
+		if t.Kind == "cli-flag" {
+			kind = "flag"
+		}
+		shape := "string"
+		if t.Boolean {
+			shape = "boolean"
+		}
+		fmt.Printf("  %s  %s  %s  %s:%d\n", kind, t.Name, shape, r.File, r.Line)
+	}
+	fmt.Printf("Candidates (%d)\n", len(doc.Candidates))
+	for _, c := range doc.Candidates {
+		fmt.Printf("  route  %s  %s:%d\n", c.Pattern, c.File, c.Line)
+	}
+	fmt.Printf("Flags in use (%d)\n", len(doc.Flags))
+	for _, f := range doc.Flags {
+		fmt.Printf("  %s  %s:%d\n", f.Name, f.File, f.Line)
+	}
+}
+
+// writeScanJSON writes .flagwire/scan.json with the exact bytes printed as
+// JSON, but only when the .flagwire directory exists (spec 6.3).
+func writeScanJSON(dir string, data []byte) error {
+	dirPath := filepath.Join(dir, ".flagwire")
+	fi, err := os.Stat(dirPath)
+	if err != nil || !fi.IsDir() {
+		return nil
+	}
+	p := filepath.Join(dirPath, "scan.json")
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", p, err)
+	}
+	return nil
 }
 
 func runVersion(fs *flag.FlagSet, args []string) int {
