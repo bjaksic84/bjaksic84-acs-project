@@ -30,21 +30,33 @@ def main():
     args = ap.parse_args()
     tz = dt.timezone(dt.timedelta(hours=args.utc_offset))
 
+    def ctime(c, k):
+        return (c.get("time") or {}).get(k) or 0
+
     def hms(ms):
         return dt.datetime.fromtimestamp(ms / 1000, tz).strftime("%H:%M:%S")
 
     with open(args.export) as f:
         d = json.load(f)
     info, msgs = d["info"], d["messages"]
+    zero = {"input": 0, "output": 0, "reasoning": 0}
+    for m in msgs:
+        if m.get("type") in ("assistant", "compaction"):
+            m["tokens"] = {**zero, **(m.get("tokens") or {})}
+            m["time"] = m.get("time") or {}
     steps = [m for m in msgs if m.get("type") == "assistant"]
     comps = [m for m in msgs if m.get("type") == "compaction"]
+    # A step that never finished (the owner interrupted it, or it failed) has no token
+    # counts or end time: it counts as a step but stays out of the timings.
+    done = [m for m in steps if m["time"].get("firstToken") and m["time"].get("completed")]
+    unfinished = [m for m in steps if not (m["time"].get("firstToken") and m["time"].get("completed"))]
 
     start, end = info["time"]["created"], info["time"]["updated"]
     day = dt.datetime.fromtimestamp(start / 1000, tz).strftime("%Y-%m-%d")
     print(f"session   {info['id']}  {day} {hms(start)} to {hms(end)}  "
           f"({(end - start) / 60000:.0f} min)  outcome {info.get('outcome')}")
 
-    t = info["tokens"]
+    t = {**zero, **(info.get("tokens") or {})}
     def total(ms, k):
         return sum(m["tokens"][k] for m in ms)
     seen_in = total(steps, "input") + total(comps, "input")
@@ -65,10 +77,11 @@ def main():
             state = c.get("state", {})
             if state.get("status") != "completed":
                 err = state.get("error", {})
-                failed.append(f"{hms(c['time']['created'])} {c['name']} {err.get('type', state.get('status'))}")
-            if c["name"] in ("write", "edit") and first_write is None:
-                first_write = c["time"]["created"]
-    print(f"steps     {len(steps)}")
+                failed.append(f"{hms(ctime(c, 'created'))} {c['name']} {err.get('type', state.get('status'))}")
+            if c["name"] in ("write", "edit") and first_write is None and ctime(c, "created"):
+                first_write = ctime(c, "created")
+    print(f"steps     {len(steps)}" + (f", {len(unfinished)} never finished, from "
+          + ", ".join(hms(m["time"].get("created", start)) for m in unfinished) if unfinished else ""))
     print(f"tools     {sum(tools.values())}: " + ", ".join(f"{k} {v}" for k, v in tools.most_common()))
     print(f"failed    {len(failed)}" + "".join(f"\n          {x}" for x in failed))
     counted = {k: tools[k] for k in COUNTED_TOOLS if tools[k]}
@@ -97,12 +110,13 @@ def main():
         gen = tk["output"] + tk["reasoning"]
         wait = (tm["firstToken"] - tm["created"]) / 1000
         stream = (tm["completed"] - tm["firstToken"]) / 1000
-        tool_s = sum((c["time"]["completed"] - c["time"]["ran"]) / 1000
-                     for c in m.get("content") or [] if c.get("type") == "tool")
+        tool_s = sum((ctime(c, "completed") - ctime(c, "ran")) / 1000
+                     for c in m.get("content") or []
+                     if c.get("type") == "tool" and ctime(c, "completed") and ctime(c, "ran"))
         return gen, wait, stream - tool_s
 
     pts = []
-    for m in steps:
+    for m in done:
         gen, _, gen_s = timing(m)
         if gen >= SPEED_MIN_TOKENS and m.get("finish") != "length" and gen_s > 1:
             pts.append((m["tokens"]["input"], gen / gen_s))
@@ -114,7 +128,7 @@ def main():
     # whole, however long the response (S1 10:49:43).
     waits, normal = [], []
     prev_ctx = None
-    for m in steps:
+    for m in done:
         tk = m["tokens"]
         gen, wait, gen_s = timing(m)
         wait -= max(0.0, gen / median_speed - gen_s)
