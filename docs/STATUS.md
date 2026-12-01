@@ -1,16 +1,17 @@
 # Status
 
-Updated 2026-11-30.
+Updated 2026-12-01.
 
 ## Current slice
 
-**S1 init** (`docs/PLAN.md`). Tests: `init`. S0 is done: all three `cli` tests pass, and
-`src/` has the module, command dispatch, `version`, `help`, exit codes, `--dir`, the
-module/init precondition checks and a minimal syntactic route count for `scan`.
+**S2 Loading and environment toggles** (`docs/PLAN.md`). Tests: `scan-env`. S1 is done: all
+three `init` tests pass, and `src/` has the module, command dispatch, `version`, `help`, exit
+codes, `--dir`, the module/init precondition checks, a minimal syntactic route count for
+`scan`, and `flagwire init` (TOML template, empty manifest, `.gitignore`).
 
 ## Score
 
-3 of 56 locked tests pass (tier 1: 3/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+6 of 56 locked tests pass (tier 1: 6/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -25,11 +26,18 @@ module/init precondition checks and a minimal syntactic route count for `scan`.
   command dispatch with per-command flag sets, `version` and `help`, exit codes 0 to 4, the
   `--dir` flag, module/init precondition checks (exit 4), and a minimal syntactic route count
   for `scan`. All three `cli` tests pass; score is 3 of 56.
+- 2026-12-01: S1 done (`docs/sessions/2026-12-01-S1-1.md`). `flagwire init`: writes
+  `flagwire.toml` from the fixed template (module from go.mod, flags package defaulting to
+  `internal/flags` or `flags`, overridable with `--flags-package`), an empty `flags.json`
+  manifest kept as-is when already valid, and `.flagwire/` in `.gitignore`; every check runs
+  before any write; `--force` rewrites the config. All three `init` tests pass; score is 6 of
+  56.
 
 ## Next
 
-S1 init (`docs/PLAN.md`): `flagwire.toml`, `flags.json`, `.gitignore`, checks before writing.
-Tests: `init` (3).
+S2 Loading and environment toggles (`docs/PLAN.md`): load packages with type information, find
+`os.Getenv`, `os.LookupEnv`, lookup-function reads and `flag.Bool` toggles; `scan --json` and
+the plain listing. Spec: 6.3 (intro), 6.3.1, 6.3.4. Tests: `scan-env` (3).
 
 ## Blocked
 
