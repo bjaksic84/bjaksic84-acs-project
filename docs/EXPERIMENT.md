@@ -36,7 +36,7 @@ reviewing model keep it; the coding agent doesn't edit it.
 | Tests that have ever passed | `docs/metrics/ratchet.txt` | `make score-update` |
 | Each session: plan, result, measurements, verdict | `docs/sessions/<date>-<slice>-<n>.md` | the agent (plan, result); the owner or the reviewing model (the rest) |
 | The session transcript | `docs/sessions/exports/<session id>.json` | `opencode session export <id> --sanitize` |
-| The agent's shell commands | the review chat only, never the repository | `session_stats.py --commands` on an unsanitised export kept outside the repository (D-022) |
+| The agent's tool calls (commands, files read and written) and its repeated reads | the review chat only, never the repository | `session_stats.py --commands` on an unsanitised export kept outside the repository (D-022) |
 | Tokens, tool calls, timings | the session file's "Measurements" | `docs/metrics/session_stats.py` on the session export (D-019); `opencode stats --project . --models` gives project totals |
 | Interventions | `docs/INTERVENTIONS.md` | the owner or the reviewing model |
 | Who wrote each commit | commit trailers: `Model: local-qwen3.8-27b` (the agent), `Co-Authored-By: Claude ...` (the reviewing model), none (the owner) | everyone |
@@ -69,7 +69,7 @@ Each failing test at the end of a session, and each intervention, gets one main 
 2. Start OpenCode fresh, send the standard prompt, and leave it to work. Answering a permission
    prompt is not an intervention; typing anything that changes what it does is.
 3. Stop when the agent ends, when it has looped for about 15 minutes without progress, or after
-   2 hours. Record which.
+   2 hours, extended to 3 if it has committed in the last 30 minutes (D-025). Record which.
 4. After: `make score`, `opencode stats --project . --models`, `opencode session export <id> --sanitize`, then fill in
    "Measurements" and "Verdict" in the session file and add any interventions.
 5. Review the diff before the next session (the reviewing model may do this). A problem found in

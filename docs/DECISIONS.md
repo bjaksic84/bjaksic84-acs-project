@@ -189,3 +189,39 @@ result was tested: one of the "skipped checks" a review looks for. From S2 the o
 the tailnet's name (both counts must be 0), and pastes the list into the review chat. The
 unsanitised export holds the reasoning, file contents and local paths; it and the list never
 enter the repository.
+
+## D-023 The agent keeps its own notes; compaction summaries are only an outline (2026-12-01)
+
+S2 lost 94 minutes before any code, and the cause was memory, not skill. After every compaction
+the agent re-read the spec, the tests and the fixtures ("since this is a new context window, I
+should verify"); details it had once recorded dropped out of later summaries (the JSON shape of a
+read); and every summary after the nudge named a "next move" already done. The lag is built into
+OpenCode: the last stretch of conversation is kept beside the summary rather than in it (the
+background summary starts halfway to the threshold; without it `compaction.keep.tokens`, 15,000,
+stays out), so turning background compaction off would not make summaries current, and D-021
+stands. OpenCode documents no way to change the summary prompt, only which model writes it. So
+the agent writes its own state down. `AGENTS.md` now has it keep "Notes" in its session file
+(facts with their source, decisions, what is done and committed, the next step), read them with
+`git status` and `git log` after a compaction, and trust them; write code straight into files;
+read spec sections by line range; and plan only the current test (INT-002). One lesson came from
+the S2 nudge: a blanket ban on re-reading made the agent guess a detail it no longer had and set
+off a repetition loop, so the rule allows one narrow lookup, recorded in the notes. S3 is the first
+session under it; its review compares reads, re-reads and time to first code with S2.
+
+## D-024 The output cap goes to 16,384 tokens (2026-12-01)
+
+A response stops at the cap. Ten were cut in S0 to S2, seven in S2 alone (about 35 minutes of
+generation): designs and code written out in reasoning, one `write` cut in the middle of a file,
+and in S0 a compaction summary. The cap doesn't change when compaction comes: OpenCode keeps a
+buffer of at least 16K below the 64K window, and an output allowance up to that size changes
+nothing, so the threshold stays at about 49K. `AGENTS.md` tells the agent not to write code in its
+reasoning (D-023); the higher cap is the safety net for when it does. The owner sets
+`limit.output` in his global OpenCode config (INT-003). This answers Q10.
+
+## D-025 The two-hour limit can stretch to three while work is landing (2026-12-01)
+
+S2 needed 3 h 54 min and finished; stopping at two hours would have left the slice half done. The
+limit stays as the point where the owner decides: if the agent has committed in the last 30
+minutes, the session may go on to three hours; otherwise it stops. The extension is noted in the
+session file's "Why it ended". A loop (about 15 minutes without progress) still stops it at any
+time.

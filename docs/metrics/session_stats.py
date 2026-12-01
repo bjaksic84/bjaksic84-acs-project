@@ -7,8 +7,9 @@ Usage: python3 docs/metrics/session_stats.py docs/sessions/exports/<id>.json [--
 Prints what the "Measurements" table needs: duration, tokens, tool calls and
 failures, compactions, cut-off responses, long first-token waits and the
 compaction summaries they match (Q9), generation speed against context size,
-and uses of the tools D-020 counts. With --commands, also the agent's shell
-commands (D-022). Standard library only; runs on Python 3.8 or newer.
+and uses of the tools D-020 counts. With --commands, also every tool call with
+its target and the files read more than once (D-022, D-023). Standard library
+only; runs on Python 3.8 or newer.
 """
 import argparse
 import collections
@@ -26,7 +27,7 @@ def main():
     ap.add_argument("export")
     ap.add_argument("--utc-offset", type=float, default=1.0, help="hours; 1 for Ljubljana in winter")
     ap.add_argument("--commands", action="store_true",
-                    help="also list the shell commands (needs an unsanitised export; D-022)")
+                    help="also list every tool call and repeated reads (needs an unsanitised export; D-022)")
     args = ap.parse_args()
     tz = dt.timezone(dt.timedelta(hours=args.utc_offset))
 
@@ -158,16 +159,27 @@ def main():
               f"generated {hid_gen:,}  about {hid_gen / median_speed:.0f} s")
 
     if args.commands:
-        print("shell commands (an unsanitised export shows them; a sanitised one doesn't):")
+        # Every tool call with its target, then the files read more than once (D-022, D-023).
+        # An unsanitised export shows the targets; a sanitised one only "redacted".
+        print("tool calls (time, tool, target):")
+        reads = collections.Counter()
         for m in steps:
             for c in m.get("content") or []:
-                if c.get("type") != "tool" or c.get("name") != "shell":
+                if c.get("type") != "tool":
                     continue
                 state = c.get("state", {})
                 inp = state.get("input") or {}
-                cmd = inp.get("command") or inp.get("cmd") or json.dumps(inp)
+                target = next((inp[k] for k in ("command", "filePath", "file_path", "path", "pattern")
+                               if isinstance(inp.get(k), str)), json.dumps(inp)[:200])
+                if c.get("name") == "read":
+                    span = "".join(f" {k}={inp[k]}" for k in ("offset", "limit") if k in inp)
+                    reads[target + span] += 1
                 mark = "" if state.get("status") == "completed" else f"  [{state.get('status')}]"
-                print(f"  {hms(c['time']['created'])}{mark}  {cmd}")
+                print(f"  {hms(ctime(c, 'created'))}  {c.get('name')}{mark}  {target}")
+        again = [(n, p) for p, n in reads.items() if n > 1]
+        print(f"files read more than once: {len(again)}")
+        for n, p in sorted(again, reverse=True):
+            print(f"  {n}x  {p}")
 
     if len(pts) >= 3:
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]

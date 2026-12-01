@@ -16,25 +16,32 @@ a fake GitHub, so this blocks only the real UX test (U11) and the demo.
 **Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
 images by digest. Blocks: the Glas deploy (S19).
 
-**Q10. Should the 8,192-token output cap change?** (owner and the reviewing model, after Q9) In S0
-two responses, both long reasoning, stopped at 8,192 tokens (finish reason `length`), about 10
-minutes of generation; OpenCode then went on with a synthetic message. A higher cap leaves room for
-long plans, but OpenCode keeps room for the cap inside the 64K context, so compaction would likely
-come earlier (it came at about 50K in S0). OpenCode sends `max_completion_tokens: 8192` with every
-request (LM Studio log, S0; now in `docs/STACK.md`). Still to check: whether the owner's global
-config (`limit.output`) or OpenCode's default sets it. In S1 one response was cut, at 10:49:43,
-after 5 minutes of reasoning. Its reasoning stayed in the context, and the next step wrote `init.go`
-with almost no new reasoning, so the cut cost little. The cap's largest cost so far is a background
-summary in S0: at 17:31 one ran for 311 s, about 8K tokens, so it was most likely cut at the cap,
-and it was written again at 17:37 (Q9). Nothing changes until S2 shows whether cut-offs recur.
-
-**Q11. Why does shared GPU memory rise during a session?** (owner) In S0 and S1 it was 0.4 GB with
-the model loaded and 1.2 GB during work, though `docs/STACK.md` recorded 0.2 GB at set-up, and the
-routine asks for about 0.2. Generation speed falls in a straight line with context and shows no
-break, so it isn't slowing the sessions yet. In S2 the owner notes roughly when it rises (soon
-after the start, or as the context grows), and the review checks for a break in speed.
+**Q12. Should OpenCode stop sending the agent's earlier reasoning back?** (owner and the reviewing
+model) In S2, 77% of what the agent generated in its own steps was reasoning, and OpenCode sends it
+back with every request (`docs/STACK.md`), so it stays in the prompt until the next compaction:
+about 40% of what fills the window between compactions. Without it, compactions would come less
+often. OpenCode decides per model with an `interleaved` setting on the provider (its default for
+reasoning models has changed between versions), so a model entry with `"interleaved": false` should
+stop it. Risk: the model loses its earlier thoughts between tool calls and may plan each step again;
+Qwen's own chat templates drop reasoning from earlier turns. Test outside a slice: a short session
+with that setting, checking in the LM Studio log that the next request no longer carries earlier
+reasoning, then compare reasoning per step. Not changed for S3, which measures D-023 and D-024
+first. A related note: S2's one repetition loop (a paragraph about 60 times) came from conflicting
+instructions, not sampling; if loops recur without that, the sampling settings are the next suspect.
 
 ## Answered
+
+**Q10. Should the 8,192-token output cap change?** Yes, to 16,384 (2026-12-01, the reviewing model,
+from S0 to S2). Ten responses were cut, seven in S2, about 35 minutes of generation, one in the
+middle of a file write; OpenCode's buffer of at least 16K already covers a 16K allowance, so
+compaction comes no earlier. D-024, INT-003.
+
+**Q11. Why does shared GPU memory rise during a session?** It rises once, at the first compaction
+(the owner, S2), from 0.4 to 1.2 GB, and stays there (2026-12-01). It doesn't slow the model:
+generation speed falls in a straight line with context in every session (S2: r = −0.98 over 90
+responses, 29.4 tok/s at 15K, 26.4 at 48K), with no break at the first compaction. The first summary
+request is the first time LM Studio sees a second, different prompt, which fits a buffer it keeps
+from then on. No action.
 
 **Q9. Why do some steps wait minutes for their first token?** Each one is a compaction summary
 written in the background, ahead of the session's next step (2026-12-01, the reviewing model, from
