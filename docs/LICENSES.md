@@ -13,7 +13,9 @@ before the dependency is added.
 | Module | Version | Licence | Status | Why |
 |---|---|---|---|---|
 | Go standard library | 1.27 | BSD-3-Clause | checked | everything by default |
-| `golang.org/x/tools` (`go/packages`, `go/ast/astutil`) | pin when added | BSD-3-Clause | to check | loading packages with types (spec 9.2) |
+| `golang.org/x/tools` (`go/packages`, `go/ast/astutil`) | v0.53.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.53.0) | loading packages with types (spec 9.2) |
+| `golang.org/x/sync` (`errgroup`, required by x/tools) | v0.25.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.25.0) | transitive dependency of x/tools |
+| `golang.org/x/mod` (`semver`, required by x/tools) | v0.43.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.43.0) | transitive dependency of x/tools |
 | `github.com/BurntSushi/toml` | pin when added | MIT | to check | reading `flagwire.toml` |
 | `github.com/zalando/go-keyring` | pin when added | MIT | to check | the OS keychain (tier 2, `auth`) |
 
