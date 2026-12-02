@@ -24,6 +24,9 @@ session.
 | Reasoning in requests | OpenCode sends the agent's earlier reasoning back as `reasoning_content` | 2026-11-26 | recorded 2026-11-30, same request; confirms the Sampling row. In S0, 69% of generated tokens were reasoning, the main reason the context filled to a compaction every 15 to 20 minutes |
 | Agent tools | edit, write, read, glob, grep, shell, execute, question, skill, subagent, webfetch, websearch, generate_image, generate_video; `opencode.json` allows them all | 2026-11-26 | recorded 2026-11-30, same request. They stay allowed, and each use of the web, subagent, question and media tools is counted (D-020) |
 | Compaction | OpenCode's defaults: automatic at 65,536 minus a 16K buffer (49,152 tokens); each summary written in the background from halfway to that threshold, then swapped in | 2026-11-26 | recorded 2026-12-01 from OpenCode's compaction docs and the S0 and S1 exports. The repository's `opencode.json` sets no `compaction`. With one prediction slot, the agent waits while a summary is written (Q9, D-021) |
+| Reasoning effort | `xhigh`, the chat template's default: nothing in the recorded set-up sets `reasoning_effort`. At xhigh the template tells the model to "validate key assumptions, consider plausible alternatives" | 2026-11-26 to the discarded S3 attempt | recorded 2026-12-02 from Qwen3.8's chat template (D-026) |
+| Reasoning effort | `low` | from S3-1 (restarted) | set by the owner in LM Studio (INT-008) and checked with "Checking the reasoning effort" below |
+| Preserve thinking | the chat template's default, `true`: every earlier step's reasoning is in the prompt | 2026-11-26 | `false` keeps every step after the last user message, so it changes nothing within one prompt (Q12) |
 
 ## Machines and network
 
@@ -34,6 +37,18 @@ session.
 | Link | Tailscale: `tailscale serve --bg 1234` on the PC, HTTPS inside the tailnet only | LM Studio listens on the PC's loopback only |
 | Endpoint | `https://<pc-name>.<tailnet>.ts.net/v1` | in the owner's global OpenCode config, `~/.config/opencode/opencode.json`, as provider `lmstudio-pc`; kept out of the repository (D-015). `LM_BASE_URL` holds it for curl checks |
 | Token | `LM_API_TOKEN`, an LM Studio API token named `flagwire-mac`, stored in Bitwarden and the Mac's Keychain, read by `~/.zshrc` | never committed or logged; the provider takes it through `env` |
+
+## Checking the reasoning effort
+
+On the Mac, with the model loaded. Run it twice per setting; at `low` the reasoning should be a small
+fraction of what it is at `xhigh`:
+
+```sh
+curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/json' \
+  "$LM_BASE_URL/chat/completions" -d '{"model": "qwen3.8-27b-gsq-rco", "max_tokens": 8192,
+  "messages": [{"role": "user", "content": "A train leaves at 9:47 and arrives at 13:18. How long is the trip?"}]}' |
+  python3 -c 'import json,sys; r=json.load(sys.stdin); m=r["choices"][0]["message"]; print(len(m.get("reasoning_content") or ""), "reasoning chars;", r["usage"])'
+```
 
 ## Reviewing model (spec, tests, reviews; no `src/` except logged interventions)
 
@@ -69,3 +84,4 @@ session.
 | 2026-11-26 | LM Studio and runtime versions, Flash Attention, OpenCode v2.4.1 | Set-up finished before S0 |
 | 2026-11-30 | Output cap, reasoning in requests and agent tools recorded; nothing changed | Read from an S0 request in the LM Studio log (D-020, Q10) |
 | 2026-12-01 | Output cap 8,192 → 16,384, from S3; `AGENTS.md` gains notes and compaction rules (not a pin, logged as INT-002) | S2's cut-off responses and loop (D-023, D-024) |
+| 2026-12-02 | Reasoning effort xhigh → low, from the restarted S3 | A first S3 attempt wrote no code in about 3 hours (D-026, D-030, INT-008) |

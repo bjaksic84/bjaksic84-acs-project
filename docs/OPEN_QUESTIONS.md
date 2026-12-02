@@ -28,6 +28,14 @@ with that setting, checking in the LM Studio log that the next request no longer
 reasoning, then compare reasoning per step. Not changed for S3, which measures D-023 and D-024
 first. A related note: S2's one repetition loop (a paragraph about 60 times) came from conflicting
 instructions, not sampling; if loops recur without that, the sampling settings are the next suspect.
+Update 2026-12-02, from the discarded S3 attempt and OpenCode 2.4.1's source: there is no
+`interleaved` setting for this provider, and its OpenAI chat route sends every earlier step's
+reasoning as `reasoning_content`. Qwen3.8's template has `preserve_thinking` (default true), but set
+to false it still keeps every step after the last user message, which in an agent session is all of
+them. So the only switch would be a plugin that drops reasoning from older steps before each request
+(D-027 keeps one in reserve). At reasoning effort `low` (D-026) there may be little left to drop;
+the restarted S3 shows how much. The attempt's loops came at xhigh, without conflicting
+instructions, so effort comes before sampling as the suspect.
 
 ## Answered
 

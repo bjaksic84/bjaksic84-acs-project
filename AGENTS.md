@@ -5,43 +5,66 @@ existing Go codebases. The code goes in `src/` (module `github.com/bjaksic84/bja
 This file, `docs/SPEC.md`, `docs/PLAN.md` and everything in `tests/` are locked: read them, never
 change them.
 
-## Every session
+## Three rules before everything else
+
+1. **Code first.** Before your first edit to `src/`, read only what the basic test needs (the
+   order below). Reading more doesn't make the code better; running it does. A first version that
+   fails a test is progress: the failure output tells you what to fix.
+2. **Settle questions by running, not by thinking.** If a test run, `go doc`, or a small unit
+   test in `src/` can answer a question (how two strings sort, what an API prints, which line a
+   node starts on), write it and run it. Don't argue such a question in your reasoning for more
+   than a few sentences. Write the answer and how you know it under "Settled" in your Notes, and
+   never reopen a settled question.
+3. **Your Notes are your memory.** When the context fills up, OpenCode replaces the conversation
+   with a short summary that drops details, and cuts the tool outputs you read before to a few
+   lines. What you wrote in your session file's Notes is what survives intact.
+
+## Every session, in this order
 
 1. Read `docs/STATUS.md`. It names the current slice.
 2. Read that slice's card in `docs/PLAN.md`, and only the spec sections the card names: find
    their line numbers with `grep -n '^#' docs/SPEC.md` and read those lines, never the whole file.
-3. Copy `docs/sessions/TEMPLATE.md` to `docs/sessions/<date>-<slice>-<n>.md` (for example
-   `2026-11-20-S2-1.md`) and fill in "Plan": which tests you will work on, in what order.
-4. Run the slice's tests first, to see what fails: `make test T=<feature>` (for example
-   `make test T=scan-env`, or `make test T=scan-env/basic` for one level).
-5. Work on the **basic** test first, then **standard**, then **advanced**. Plan only what the
-   current test needs; the next test gets its own plan when you reach it.
-6. Write down what you learn under "Notes" in your session file as you go (section below).
-7. Small steps: write the code straight into the file with the write or edit tool, one file per
-   step, then `make build` and run the test again. Read the failure message: it shows the script
-   line, the command and flagwire's real output.
-8. Before every commit: `make check` must pass. Then commit (format below). Keep each commit
-   under about 300 changed lines. Commit as soon as a test passes.
-9. At the end: run `make score` once. Fill in "Result" in your session file: what passes now,
-   what you tried, what is blocking you. Update `docs/STATUS.md` to match. Commit both.
+3. Copy `docs/sessions/TEMPLATE.md` to `docs/sessions/<date>-<slice>-<n>.md`, with the next free
+   `<n>` for that slice (for example `2026-12-03-S3-1.md`). Fill in "Plan" in a few lines.
+4. Run the slice's tests once, to see what fails: `make test T=<feature>`.
+5. Read the **basic** test script, the fixture files it uses and the `src/` files you will change.
+   Don't open the standard or advanced scripts yet. Put the facts you need in your Notes.
+6. Write the code for basic, one file per step, with the write or edit tool. Then `make build`
+   and `make test T=<feature>/basic`. The failure shows the script line, the command and
+   flagwire's real output: fix that, and repeat until the test passes.
+7. `make check` must pass. Commit (format below), and update your Notes: done and committed,
+   next step. Commit as soon as a test passes; keep each commit under about 300 changed lines.
+8. Then **standard** the same way: read its script, write, test, commit. Then **advanced**.
+9. At the end: run `make score` once. Fill in "Result" in your session file and update
+   `docs/STATUS.md` to match. Commit both.
 
-## Notes and compactions
+## Notes
 
-OpenCode summarises the conversation when the context fills up, about every 15 minutes. The
-summary keeps the outline but drops details, and its "next move" is often a step behind. Your
-session file and git are what you can rely on.
+Your session file's "Notes" holds:
 
-- Keep "Notes" in your session file up to date: the facts the code depends on, with where you
-  found them (expected output and JSON shapes, exact strings, file:line values, API behaviour you
-  checked), your decisions, what is done and committed, and the next step. Update it before any
-  long piece of work and after every test run.
-- After a compaction, first read your session file, `git status --short` and
-  `git log --oneline -5`, and carry on from there. Don't re-read the spec, the tests or the
-  fixtures to check what your notes already say.
-- If you need a detail your notes don't have, get just that detail with one narrow command
-  (`grep -n`, or a line range), then add it to your notes.
-- Never write code in your reasoning or your reply. A response stops after a few thousand
-  tokens, and code that has not reached a file is lost.
+- **Facts** the code depends on, each with where it came from: exact expected values and JSON
+  shapes, file:line, API behaviour you checked.
+- **Settled**: each question you answered, the answer, and how you know it (a test run, a
+  program's output, file:line).
+- **Decisions**, what is **done and committed** (with commit ids), and the **next step**: one
+  concrete action.
+
+Update Notes after every test run, and before you read anything you haven't read in this
+session. Keep them under about 80 lines.
+
+After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session
+file and run `git status --short` and `git log --oneline -5`. Trust your Notes: don't re-read the
+spec, the tests or the fixtures to check them. Your next tool call after that is an edit, a write
+or a test run. If you need one detail your Notes don't have, get just that detail with one narrow
+command (`grep -n`, or a line range) and add it to your Notes.
+
+## Reasoning
+
+- Keep each reasoning step short: decide, act, read the result. If you catch yourself going over
+  the same argument again, stop and run something instead.
+- Plan only the test you are working on.
+- Never write code in your reasoning or your reply. Code goes straight into a file with the write
+  or edit tool: a response stops after 16,384 tokens, and code that hasn't reached a file is lost.
 
 ## Rules
 

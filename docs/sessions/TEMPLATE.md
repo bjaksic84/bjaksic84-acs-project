@@ -11,9 +11,10 @@ Copy this file to `docs/sessions/<date>-<slice>-<n>.md`. The coding agent writes
 
 ## Notes (agent, during the session)
 
-Your memory across compactions (`AGENTS.md`). Keep it short and current.
+Your memory: what survives a compaction intact (`AGENTS.md`). Keep it short and current.
 
 - Facts the code depends on, and where each came from:
+- Settled (question, answer, how you know):
 - Decisions:
 - Done and committed:
 - Next step:

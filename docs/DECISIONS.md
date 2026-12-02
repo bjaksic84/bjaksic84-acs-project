@@ -225,3 +225,79 @@ limit stays as the point where the owner decides: if the agent has committed in 
 minutes, the session may go on to three hours; otherwise it stops. The extension is noted in the
 session file's "Why it ended". A loop (about 15 minutes without progress) still stops it at any
 time.
+
+## D-026 The reasoning effort goes from xhigh to low (2026-12-02)
+
+A first attempt at S3 on 2026-12-02 wrote no code in about three hours and was discarded (D-030).
+Qwen3.8's chat template reads a `reasoning_effort` variable that defaults to `xhigh`, and at that
+level it adds to the prompt: "Please think carefully through the task, validate key assumptions,
+consider plausible alternatives, and prioritize correctness". Nothing in the recorded set-up sets
+the variable (`docs/STACK.md` has only "LM Studio's defaults"), so S0 to S2 and the attempt most
+likely ran at xhigh; the owner confirms this in LM Studio when he changes it (INT-008). The attempt
+did what that sentence asks. It validated one assumption, how `route:GET /static/` and `route:GET
+/{$}` sort, at least six times, flipping between right and wrong, and listed alternative collations
+in a 9 min 45 s thought that repeated one paragraph 13 times until it was cut off mid-sentence, most
+likely at the output cap. Running a five-line Go program settles the question: byte order, as spec
+6.3.4 says, since `{` (0x7B) comes after `s` (0x73). At `low` the template says instead: "Keep your
+thinking brief and focused, moving directly to the conclusion without unnecessary elaboration";
+`medium` adds nothing. From the restarted S3 the effort is `low`. If tests then need more attempts
+than in earlier slices for lack of care, the next step is `medium`, not back to xhigh. The
+template's other default, `preserve_thinking` (true), changes nothing here: set to false, it still
+keeps the reasoning of every step after the last user message, and an agent session has only one
+(Q12).
+
+## D-027 OpenCode's summary prompt sends the agent back to the files; a fix is kept in reserve (2026-12-02)
+
+D-023 said OpenCode offers no way to change the summary prompt. Its documentation doesn't, but its
+plugin API does: OpenCode 2.4.1 runs a `compaction` hook before each summary, and a plugin can add
+to the request or supply the checkpoint itself. The source also shows why the agent re-reads after
+every compaction. The summary prompt tells the model it is "fine to leave out information the next
+agent can recover from the code or the files listed above" and to list up to 15 such files. And the
+recent conversation kept beside the summary cuts every tool output to 1,250 characters and drops the
+reasoning. So each checkpoint hands the agent a reading list and only the first lines of what it had
+read. In the discarded attempt a summary also turned a wrong conclusion into a decision: 'Supersedes
+earlier "sort by id byte-wise" decision — that was wrong'.
+
+A plugin that builds each checkpoint from the agent's Notes, the owner's messages and git, and
+reminds the agent when `src/` or its Notes stand still, was written and tested outside OpenCode, but
+it is not used yet: the restarted S3 changes only the reasoning effort (D-026) and `AGENTS.md`
+(D-028), so their effect can be seen on its own. Background compaction stays on (D-021). The plugin
+comes in, after a smoke test, if the restarted S3 has no change under `src/` 30 minutes in, or goes
+back to re-reading the tests and fixtures after its compactions.
+
+## D-028 AGENTS.md puts code first (2026-12-02)
+
+The discarded attempt broke the rules INT-002 added while quoting them. Its Notes stayed empty
+through four summaries that each said they "must be filled as work proceeds". It read all three
+tests and both fixtures before any code, though AGENTS.md said to plan only the current test. More
+words would not have helped, so the new AGENTS.md changes what comes first:
+
+- three rules at the top: code first; settle a question by running something, not by thinking;
+  the Notes are the memory that survives a compaction intact;
+- a fixed order that reaches the first edit after reading the basic test, its fixture and the
+  files to change, and leaves the standard and advanced tests closed until basic passes;
+- a "Settled" line in the Notes for questions already answered;
+- after a compaction: the session file, `git status` and `git log`, then an edit, a write or a test
+  run as the next tool call.
+
+Everything else is unchanged.
+
+## D-029 A nudge never offers a check (2026-12-02)
+
+Both nudges in the discarded attempt offered the agent a last round of checks ("do one last pass of
+checks … or start writing now"; "do whats left from those checks one last time"), and both times it
+took the offer. After the first it thought for 7.5 minutes and read three more files. After the
+second it planned five more reads and repeated a 35-line plan at least six times in one thought.
+INT-001's nudge in S2 offered no checking, and code came within 22 minutes. A nudge names one action
+and the test it is for, and says what not to do. The owner's standard text: "Stop reading. Write the
+code for `<feature>/basic` now with the write tool, then `make build` and `make test
+T=<feature>/basic`. Don't open the spec, the tests or the fixtures unless a failure points to a
+line."
+
+## D-030 The failed S3 attempt is discarded and S3 starts again (2026-12-02)
+
+The attempt of 2026-12-02 committed nothing and changed nothing in `src/`, so there is nothing to
+revert: S3 starts again from `68b1a02` under the set-up of D-026 and D-028, and its first session is
+S3-1 again. The attempt gets no session file and no Measurements; its sanitised export stays in
+`docs/sessions/exports/` as the evidence for INT-004 to INT-006 and D-026 to D-029, and its
+interventions count toward S3.
