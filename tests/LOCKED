@@ -8,3 +8,4 @@ AGENTS.md
 opencode.json
 .github/workflows/
 .githooks/
+.opencode/

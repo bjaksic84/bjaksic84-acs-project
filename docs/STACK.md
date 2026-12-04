@@ -27,6 +27,13 @@ session.
 | Reasoning effort | `xhigh`, the chat template's default: nothing in the recorded set-up sets `reasoning_effort`. At xhigh the template tells the model to "validate key assumptions, consider plausible alternatives" | 2026-11-26 to the discarded S3 attempt | recorded 2026-12-02 from Qwen3.8's chat template (D-026) |
 | Reasoning effort | `low` | from S3-1 (restarted) | set by the owner in LM Studio (INT-008) and checked with "Checking the reasoning effort" below |
 | Preserve thinking | the chat template's default, `true`: every earlier step's reasoning is in the prompt | 2026-11-26 | `false` keeps every step after the last user message, so it changes nothing within one prompt (Q12) |
+| Sampling | temperature 0.1, top K 40, top P 0.95, min P 0.05, repeat penalty 1.1, presence penalty off: what "LM Studio's defaults" were for this model | 2026-11-26 to the first S3 attempt | recorded 2026-12-03 from the owner's Inference tab |
+| Sampling | temperature 1.0, top K 20, top P 0.95, min P off, repeat penalty off, presence penalty off (Qwen's thinking-mode values) | from the second S3 start (2026-12-04) | INT-009. Ended the word-for-word loops (D-031) |
+| Reasoning effort in requests | OpenCode stays on its default variant, which sends no effort. LM Studio accepts only `off` and `on` for this model through its API, so `low` in a request does nothing | 2026-12-04 | D-033; the effort comes from the template's default only |
+| Reasoning budget | 4,096 tokens per response (Inference tab); budget message (Load tab): "Time is up. I'll act now with one tool call: write the code for the current test, or run the test." | from the third S3 start | D-032, INT-014; checked with "Checking the reasoning budget" below |
+| Reasoning in requests | the harness drops reasoning from all but the last two steps before each request | from the third S3 start | D-032, Q12 |
+| Harness plugin | `.opencode/plugins/flagwire-harness.ts` (locked): checkpoints made from the agent's Notes, reminders when `src/` hasn't changed for 20 minutes or the Notes for 15, reasoning dropped as above; log in `~/.cache/flagwire-harness.log` | from the third S3 start | D-027, D-032 |
+| Compaction | background compaction off (`opencode.json`): the checkpoint is made at the threshold (49,152 tokens) | from the third S3 start | supersedes D-021 (D-032) |
 
 ## Machines and network
 
@@ -49,6 +56,21 @@ curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/
   "messages": [{"role": "user", "content": "A train leaves at 9:47 and arrives at 13:18. How long is the trip?"}]}' |
   python3 -c 'import json,sys; r=json.load(sys.stdin); m=r["choices"][0]["message"]; print(len(m.get("reasoning_content") or ""), "reasoning chars;", r["usage"])'
 ```
+
+## Checking the reasoning budget
+
+On the Mac, with the model loaded. First, which reasoning settings LM Studio accepts for the model
+through its API (expected: `off` and `on`):
+
+```sh
+curl -sS -H "Authorization: Bearer $LM_API_TOKEN" "${LM_BASE_URL%/v1}/api/v1/models" |
+  python3 -c 'import json,sys; [print(m.get("key") or m.get("id"), (m.get("capabilities") or {}).get("reasoning")) for m in json.load(sys.stdin).get("models", [])]'
+```
+
+Then set the reasoning budget to 64, run the curl under "Checking the reasoning effort" once, and
+set it to 4096. At 64, `reasoning_tokens` should be about 64 plus the budget message, and the answer
+should still come. If `reasoning_tokens` is in the hundreds, the budget isn't applied to API
+requests.
 
 ## Reviewing model (spec, tests, reviews; no `src/` except logged interventions)
 
@@ -85,3 +107,5 @@ curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/
 | 2026-11-30 | Output cap, reasoning in requests and agent tools recorded; nothing changed | Read from an S0 request in the LM Studio log (D-020, Q10) |
 | 2026-12-01 | Output cap 8,192 → 16,384, from S3; `AGENTS.md` gains notes and compaction rules (not a pin, logged as INT-002) | S2's cut-off responses and loop (D-023, D-024) |
 | 2026-12-02 | Reasoning effort xhigh → low, from the restarted S3 | A first S3 attempt wrote no code in about 3 hours (D-026, D-030, INT-008) |
+| 2026-12-03 | Sampling to Qwen's thinking-mode values, from the second S3 start (recorded 2026-12-04) | Word-for-word loops at temperature 0.1 (INT-009) |
+| 2026-12-04 | Reasoning budget 4,096; harness plugin with old reasoning dropped; background compaction off; OpenCode's variant stays default; from the third S3 start | The second S3 start wrote no code in about 3 hours (D-031 to D-033, INT-013, INT-014) |

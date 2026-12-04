@@ -301,3 +301,67 @@ revert: S3 starts again from `68b1a02` under the set-up of D-026 and D-028, and 
 S3-1 again. The attempt gets no session file and no Measurements; its sanitised export stays in
 `docs/sessions/exports/` as the evidence for INT-004 to INT-006 and D-026 to D-029, and its
 interventions count toward S3.
+
+## D-031 The second S3 start is discarded too (2026-12-04)
+
+S3 started again on 2026-12-04 at reasoning effort `low` (D-026), with the code-first `AGENTS.md`
+(D-028) and Qwen's thinking-mode sampling values (INT-009). In about three hours it wrote one file,
+its session file, about 40 minutes in, and never changed it again. It wrote no code and made no
+commits. It compacted 8 times, thought for more than 2 minutes 15 times (about 80 minutes in all,
+the longest 10 min 12 s), and read the `src/` files it meant to change in full six times.
+
+About 40 minutes in it ran a Go program that showed plain byte order of the ids matches both golden
+files, and wrote that under "Settled". It then reopened the question at least seven more times,
+including straight after both of the owner's nudges, each time reading `/{$}` as if `$` came right
+after `/`. The plan it ended on was a custom "letters before symbols" comparator: it passes these
+two golden files, but it isn't the order spec 6.3.4 asks for. Each nudge (INT-010, INT-011) got
+agreement and then more reading: "The user is right. I should just write the code now", and in the
+same thought a read it called "justified"; after the second, eight reads. After compactions it
+justified its re-reads, the tests and fixtures among them, with the `AGENTS.md` sentence that
+allowed "one detail your Notes don't have" with "one narrow command".
+
+There was no word-for-word looping this time (the first attempt repeated one paragraph 13 times):
+the sampling change fixed that. What repeated was the same question and the same files across
+compactions, which a repeat penalty can't reach, so sampling stays as it is.
+
+The owner stopped the session and discarded it without an export (INT-012): this decision and
+INT-010 to INT-012 are its record. S3 starts again from the commit that adds D-031 to D-033, and its
+first session is S3-1 again.
+
+## D-032 Thinking is capped, old thinking is dropped, and the harness comes in (2026-12-04)
+
+Effort `low` shortened the curl check (INT-008) but not the agent's thinking: at about 25 tokens a
+second, its 5- to 10-minute thoughts were 7,000 to 15,000 tokens each. OpenCode sends every earlier
+step's reasoning back and the template keeps it (Q12), so two such thoughts filled most of the room
+between compactions. Each compaction lost the files it had read, it read them again, thought again,
+and compacted again before it wrote anything. D-027's trigger for the plugin (no change under `src/`
+30 minutes in) was met. From the third start of S3:
+
+- LM Studio's reasoning budget for the model is 4,096 tokens (about 2½ to 3 minutes at this speed).
+  At the limit, llama.cpp inserts the budget message and closes the thinking, so every step ends
+  in an answer or a tool call. The message asks for one action (INT-014, `docs/STACK.md`).
+- The harness plugin of D-027 is in, with `STRIP_OLD_REASONING` on: each request keeps the reasoning
+  of the last two steps only (Q12). Checkpoints are built from the agent's Notes, and the plugin
+  reminds the agent when `src/` hasn't changed for 20 minutes or its Notes for 15. Background
+  compaction is off (`opencode.json`), so the checkpoint is made at the threshold from the latest
+  Notes; this supersedes D-021. `.opencode/` is locked and the agent may not edit it.
+- `AGENTS.md` loses the "one narrow command" exception. After a checkpoint the spec, the tests and
+  the fixtures stay closed unless a failing test's output names a line, and a `src/` file is read
+  only in the call before the one that changes it. A line in "Reasoning" tells the agent its
+  thinking is cut off after about 4,000 tokens, so it plans only its next tool call.
+
+These change several things at once, so the review can't say which one helped. With the sprint
+milestone due on 13 December and 9 of 56 tests passing, that is accepted. If nothing under `src/`
+has changed 45 minutes into the session, the owner stops it without a nudge, and the model is
+decided before S3 is tried again.
+
+## D-033 OpenCode's reasoning variant doesn't reach this model (2026-12-04)
+
+When the owner switched OpenCode's reasoning variant to `low` during the second start, LM Studio's
+log warned that the model supports only the settings on and off. LM Studio lists per model which
+reasoning settings its API accepts (`capabilities.reasoning.allowed_options` in `GET
+/api/v1/models`), and for this GGUF that is off and on, so a `low` in the request does nothing. The
+effort comes only from the chat template's default, which INT-008 set to `low`, and the prompt
+shrinking from 77 to 65 tokens in that check shows the low text is in the prompt. OpenCode stays on
+its default variant, which sends no effort; the check in `docs/STACK.md` now also prints the allowed
+options.

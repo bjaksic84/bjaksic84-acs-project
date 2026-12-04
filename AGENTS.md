@@ -53,15 +53,17 @@ Update Notes after every test run, and before you read anything you haven't read
 session. Keep them under about 80 lines.
 
 After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session
-file and run `git status --short` and `git log --oneline -5`. Trust your Notes: don't re-read the
-spec, the tests or the fixtures to check them. Your next tool call after that is an edit, a write
-or a test run. If you need one detail your Notes don't have, get just that detail with one narrow
-command (`grep -n`, or a line range) and add it to your Notes.
+file and run `git status --short` and `git log --oneline -5`. Trust your Notes. Don't open the
+spec, the tests or the fixtures again; only a failing test sends you back to them, to the line its
+output names. Then write, edit or run a test. The one read allowed is a `src/` file that you change
+in the very next tool call; don't read a file you aren't about to change.
 
 ## Reasoning
 
 - Keep each reasoning step short: decide, act, read the result. If you catch yourself going over
   the same argument again, stop and run something instead.
+- Your thinking in one step is cut off after about 4,000 tokens. Think about your next tool call
+  only, not the whole slice; when the cut comes, act on what you have.
 - Plan only the test you are working on.
 - Never write code in your reasoning or your reply. Code goes straight into a file with the write
   or edit tool: a response stops after 16,384 tokens, and code that hasn't reached a file is lost.

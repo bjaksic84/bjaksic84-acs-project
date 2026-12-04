@@ -36,6 +36,11 @@ them. So the only switch would be a plugin that drops reasoning from older steps
 (D-027 keeps one in reserve). At reasoning effort `low` (D-026) there may be little left to drop;
 the restarted S3 shows how much. The attempt's loops came at xhigh, without conflicting
 instructions, so effort comes before sampling as the suspect.
+Update 2026-12-04, from the second S3 start: at effort `low` the thoughts were still 7,000 to 15,000
+tokens each, so there was plenty to drop. From the third start the harness drops reasoning from all
+but the last two steps (D-032), and LM Studio caps each step's thinking at 4,096 tokens. The review
+checks the plugin log ("reasoning dropped from N earlier steps") and whether the agent re-plans more
+often without its earlier thoughts.
 
 ## Answered
 
