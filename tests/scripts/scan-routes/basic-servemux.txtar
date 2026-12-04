@@ -11,6 +11,39 @@ exec flagwire scan --dir shop
 stdout '^Candidates \(7\)$'
 stdout 'GET /admin/orders'
 
+# ids sort in byte order (spec 6.3.4): '-' 0x2D < '1' 0x31 < '_' 0x5F < 'h' 0x68,
+# so /_health comes before /health and /v-legacy before /v1
+exec flagwire scan --dir sorted --json
+jsonmatch stdout want-sorted.json
+
+-- sorted/go.mod --
+module example.com/sorted
+
+go 1.24
+-- sorted/main.go --
+package main
+
+import "net/http"
+
+func main() {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/items", items)
+	mux.HandleFunc("GET /v-legacy/items", items)
+	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET /_health", health)
+}
+
+func items(w http.ResponseWriter, r *http.Request)  {}
+func health(w http.ResponseWriter, r *http.Request) {}
+-- want-sorted.json --
+{
+  "candidates": [
+    {"id": "route:GET /_health"},
+    {"id": "route:GET /health"},
+    {"id": "route:GET /v-legacy/items"},
+    {"id": "route:GET /v1/items"}
+  ]
+}
 -- want.json --
 {
   "candidates": [

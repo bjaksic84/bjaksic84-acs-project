@@ -365,3 +365,18 @@ effort comes only from the chat template's default, which INT-008 set to `low`, 
 shrinking from 77 to 65 tokens in that check shows the low text is in the prompt. OpenCode stays on
 its default variant, which sends no effort; the check in `docs/STACK.md` now also prints the allowed
 options.
+
+## D-034 A test pins the byte order of ids (2026-12-04)
+
+The comparator the second S3 start ended on (D-031), method first and then path with letters before
+symbols, reproduces all 10 ordered id lists in the suite, so it would have passed every script while
+sorting differently from what the spec means. Spec 6.3.4 said only "sorted by `id`". The lists never
+put `-`, `_` or `$` where another id has a letter or digit, which is the only place byte order and
+"letters first" differ.
+
+Spec 6.3.4 now says byte order (Go's `<` on strings), and 9.4 says strings sort in byte order.
+`scan-routes/basic-servemux` gains a four-route module of its own whose ids sort as `/_health`,
+`/health`, `/v-legacy/items`, `/v1/items` in byte order and differently with letters first. It was
+checked against stand-in binaries: byte order passes, letters first fails at `candidates[0].id`. No
+`scan-routes` script had passed, so no score history changes, and the count stays at 56. The new
+step also gives the agent a test run for the question it reopened at least seven times.

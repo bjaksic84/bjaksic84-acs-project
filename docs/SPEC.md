@@ -311,8 +311,9 @@ reading that package's source. The `...Details` and `...Detail` forms are uses o
 {"schema": "flagwire.scan/v1", "module": "example.com/shop", "toggles": [], "candidates": [], "flags": []}
 ```
 
-Each list is sorted by `id`; `reads` and `uses` by file, then line. Every list is present, even
-when empty. Without `--json`:
+Each list is sorted by `id` in byte order (Go's `<` on strings, so `/_health` comes before
+`/health`, and `/v-legacy` before `/v1`); `reads` and `uses` by file, then line. Every list is
+present, even when empty. Without `--json`:
 
 ```
 Toggles (3)
@@ -955,8 +956,8 @@ back to front in each file. Add imports by re-parsing and using `astutil.AddName
 
 ### 9.4 Determinism
 
-The same module and flags give byte-identical output: sort every list, avoid map order, write
-JSON with sorted keys, and keep timestamps out of files flagwire writes.
+The same module and flags give byte-identical output: sort every list (strings in byte order),
+avoid map order, write JSON with sorted keys, and keep timestamps out of files flagwire writes.
 
 ## 10. Pins
 
