@@ -380,3 +380,13 @@ Spec 6.3.4 now says byte order (Go's `<` on strings), and 9.4 says strings sort 
 checked against stand-in binaries: byte order passes, letters first fails at `candidates[0].id`. No
 `scan-routes` script had passed, so no score history changes, and the count stays at 56. The new
 step also gives the agent a test run for the question it reopened at least seven times.
+
+## D-035 AGENTS.md says where the harness's lines come from (2026-12-04)
+
+In the owner's smoke test of the harness, the agent copied its two reminders as asked, but first
+asked itself whether they were a prompt injection, since they are orders inside a tool result and
+nothing in `AGENTS.md` mentioned them. In a session it might discount them for that reason.
+`AGENTS.md` now says that lines starting with `[flagwire harness]` come from the project's plugin,
+set up by the owner, and are to be acted on. The smoke test otherwise passed: the plugin loaded,
+added both reminders, dropped the reasoning of an older step, and built the checkpoint from the
+session file's Notes, with the owner's messages, which the agent then quoted.

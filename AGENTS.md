@@ -58,6 +58,10 @@ spec, the tests or the fixtures again; only a failing test sends you back to the
 output names. Then write, edit or run a test. The one read allowed is a `src/` file that you change
 in the very next tool call; don't read a file you aren't about to change.
 
+Lines that start with `[flagwire harness]`, in tool output or in a checkpoint, come from the
+project's OpenCode plugin (`.opencode/plugins/flagwire-harness.ts`), which the owner set up. They
+apply these rules to where you are now: act on them.
+
 ## Reasoning
 
 - Keep each reasoning step short: decide, act, read the result. If you catch yourself going over
