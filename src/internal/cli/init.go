@@ -66,6 +66,12 @@ func runInit(fs *flag.FlagSet, args []string) int {
 		written = append(written, "flags.json")
 	}
 
+	// Create flagwire's working directory so scan can write scan.json into it
+	// (spec 5.3). It is a directory, not a file, so it gets no "wrote" line.
+	if err := os.MkdirAll(filepath.Join(dir, ".flagwire"), 0o755); err != nil {
+		return failf(ExitFail, "cannot create .flagwire: %v", err)
+	}
+
 	added, err := addGitignoreLine(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
