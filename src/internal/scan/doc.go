@@ -1,7 +1,6 @@
 package scan
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -11,21 +10,16 @@ import (
 )
 
 // BuildDoc assembles the full scan document for a loaded module: toggles,
-// route candidates and flags in use (spec 6.3). In S2 only toggles are
-// detected; candidates come from the syntactic count and flags in use land
-// in a later slice. Every list is present even when empty.
+// route candidates and flags in use (spec 6.3). Flags in use land in a later
+// slice. Every list is present even when empty.
 func BuildDoc(dir string, mod *load.Module) (ScanDoc, error) {
 	skip := flagsPackageSkip(dir, mod)
 	toggles := append(envToggles(mod, skip), flagToggles(mod, skip)...)
-	cands, err := CountRoutes(dir)
-	if err != nil {
-		return ScanDoc{}, fmt.Errorf("count routes in %s: %w", dir, err)
-	}
 	return ScanDoc{
 		Schema:     "flagwire.scan/v1",
 		Module:     mod.Path,
 		Toggles:    toggles,
-		Candidates: cands,
+		Candidates: routeCandidates(mod, skip),
 		Flags:      []FlagUse{},
 	}, nil
 }

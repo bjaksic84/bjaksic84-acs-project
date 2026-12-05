@@ -31,9 +31,16 @@ type Read struct {
 
 // Candidate is one route registration found in the module (spec 6.3.2).
 type Candidate struct {
+	ID      string `json:"id"`      // "route:" + pattern, with #2, #3 for duplicates
+	Kind    string `json:"kind"`    // "route"
 	Pattern string `json:"pattern"` // e.g. "GET /admin/orders" or "/healthz"
+	Method  string `json:"method"`  // "" for a pattern without one
+	Path    string `json:"path"`
+	Handler string `json:"handler"` // handler argument as go/types.ExprString
+	Via     string `json:"via"`     // "ServeMux.HandleFunc", "http.Handle", "registrar", "route-table"
 	File    string `json:"file"`    // module-relative path
-	Line    int    `json:"line"`    // 1-based line of the call
+	Line    int    `json:"line"`    // 1-based line of the call, or of a table entry's opening brace
+	Fn      string `json:"func"`    // "<pkg>.<Func>" or "<pkg>.<RecvType>.<Method>"
 }
 
 // FlagUse is one flagwire-managed flag in use (later slices).
