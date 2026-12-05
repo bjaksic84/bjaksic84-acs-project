@@ -34,6 +34,8 @@ change them.
    flagwire's real output: fix that, and repeat until the test passes.
 7. `make check` must pass. Commit (format below), and update your Notes: done and committed,
    next step. Commit as soon as a test passes; keep each commit under about 300 changed lines.
+   Commit every `src/` file that `make check` just checked (`git status --short` lists none
+   afterwards), so each commit passes on its own; that matters more than the size.
 8. Then **standard** the same way: read its script, write, test, commit. Then **advanced**.
 9. At the end: run `make score` once. Fill in "Result" in your session file and update
    `docs/STATUS.md` to match. Commit both.
@@ -75,8 +77,10 @@ apply these rules to where you are now: act on them.
 ## Rules
 
 - **Never change a test, a fixture, a golden file, the spec or the plan to make something pass.**
-  If a test looks wrong, or the spec and a test disagree, write it under "Questions" in
-  `docs/STATUS.md`, explain why, and work on something else.
+  If a test needs something the spec doesn't say, or the two disagree, the test decides: make it
+  pass without changing it, and write the gap under "Questions" in `docs/STATUS.md`. If a test
+  looks wrong (it can't pass without breaking the spec or another test), write that there, explain
+  why, and work on something else.
 - When the spec says an output line is exact, print exactly that line.
 - If you are stuck on the same failure after three attempts, stop. Write in `docs/STATUS.md` what
   you tried and what you think is wrong, commit, and end the session.

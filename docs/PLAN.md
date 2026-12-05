@@ -86,7 +86,7 @@ short, cut from the end of this list.
 
 ### S4 Flags in use
 - **Goal:** OpenFeature, LaunchDarkly, Unleash and flagwire's own flag checks, from syntax.
-- **Spec:** 6.3.3.
+- **Spec:** 6.3.3, 6.3.4.
 - **Tests:** `scan-flags` (3).
 - **Notes:** no type information here: match imports by path and resolve constant keys by reading
   `const` declarations.
@@ -103,7 +103,12 @@ short, cut from the end of this list.
 - **Spec:** 8.
 - **Tests:** none of its own; `apply/basic-shop-admin` compares the result with
   `tests/golden/flags/`. Write unit tests that render the golden cases.
-- **Notes:** embed the templates (`embed`, `text/template`), then `go/format`.
+- **Notes:** embed the templates (`embed`, `text/template`), then `go/format`. There is no
+  `make test T=...` for this slice, and the `apply` scripts fail until S7: in `AGENTS.md`'s steps,
+  "the test" is a unit test in `src/` that renders one golden case (manifest in, `flags.go` and
+  `setup.go` out) and compares it with `tests/golden/flags/<case>/` after `gofmt`. Start with
+  `admin`, then the cases with two keys, then `setup_ofrep.go`. The slice is done when those unit
+  tests and `make check` pass.
 
 ### S7 apply
 - **Goal:** gate routes behind flags: rewrite sites, add imports, add `flags.Setup()` to main,
