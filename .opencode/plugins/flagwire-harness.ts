@@ -8,7 +8,8 @@
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
 //    under src/ has changed for CODE_MINUTES, or the session file hasn't changed for NOTES_MINUTES.
 // 3. STRIP_OLD_REASONING drops the agent's reasoning from all but the last KEEP_REASONING steps before
-//    each request (Q12). On from the third start of S3 (D-032).
+//    each request (Q12). On from the third start of S3 (D-032); off from S4 (D-037): changing earlier
+//    messages at every step made LM Studio process the whole conversation again for each request.
 // Each action is logged to ~/.cache/flagwire-harness.log for the session review.
 // Smoke test: create ~/.config/opencode/flagwire-harness-test to set every threshold to 0.
 
@@ -22,7 +23,7 @@ const TAG = "[flagwire harness]"
 const LIMITS = { codeMinutes: 20, notesMinutes: 15, minNoteLines: 3 }
 const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, minNoteLines: 0 }
 const MAX_NOTES_CHARS = 16_000
-const STRIP_OLD_REASONING = true
+const STRIP_OLD_REASONING = false
 const KEEP_REASONING = 2
 const OWNER_HEADING = "## The owner's messages (verbatim)"
 const SESSION_FILE = /^\d{4}-\d{2}-\d{2}-S\d+-\d+\.md$/
