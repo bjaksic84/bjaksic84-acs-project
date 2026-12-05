@@ -1,19 +1,17 @@
 # Status
 
-Updated 2026-12-01.
+Updated 2026-12-05.
 
 ## Current slice
 
-**S3 Route candidates** (`docs/PLAN.md`). Tests: `scan-routes`. S2 is done: all three
-`scan-env` tests pass, and `src/` loads the module's packages with type information
-(`internal/load`, x/tools go/packages with a syntax fallback), detects env toggles
-(os.Getenv/LookupEnv, lookup-function reads, boolean rules 1–4) and CLI-flag toggles
-(flag.Bool/BoolVar, FlagSet variants), and prints the spec 6.3.4 JSON document or plain
-listing from `scan`.
+**S4 Flags in use** (`docs/PLAN.md`). Tests: `scan-flags`. S3 is done: all three
+`scan-routes` tests pass, and `scan` reports route candidates from `(*http.ServeMux).Handle/HandleFunc`,
+`net/http` package functions, registrar signatures and route-table entries, with id, kind,
+method, path, handler, via and func per candidate.
 
 ## Score
 
-9 of 56 locked tests pass (tier 1: 9/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+12 of 56 locked tests pass (tier 1: 12/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -42,11 +40,18 @@ listing from `scan`.
   document with `--json` or a plain listing, warns on stderr when packages fail to type-check,
   and writes `.flagwire/scan.json` when that directory exists. All three `scan-env` tests pass;
   score is 9 of 56.
+- 2026-12-05: S3 done (`docs/sessions/2026-12-05-S3-1.md`). `scan` reports route candidates
+  from `(*http.ServeMux).Handle`/`HandleFunc`, `net/http` package functions, registrar
+  signatures (no results, string first, handler second) and route-table entries (keyed and
+  unkeyed, in functions and package variables); each candidate has id, kind, method, path,
+  handler, via and func, duplicate ids get `#2` in file,line order, and the list is sorted
+  by id in byte order. `flagwire init` now also creates the `.flagwire/` working directory.
+  All three `scan-routes` tests pass; score is 12 of 56.
 
 ## Next
 
-S3 Route candidates (`docs/PLAN.md`): `ServeMux` and `http.Handle*` registrations, registrars
-and route tables from type information. Spec: 6.3.2. Tests: `scan-routes` (3).
+S4 Flags in use (`docs/PLAN.md`): OpenFeature, LaunchDarkly, Unleash and flagwire's own
+flag checks, from syntax. Spec: 6.3.3. Tests: `scan-flags` (3).
 
 ## Blocked
 
