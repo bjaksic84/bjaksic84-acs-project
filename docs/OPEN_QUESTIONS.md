@@ -16,33 +16,48 @@ a fake GitHub, so this blocks only the real UX test (U11) and the demo.
 **Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
 images by digest. Blocks: the Glas deploy (S19).
 
-**Q12. Should OpenCode stop sending the agent's earlier reasoning back?** (owner and the reviewing
-model) In S2, 77% of what the agent generated in its own steps was reasoning, and OpenCode sends it
-back with every request (`docs/STACK.md`), so it stays in the prompt until the next compaction:
-about 40% of what fills the window between compactions. Without it, compactions would come less
-often. OpenCode decides per model with an `interleaved` setting on the provider (its default for
-reasoning models has changed between versions), so a model entry with `"interleaved": false` should
-stop it. Risk: the model loses its earlier thoughts between tool calls and may plan each step again;
-Qwen's own chat templates drop reasoning from earlier turns. Test outside a slice: a short session
-with that setting, checking in the LM Studio log that the next request no longer carries earlier
-reasoning, then compare reasoning per step. Not changed for S3, which measures D-023 and D-024
-first. A related note: S2's one repetition loop (a paragraph about 60 times) came from conflicting
-instructions, not sampling; if loops recur without that, the sampling settings are the next suspect.
-Update 2026-12-02, from the discarded S3 attempt and OpenCode 2.4.1's source: there is no
-`interleaved` setting for this provider, and its OpenAI chat route sends every earlier step's
-reasoning as `reasoning_content`. Qwen3.8's template has `preserve_thinking` (default true), but set
-to false it still keeps every step after the last user message, which in an agent session is all of
-them. So the only switch would be a plugin that drops reasoning from older steps before each request
-(D-027 keeps one in reserve). At reasoning effort `low` (D-026) there may be little left to drop;
-the restarted S3 shows how much. The attempt's loops came at xhigh, without conflicting
-instructions, so effort comes before sampling as the suspect.
-Update 2026-12-04, from the second S3 start: at effort `low` the thoughts were still 7,000 to 15,000
-tokens each, so there was plenty to drop. From the third start the harness drops reasoning from all
-but the last two steps (D-032), and LM Studio caps each step's thinking at 4,096 tokens. The review
-checks the plugin log ("reasoning dropped from N earlier steps") and whether the agent re-plans more
-often without its earlier thoughts.
+**Q13. Should route-table entries be limited to struct types declared in the module?** (owner and
+the reviewing model) Spec 6.3.2 counts any struct literal with one pattern-shaped constant string
+and a handler-typed field, so `&http.Server{Addr: "/run/app.sock", Handler: mux}` is a route
+`/run/app.sock` (the S3 review's probe), and `apply` would gate the whole server. Every table in the
+suite and in Glas is a type of the app's own. Limiting it to the module's own struct types would fix
+this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
+real apps. Found 2026-12-05.
 
 ## Answered
+
+**Q12. Should OpenCode stop sending the agent's earlier reasoning back?** Not by dropping it at
+every step (2026-12-05, the reviewing model, from S3). The harness did that from the third S3 start,
+and each request then changed an earlier message, so LM Studio processed most of the conversation
+again for every step: 77 of 147 minutes of first-token waits, median 34.5 s against 2.5 to 3.6 s
+before. Compactions came every 29 minutes instead of 17, but the reasoning budget and effort `low`
+share that gain. Off from S4; batches are the fallback. D-037, INT-020. The question's history:
+
+> **Q12. Should OpenCode stop sending the agent's earlier reasoning back?** (owner and the reviewing
+> model) In S2, 77% of what the agent generated in its own steps was reasoning, and OpenCode sends it
+> back with every request (`docs/STACK.md`), so it stays in the prompt until the next compaction:
+> about 40% of what fills the window between compactions. Without it, compactions would come less
+> often. OpenCode decides per model with an `interleaved` setting on the provider (its default for
+> reasoning models has changed between versions), so a model entry with `"interleaved": false` should
+> stop it. Risk: the model loses its earlier thoughts between tool calls and may plan each step again;
+> Qwen's own chat templates drop reasoning from earlier turns. Test outside a slice: a short session
+> with that setting, checking in the LM Studio log that the next request no longer carries earlier
+> reasoning, then compare reasoning per step. Not changed for S3, which measures D-023 and D-024
+> first. A related note: S2's one repetition loop (a paragraph about 60 times) came from conflicting
+> instructions, not sampling; if loops recur without that, the sampling settings are the next suspect.
+> Update 2026-12-02, from the discarded S3 attempt and OpenCode 2.4.1's source: there is no
+> `interleaved` setting for this provider, and its OpenAI chat route sends every earlier step's
+> reasoning as `reasoning_content`. Qwen3.8's template has `preserve_thinking` (default true), but set
+> to false it still keeps every step after the last user message, which in an agent session is all of
+> them. So the only switch would be a plugin that drops reasoning from older steps before each request
+> (D-027 keeps one in reserve). At reasoning effort `low` (D-026) there may be little left to drop;
+> the restarted S3 shows how much. The attempt's loops came at xhigh, without conflicting
+> instructions, so effort comes before sampling as the suspect.
+> Update 2026-12-04, from the second S3 start: at effort `low` the thoughts were still 7,000 to 15,000
+> tokens each, so there was plenty to drop. From the third start the harness drops reasoning from all
+> but the last two steps (D-032), and LM Studio caps each step's thinking at 4,096 tokens. The review
+> checks the plugin log ("reasoning dropped from N earlier steps") and whether the agent re-plans more
+> often without its earlier thoughts.
 
 **Q10. Should the 8,192-token output cap change?** Yes, to 16,384 (2026-12-01, the reviewing model,
 from S0 to S2). Ten responses were cut, seven in S2, about 35 minutes of generation, one in the

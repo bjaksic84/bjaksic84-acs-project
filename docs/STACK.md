@@ -34,6 +34,7 @@ session.
 | Reasoning in requests | the harness drops reasoning from all but the last two steps before each request | from the third S3 start | D-032, Q12 |
 | Harness plugin | `.opencode/plugins/flagwire-harness.ts` (locked): checkpoints made from the agent's Notes, reminders when `src/` hasn't changed for 20 minutes or the Notes for 15, reasoning dropped as above; log in `~/.cache/flagwire-harness.log` | from the third S3 start | D-027, D-032 |
 | Compaction | background compaction off (`opencode.json`): the checkpoint is made at the threshold (49,152 tokens) | from the third S3 start | supersedes D-021 (D-032) |
+| Reasoning in requests | every earlier step's reasoning is sent again (`STRIP_OLD_REASONING` off in the harness plugin); checkpoints, reminders and the reasoning budget stay | from S4 | in S3, dropping it changed an earlier message at every step and LM Studio processed the conversation again each time: 77 of 147 minutes of first-token waits (D-037, INT-020) |
 
 ## Machines and network
 
@@ -109,3 +110,4 @@ requests.
 | 2026-12-02 | Reasoning effort xhigh → low, from the restarted S3 | A first S3 attempt wrote no code in about 3 hours (D-026, D-030, INT-008) |
 | 2026-12-03 | Sampling to Qwen's thinking-mode values, from the second S3 start (recorded 2026-12-04) | Word-for-word loops at temperature 0.1 (INT-009) |
 | 2026-12-04 | Reasoning budget 4,096; harness plugin with old reasoning dropped; background compaction off; OpenCode's variant stays default; from the third S3 start | The second S3 start wrote no code in about 3 hours (D-031 to D-033, INT-013, INT-014) |
+| 2026-12-05 | The harness stops dropping old reasoning, from S4 | In S3 it broke LM Studio's prompt reuse at every step (D-037, INT-020) |

@@ -390,3 +390,55 @@ nothing in `AGENTS.md` mentioned them. In a session it might discount them for t
 set up by the owner, and are to be acted on. The smoke test otherwise passed: the plugin loaded,
 added both reminders, dropped the reasoning of an older step, and built the checkpoint from the
 session file's Notes, with the owner's messages, which the agent then quoted.
+
+## D-036 After S3: init creates `.flagwire/`, and the spec closes the gaps the next slices would hit (2026-12-05)
+
+`scan-routes/advanced-route-tables` runs `init`, then `scan`, and expects `.flagwire/scan.json`.
+Spec 6.3 writes it only when `.flagwire/` exists, and 6.2 never said that `init` creates the
+directory. The agent worked out the only reading that fits both (`init` creates it, `scan` keeps its
+rule) in about 13 minutes of reading. Spec 5.3 and 6.2 now say so, and that `propose`, `apply` and
+`adopt` create the directory again when it is missing, since a fresh clone has none.
+
+The same review read the spec against every tier 1 script still to pass and fixed what would send
+the agent guessing:
+
+- 6.3 and 6.3.3: the flags package is never reported, but its `const` declarations are read to
+  resolve `flags.Admin`. Its files are generated, so without this the two rules read as a
+  contradiction. Without `flagwire.toml` there is no flags package and no `flagwire` uses.
+- 6.4: the slug rules in the order they must run (camelCase split first, then lower case), with
+  what counts as a camelCase boundary; every key in the suite comes out right. `/{$}` is left out
+  because it contains `{`.
+- 6.5: a `main` package with a gated site of its own also gets `flags.Setup()`
+  (`apply/advanced-registrar-idempotent`), and `added flags.Setup() to <path>` is an exact line, as
+  three scripts expect.
+- The spec's preface and `AGENTS.md` said different things about a test the spec doesn't cover
+  (report it in `OPEN_QUESTIONS.md`, or note it in `STATUS.md` and work on something else). Both now
+  say: the test decides, make it pass without changing it, and note the gap in `STATUS.md`.
+- `AGENTS.md` step 7: commit every `src/` file `make check` just checked. S3's first code commit
+  left out the rewritten unit test, so that commit doesn't pass `go vet` on its own.
+- `PLAN.md`: S4 names 6.3.4 too (sorting and the plain listing), and S6, which has no acceptance
+  test of its own, says what "the test" is in `AGENTS.md`'s steps: unit tests that render the
+  golden flags packages.
+
+None of these changes what a passing test needs. INT-019.
+
+## D-037 The harness stops dropping old reasoning (2026-12-05)
+
+In S3 the first-token wait grew with the conversation: about 2 to 9 seconds for the first three
+steps after the start and after each checkpoint, then roughly one more second per 400 to 450 tokens
+of conversation since that point, up to 75 seconds at 49K. Its median was 34.5 s (42.4 s above 35K
+of context), against 2.5 to 3.6 s in S0 to S2 and 5.3 s in the first S3 attempt; in all, 77 of the
+session's 147 minutes went to waiting for a first token, where a working prompt cache would have
+needed about 10. The pattern matches the harness's `STRIP_OLD_REASONING` (D-032): from the third
+step after each reset, every request has an earlier assistant message changed, and LM Studio
+processed everything after the first changed message again. Why the cut lands at the oldest
+stripped message and not the newest is not known (OpenCode rebuilding the messages the plugin
+marks, or a model whose cache can't be partly reused); the cost is measured either way.
+
+What stripping bought is smaller: compactions came every 29 minutes instead of S2's 17, but the
+reasoning budget (4,096) and effort `low` also shrank the thinking (66% of generated tokens against
+77%), so not all of that is stripping's. From S4, `STRIP_OLD_REASONING` is false: the conversation
+only grows, as in S0 to S2, and the checkpoints from the Notes, the reminders and the budget stay.
+The S4 review compares the waits and how often compactions come. If compactions come too often,
+the next thing to try is stripping in rare batches (for example once the kept reasoning passes
+10K), which breaks the cache once per batch instead of at every step. This answers Q12. INT-020.
