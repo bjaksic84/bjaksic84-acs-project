@@ -4,9 +4,13 @@
 // It does three things and nothing else:
 // 1. Checkpoints. When OpenCode compacts the conversation, the checkpoint is built from the agent's own
 //    session file (Plan and Notes), the owner's messages and git, instead of a summary the model writes.
-//    If the Notes are too thin to carry the work, OpenCode writes its usual summary.
+//    If the Notes are too thin to carry the work, OpenCode writes its usual summary. When src/ has
+//    changed since the Notes' "Next step" last changed, or a commit under src/ from this session isn't
+//    named in the session file, the checkpoint lists those changes and says to update the Notes first
+//    (D-038: in S4 two checkpoints carried a Next step written before the code it described).
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
-//    under src/ has changed for CODE_MINUTES, or the session file hasn't changed for NOTES_MINUTES.
+//    under src/ has changed for CODE_MINUTES, the session file hasn't changed for NOTES_MINUTES, or a
+//    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7).
 // 3. STRIP_OLD_REASONING drops the agent's reasoning from all but the last KEEP_REASONING steps before
 //    each request (Q12). On from the third start of S3 (D-032); off from S4 (D-037): changing earlier
 //    messages at every step made LM Studio process the whole conversation again for each request.
@@ -37,6 +41,8 @@ type Msg = { role: string; content: any; metadata?: Record<string, unknown>; [ke
 const started = new Map<string, number>()
 // The most steps whose reasoning was dropped in one request, per session: logged when it grows.
 const stripped = new Map<string, number>()
+// The Notes' "Next step" as last seen, per session, and when it last changed.
+const nextSteps = new Map<string, { text: string; changed: number }>()
 
 function limits() {
   return existsSync(TEST_FLAG) ? TEST_LIMITS : LIMITS
@@ -55,7 +61,7 @@ function git(root: string, args: string[]): string {
       encoding: "utf8",
       timeout: 5000,
       stdio: ["ignore", "pipe", "ignore"],
-    }).trim()
+    }).trimEnd() // not trim(): git status --porcelain lines can start with a space
   } catch {
     return ""
   }
@@ -122,6 +128,85 @@ function lastSrcChange(root: string): number {
   return time
 }
 
+// The "Next step" part of the Notes: under a "### Next step" heading or after a "- Next step:" line, up
+// to the next heading or the next of the template's own items. Only compared with itself, never parsed.
+function nextStep(notes: string): string {
+  const lines = notes.split("\n")
+  const label = /^\s*(#{2,4}\s*|[-*]\s*)(\*\*)?next step\b/i
+  const start = lines.findIndex((line) => label.test(line))
+  if (start < 0) return ""
+  const out = [lines[start]]
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{2,4}\s/.test(line) || /^[-*]\s*(\*\*)?(facts|settled|decisions|done and committed)\b/i.test(line)) break
+    out.push(line)
+  }
+  return out.join("\n").trim()
+}
+
+type Commit = { hash: string; time: number; subject: string }
+
+// Commits that touched src/ since the session started, newest first. time is in milliseconds.
+function sessionCommits(root: string, start: number): Commit[] {
+  const out: Commit[] = []
+  for (const line of git(root, ["log", "-30", "--abbrev=7", "--format=%h%x09%ct%x09%s", "--", "src"]).split("\n")) {
+    const [hash, seconds, ...subject] = line.split("\t")
+    const time = Number(seconds) * 1000
+    if (!hash || !Number.isFinite(time) || time < start - 2_000) continue // %ct is whole seconds
+    out.push({ hash, time, subject: subject.join("\t") })
+  }
+  return out
+}
+
+// Uncommitted changes under src/, as git status prints them, with each file's last change.
+function srcChanges(root: string): { line: string; time: number }[] {
+  const out: { line: string; time: number }[] = []
+  for (const line of git(root, ["status", "--porcelain=v1", "--untracked-files=all", "--", "src"]).split("\n")) {
+    let file = line.slice(3).trim()
+    if (!file) continue
+    if (file.includes(" -> ")) file = file.split(" -> ")[1]
+    let time = Date.now()
+    try {
+      time = statSync(path.join(root, file)).mtimeMs
+    } catch {}
+    out.push({ line: line.trimEnd(), time })
+  }
+  return out
+}
+
+// Commits from this session under src/ that the session file doesn't name by id.
+function unrecorded(commits: Commit[], file: string): Commit[] {
+  const text = readFileSync(file, "utf8")
+  return commits.filter((commit) => !text.includes(commit.hash.slice(0, 7)))
+}
+
+// Where git has moved on from the Notes: commits the session file doesn't name, and changes under src/
+// since "Next step" last changed. Empty when the Notes are current.
+function gitAhead(root: string, file: string, start: number, since: number | undefined, now: number): string[] {
+  const all = sessionCommits(root, start)
+  const missing = new Set(unrecorded(all, file).map((commit) => commit.hash))
+  const commits = all.filter((commit) => missing.has(commit.hash) || (since !== undefined && commit.time > since))
+  const changed = since === undefined ? [] : srcChanges(root).filter((change) => change.time > since)
+  if (commits.length === 0 && changed.length === 0) return []
+  const out = [
+    "## Git is ahead of your Next step",
+    `${TAG} ` +
+      (since === undefined
+        ? "Your Notes don't name every commit you made under src/ in this session"
+        : `Your Next step hasn't changed for ${minutes(now - since)} minutes, and src/ has changed since then`) +
+      ", so part of it may be done already. Check it against the lists below (git diff for the files), then " +
+      "update 'Done and committed' and 'Next step' in your Notes before you act on it.",
+  ]
+  if (commits.length > 0) {
+    out.push("Commits under src/ in this session that your Notes don't name, or that came after your Next step:")
+    out.push(...commits.map((commit) => `${commit.hash} ${commit.subject}`))
+  }
+  if (changed.length > 0) {
+    out.push("Not committed, changed after your Next step:")
+    out.push(...changed.map((change) => change.line))
+  }
+  return out
+}
+
 function textOf(message: Msg): string {
   if (typeof message.content === "string") return message.content
   if (!Array.isArray(message.content)) return ""
@@ -173,7 +258,7 @@ function ownerMessages(messages: Msg[]): string[] {
     .filter((text) => text !== "" && !seen.has(text) && seen.add(text))
 }
 
-function checkpoint(root: string, file: string, owner: string[]): string | undefined {
+function checkpoint(root: string, file: string, owner: string[], ahead: string[]): string | undefined {
   const text = readFileSync(file, "utf8")
   const plan = section(text, "## Plan")
   let notes = section(text, "## Notes")
@@ -182,13 +267,17 @@ function checkpoint(root: string, file: string, owner: string[]): string | undef
     notes = notes.slice(0, MAX_NOTES_CHARS) + "\n(Notes cut here at 16,000 characters: keep them shorter.)"
   }
   const rel = path.relative(root, file)
+  const next =
+    ahead.length === 0
+      ? "Continue from the next step in your Notes: write, edit or run a test."
+      : "Git is ahead of your Next step (the last part below): bring 'Done and committed' and 'Next step' up to " +
+        "date from it first, then write, edit or run a test."
   return [
     "## How this checkpoint was made",
     `${TAG} The conversation before this point was replaced by your own session file, ${rel}, copied just now, ` +
       "and the repository state from git. Your Notes are your memory: trust them. Don't open the spec, the tests " +
-      "or the fixtures again unless a failing test's output names a line. Continue from the next step in your " +
-      "Notes: write, edit or run a test. The one read allowed is a src/ file that you change in the very next " +
-      "tool call.",
+      `or the fixtures again unless a failing test's output names a line. ${next} The one read allowed is a src/ ` +
+      "file that you change in the very next tool call.",
     "",
     OWNER_HEADING,
     ...(owner.length > 0 ? owner.map((message) => `- ${message}`) : ["(none)"]),
@@ -204,6 +293,7 @@ function checkpoint(root: string, file: string, owner: string[]): string | undef
     git(root, ["log", "--oneline", "-5"]) || "(no commits)",
     "$ git status --short",
     git(root, ["status", "--short"]) || "(clean)",
+    ...(ahead.length > 0 ? ["", ...ahead] : []),
   ].join("\n")
 }
 
@@ -248,6 +338,16 @@ function stripOldReasoning(messages: Msg[]): number {
   return count
 }
 
+// Records when the Notes' "Next step" last changed. The first time it is seen, the file's own time stands in.
+function trackNextStep(id: string, root: string, start: number, now: number) {
+  const file = sessionFile(root, start)
+  if (!file) return
+  const text = nextStep(section(readFileSync(file, "utf8"), "## Notes"))
+  const seen = nextSteps.get(id)
+  if (seen === undefined) nextSteps.set(id, { text, changed: Math.min(now, statSync(file).mtimeMs) })
+  else if (seen.text !== text) nextSteps.set(id, { text, changed: now })
+}
+
 // The reminders due now, if any.
 function reminders(root: string, start: number, now: number): string[] {
   const limit = limits()
@@ -270,6 +370,13 @@ function reminders(root: string, start: number, now: number): string[] {
       )
     }
   } else {
+    const missing = unrecorded(sessionCommits(root, start), file)
+    if (missing.length > 0) {
+      out.push(
+        `${TAG} Your Notes don't name ${missing.map((commit) => commit.hash).join(", ")} yet. Before the next ` +
+          "command, add each under 'Done and committed' with its id, and rewrite 'Next step' (AGENTS.md step 7).",
+      )
+    }
     const notesIdle = minutes(now - Math.max(start, statSync(file).mtimeMs))
     if (notesIdle >= limit.notesMinutes) {
       out.push(
@@ -303,6 +410,7 @@ export default Plugin.define({
             log(`${id} reasoning dropped from ${count} earlier steps`)
           }
         }
+        trackNextStep(id, root, started.get(id)!, now)
         const due = reminders(root, started.get(id)!, now)
         if (due.length > 0 && appendToToolResult(event.messages, due.join("\n\n"))) {
           log(`${id} reminder: ${due.map((text) => text.slice(TAG.length + 1, TAG.length + 40)).join(" | ")}`)
@@ -320,13 +428,18 @@ export default Plugin.define({
           log(`${id} checkpoint: OpenCode's summary (no session file)`)
           return
         }
-        const summary = checkpoint(root, file, ownerMessages(event.messages))
+        const now = Date.now()
+        const start = started.get(id) ?? now
+        trackNextStep(id, root, start, now)
+        const ahead = gitAhead(root, file, start, nextSteps.get(id)?.changed, now)
+        const summary = checkpoint(root, file, ownerMessages(event.messages), ahead)
         if (!summary) {
           log(`${id} checkpoint: OpenCode's summary (Notes too thin)`)
           return
         }
         event.result = { summary, metadata: { flagwire: "notes-checkpoint" } }
-        log(`${id} checkpoint: from ${path.relative(root, file)} (${summary.length} chars)`)
+        const stale = ahead.length > 0 ? ", git ahead of Next step" : ""
+        log(`${id} checkpoint: from ${path.relative(root, file)} (${summary.length} chars${stale})`)
       } catch (error) {
         log(`compaction hook error: ${error}`)
       }
