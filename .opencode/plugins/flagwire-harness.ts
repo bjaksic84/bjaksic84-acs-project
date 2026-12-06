@@ -4,13 +4,15 @@
 // It does three things and nothing else:
 // 1. Checkpoints. When OpenCode compacts the conversation, the checkpoint is built from the agent's own
 //    session file (Plan and Notes), the owner's messages and git, instead of a summary the model writes.
-//    If the Notes are too thin to carry the work, OpenCode writes its usual summary. When src/ has
-//    changed since the Notes' "Next step" last changed, or a commit under src/ from this session isn't
-//    named in the session file, the checkpoint lists those changes and says to update the Notes first
-//    (D-038: in S4 two checkpoints carried a Next step written before the code it described).
+//    If the Notes are too thin to carry the work, or this session has no session file of its own yet (one
+//    git shows as new, changed or committed since the session started: D-040), OpenCode writes its usual
+//    summary. When src/ has changed since the Notes' "Next step" last changed, or a commit under src/ from
+//    this session isn't named in the session file, the checkpoint lists those changes and says to update
+//    the Notes first (D-038: in S4 two checkpoints carried a Next step written before the code it described).
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
 //    under src/ has changed for CODE_MINUTES, the session file hasn't changed for NOTES_MINUTES, or a
-//    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7).
+//    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7); and from
+//    START_MINUTES into the session while it has no session file, or one without Notes (D-040).
 // 3. STRIP_OLD_REASONING drops the agent's reasoning from all but the last KEEP_REASONING steps before
 //    each request (Q12). On from the third start of S3 (D-032); off from S4 (D-037): changing earlier
 //    messages at every step made LM Studio process the whole conversation again for each request.
@@ -24,8 +26,10 @@ import os from "node:os"
 import path from "node:path"
 
 const TAG = "[flagwire harness]"
-const LIMITS = { codeMinutes: 20, notesMinutes: 15, minNoteLines: 3 }
-const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, minNoteLines: 0 }
+// startMinutes: from the session's start, a session file with Notes is due (D-040: S4's and the first S5
+// start's first compactions came 9 and 6 minutes in, before any Notes, and fell back to OpenCode's summary).
+const LIMITS = { codeMinutes: 20, notesMinutes: 15, startMinutes: 3, minNoteLines: 3 }
+const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, startMinutes: 0, minNoteLines: 0 }
 const MAX_NOTES_CHARS = 16_000
 const STRIP_OLD_REASONING = false
 const KEEP_REASONING = 2
@@ -96,7 +100,16 @@ function substantive(text: string): number {
     .filter((line) => !line.startsWith("Your memory")).length
 }
 
-// The session file this OpenCode session writes: the newest one changed since the session started.
+// Whether git shows a file as this session's work: new or changed in the work tree, or committed since
+// the session started. A file that a pull rewrote just before the session is none of these (D-040).
+function ownedBySession(root: string, rel: string, since: number): boolean {
+  if (git(root, ["status", "--porcelain=v1", "--untracked-files=all", "--", rel]) !== "") return true
+  const committed = Number(git(root, ["log", "-1", "--format=%ct", "--", rel]))
+  return Number.isFinite(committed) && committed > 0 && committed * 1000 >= since - 2_000
+}
+
+// The session file this OpenCode session writes: the newest one changed since the session started that
+// git shows as this session's work.
 function sessionFile(root: string, since: number): string | undefined {
   const dir = path.join(root, "docs", "sessions")
   let names: string[] = []
@@ -108,6 +121,7 @@ function sessionFile(root: string, since: number): string | undefined {
   const fresh = names
     .map((name) => ({ name, time: statSync(path.join(dir, name)).mtimeMs }))
     .filter((file) => file.time >= since - 60_000)
+    .filter((file) => ownedBySession(root, path.join("docs", "sessions", file.name), since))
     .sort((a, b) => b.time - a.time)[0]
   return fresh ? path.join(dir, fresh.name) : undefined
 }
@@ -362,14 +376,25 @@ function reminders(root: string, start: number, now: number): string[] {
         "you what is missing.",
     )
   }
+  const checkpointNote =
+    "The first checkpoint comes at about 50K of context, often 6 to 12 minutes in, and is built from these " +
+    "Notes; without them OpenCode writes its own summary and you lose what you read."
   if (!file) {
-    if (minutes(now - start) >= limit.notesMinutes) {
+    if (minutes(now - start) >= limit.startMinutes) {
       out.push(
-        `${TAG} You have no session file yet. Copy docs/sessions/TEMPLATE.md to ` +
-          "docs/sessions/<date>-<slice>-<n>.md and fill in Plan now (AGENTS.md).",
+        `${TAG} You have no session file yet. Before you read anything else, copy docs/sessions/TEMPLATE.md to ` +
+          "docs/sessions/<date>-<slice>-<n>.md, fill in Plan, and put the facts you have so far in its Notes " +
+          `(AGENTS.md step 3). ${checkpointNote}`,
       )
     }
   } else {
+    const notes = section(readFileSync(file, "utf8"), "## Notes")
+    if (substantive(notes) < LIMITS.minNoteLines && minutes(now - start) >= limit.startMinutes) {
+      out.push(
+        `${TAG} ${path.relative(root, file)} has no Notes yet. Before you read anything else, fill in Plan and put ` +
+          `the facts you have so far in its Notes, each with where it came from. ${checkpointNote}`,
+      )
+    }
     const missing = unrecorded(sessionCommits(root, start), file)
     if (missing.length > 0) {
       out.push(

@@ -503,3 +503,47 @@ and the plan carry them as a supplement:
 
 No acceptance script changes, so the count stays at 56 and no score moves. Each review of S7 and
 S10 checks the fix with the probes of the S4 review. INT-022.
+
+## D-040 A checkpoint uses only the session's own file, and Notes are asked for early (2026-12-06)
+
+The first S5 start began at 12:51:45, a minute or so after the owner pulled the S4 review and pushed
+the ratchet, and compacted at 12:57:13. The agent hadn't copied the template yet: it had read the
+card, spec 6.4, 6.3.4 and 5.3, the basic script, the `shop` fixture and nine `src/` files first
+(`AGENTS.md` puts the session file at step 3, before the script). The plugin takes as the session's
+file the newest one changed since a minute before the session started, and the S4 file qualified,
+because the pull had just rewritten it with the review. So the checkpoint gave the agent S4's Plan
+and Notes and told it to continue from S4's next step ("Update `docs/STATUS.md`: S4 done"), in place
+of the S5 reading it had done. From the owner's message in the checkpoint it worked out that it was
+to do S5 and began reading the card again; the owner stopped it at 6 minutes (INT-023). The rule
+dates from D-032; it took a pull of the previous session file right before a session and a first
+compaction before the new session file to show. D-038's change played no part: there were no
+commits. The start wrote and committed nothing and is discarded, as the S3 attempts were (D-030,
+D-031); its export is `ses_db4cde325ffe2oMM6CbaJaJod1` (`7fff39e`).
+
+The fix was sent as a bundle on top of `5b0e109`, with steps that had the owner commit that export
+first. `git pull --ff-only` can't fast-forward across a commit the bundle doesn't have, so the fix
+never reached the repository (the reviewing model's mistake in the order of the steps), and the
+second S5 start ran with D-038's plugin. It came to no harm: its checkpoints named the S5 file,
+because nothing had rewritten an older session file in the minute before it started, and it wrote
+Notes 7.5 minutes in, before its first compaction at 12. The race stays as long as the rule does:
+every review rewrites the last session file, and a session started within a minute of pulling it
+takes that file as its own.
+
+From S6, landing with the S5 review (INT-024):
+
+- A session file counts as the session's only if git shows it new or changed in the work tree, or
+  committed after the session started. Until there is one, OpenCode writes its own summary, as the
+  plugin already did for "no session file".
+- The reminders for a missing session file and for a session file without Notes come 3 minutes
+  after the start (the first was due at 15, the second didn't exist), and say that the first
+  checkpoint, often 6 to 12 minutes in, is built from those Notes. S4's first compaction (9
+  minutes) and the first S5 start's (6) came before any Notes; the second S5 start's didn't, but
+  only because of how that start went.
+
+Checked in a scratch repository with a stub of OpenCode's plugin API under Node 22: the plugin as
+the second S5 start ran it takes a freshly pulled, committed session file as a new session's; the
+changed one doesn't, takes the new file, also after the agent commits it; with the smoke-test
+thresholds, no file gives the copy reminder, a template gives the Notes reminder and filled Notes
+give neither; D-038's checks (a plain checkpoint, "Git is ahead" for a change under `src/`, the
+commit reminder until the id is named) pass on both versions. The owner checks that the commit is in
+`git log` before S6 starts.
