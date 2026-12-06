@@ -4,15 +4,15 @@ Updated 2026-12-06.
 
 ## Current slice
 
-**S5 propose (heuristic)** (`docs/PLAN.md`). Tests: `propose`. S4 is done: all three
-`scan-flags` tests pass, and `scan` reports flag uses — OpenFeature, LaunchDarkly and
-Unleash calls matched by import path and method table, plus flagwire's generated flags
-package calls when `flagwire.toml` names one — with keys resolved from string literals,
-same-package consts and selected consts from imported packages.
+**S6 The flags package** (`docs/PLAN.md`). Tests: none of its own; unit tests render
+the golden cases. S5 is done: all three `propose` tests pass — `flagwire propose
+--no-llm` groups route candidates by first path segment and boolean env toggles by
+their cleaned names into features, merges them by key, and writes
+`.flagwire/proposals.json` (created if missing), with `--json` for the JSON document.
 
 ## Score
 
-15 of 56 locked tests pass (tier 1: 15/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+18 of 56 locked tests pass (tier 1: 18/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -54,12 +54,21 @@ same-package consts and selected consts from imported packages.
   one (spec 6.3.4). Keys resolve from string literals, same-package consts and consts
   selected from imported packages; uses are grouped by flag id (`sdk:key`) and sorted by
   file then line. All three `scan-flags` tests pass; score is 15 of 56.
+- 2026-12-06: S5 done (`docs/sessions/2026-12-06-S5-1.md`). `flagwire propose --no-llm`
+  groups findings into features (spec 6.4): route candidates by first path segment
+  (excluded segments skipped), boolean env toggles by cleaned name (leading
+  FEATURE_/ENABLE_/FF_/FLAG_ and trailing _ENABLED/_ENABLE stripped, then slugified),
+  merged by key, descriptions as "Routes under /S (N routes)" / "N routes" /
+  "Existing toggle NAME", features sorted by key, printed as `<key>  <description>`
+  or the JSON document with `--json`; `.flagwire/proposals.json` is always written.
+  All three `propose` tests pass; score is 18 of 56.
 
 ## Next
 
-S5 propose (heuristic) (`docs/PLAN.md`): features from routes and boolean toggles, written
-to `.flagwire/proposals.json`. Spec: 6.4. Tests: `propose` (3). Watch the slug rules
-(camelCase, runs of other characters) — unit-test them.
+S6 The flags package (`docs/PLAN.md`): generate `flags.go` and `setup.go` (and later
+`setup_ofrep.go`) from the manifest. Spec: 8. Tests: none of its own — unit tests in
+`src/` render the golden cases in `tests/golden/flags/` (start with `admin`). The
+`apply` scripts fail until S7.
 
 ## Blocked
 
