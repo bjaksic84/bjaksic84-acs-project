@@ -1,17 +1,18 @@
 # Status
 
-Updated 2026-12-05.
+Updated 2026-12-06.
 
 ## Current slice
 
-**S4 Flags in use** (`docs/PLAN.md`). Tests: `scan-flags`. S3 is done: all three
-`scan-routes` tests pass, and `scan` reports route candidates from `(*http.ServeMux).Handle/HandleFunc`,
-`net/http` package functions, registrar signatures and route-table entries, with id, kind,
-method, path, handler, via and func per candidate.
+**S5 propose (heuristic)** (`docs/PLAN.md`). Tests: `propose`. S4 is done: all three
+`scan-flags` tests pass, and `scan` reports flag uses — OpenFeature, LaunchDarkly and
+Unleash calls matched by import path and method table, plus flagwire's generated flags
+package calls when `flagwire.toml` names one — with keys resolved from string literals,
+same-package consts and selected consts from imported packages.
 
 ## Score
 
-12 of 56 locked tests pass (tier 1: 12/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+15 of 56 locked tests pass (tier 1: 15/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -47,11 +48,18 @@ method, path, handler, via and func per candidate.
   handler, via and func, duplicate ids get `#2` in file,line order, and the list is sorted
   by id in byte order. `flagwire init` now also creates the `.flagwire/` working directory.
   All three `scan-routes` tests pass; score is 12 of 56.
+- 2026-12-06: S4 done (`docs/sessions/2026-12-06-S4-1.md`). `scan` reports flag uses:
+  OpenFeature, LaunchDarkly and Unleash calls matched by import path plus method table
+  (spec 6.3.3), and flagwire's generated flags package calls when `flagwire.toml` names
+  one (spec 6.3.4). Keys resolve from string literals, same-package consts and consts
+  selected from imported packages; uses are grouped by flag id (`sdk:key`) and sorted by
+  file then line. All three `scan-flags` tests pass; score is 15 of 56.
 
 ## Next
 
-S4 Flags in use (`docs/PLAN.md`): OpenFeature, LaunchDarkly, Unleash and flagwire's own
-flag checks, from syntax. Spec: 6.3.3. Tests: `scan-flags` (3).
+S5 propose (heuristic) (`docs/PLAN.md`): features from routes and boolean toggles, written
+to `.flagwire/proposals.json`. Spec: 6.4. Tests: `propose` (3). Watch the slug rules
+(camelCase, runs of other characters) — unit-test them.
 
 ## Blocked
 
