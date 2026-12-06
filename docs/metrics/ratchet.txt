@@ -6,6 +6,9 @@ cli/standard-usage-errors
 init/advanced-existing-manifest
 init/basic-creates-files
 init/standard-flags-dir-and-gitignore
+propose/advanced-merge-and-slugs
+propose/basic-heuristic
+propose/standard-glas-style
 scan-env/advanced-indirect
 scan-env/basic-getenv
 scan-env/standard-shapes
