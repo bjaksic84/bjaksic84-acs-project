@@ -24,6 +24,25 @@ suite and in Glas is a type of the app's own. Limiting it to the module's own st
 this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
 real apps. Found 2026-12-05.
 
+**Q14. May the agent read again the spec lines its own Notes cite, when the Notes lost a fact?**
+(owner and the reviewing model) In S4 the Notes written at 11:28 had the three SDK import paths; the
+rewrite at 11:35 kept "Exact method tables (SPEC.md:287-301)" but dropped the paths, which are in
+those lines. After the next checkpoint the spec was closed (unless a failing test names a line), so
+the agent guessed the paths wrong and matched by substring, which no test catches. S2 had the same
+shape (a JSON shape its summaries dropped, INT-001); S3's second start shows the other side, a
+re-reading exception that turned into loops (D-031; D-032 removed it). A narrow form: a line range
+the Notes already cite may be read once more, and the missing fact goes into the Notes in the same
+step. Decide after S5, whose slug rules (6.4) are the same kind of fact. Found 2026-12-06.
+
+**Q15. Should S4's two defects be fixed before `apply` runs on real code?** (owner) `flagwire scan`
+panics when a file that imports the flags package calls `Enabled`, `Gate` or `GateFunc` on anything
+but a plain name (`slog.Default().Enabled(ctx, slog.LevelDebug)`), and it counts vendor SDK calls
+under any import path containing `openfeature`, `launchdarkly` or `unleash` (LaunchDarkly v5,
+`unleash-client-go`, an app's own `openfeature` package). No locked test reaches either. Options: a
+logged `fix` by the reviewing model, a new locked script that makes the agent fix them, or leaving
+them as findings for the report. The crash matters once `apply` (S7) adds the flags import next to
+other code, and for the Glas demo. Found 2026-12-06.
+
 ## Answered
 
 **Q12. Should OpenCode stop sending the agent's earlier reasoning back?** Not by dropping it at

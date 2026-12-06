@@ -442,3 +442,43 @@ only grows, as in S0 to S2, and the checkpoints from the Notes, the reminders an
 The S4 review compares the waits and how often compactions come. If compactions come too often,
 the next thing to try is stripping in rare batches (for example once the kept reasoning passes
 10K), which breaks the cache once per batch instead of at every step. This answers Q12. INT-020.
+
+## D-038 The harness says when git is ahead of the Notes' Next step (2026-12-06)
+
+S4 confirmed D-037: with the old reasoning kept, first-token waits fell to 7.7 of the session's 59
+minutes (median 2.2 s, against S3's 77 of 147 and 34.5 s). Compactions came every 15 minutes
+instead of 29, which cost little: three of the four were checkpoints from the Notes, made at once.
+D-037's fallback, stripping in batches, isn't needed.
+
+What the checkpoints carried was the problem. The Notes' "Next step" was written at 11:28 from
+OpenCode's first summary (its "Next Move" list) and didn't change until 12:10. The 11:55 checkpoint
+gave it as the step to continue from with five files under `src/` already changed, and the 12:09 one
+next to "Done and committed: (none yet)" with two of the session's commits in its own `git log`.
+Both times the agent worked it out from git, in about 2 minutes, but the checkpoint's own line told
+it to continue from a step that was done. `AGENTS.md` step 7 already asks for the Notes to be updated
+after each commit; nothing checked it.
+
+From S5 the plugin (INT-021):
+
+- remembers when the Notes' "Next step" last changed (a `### Next step` heading or a `- Next step:`
+  line);
+- at a checkpoint, when a commit under `src/` from this session isn't named by its id anywhere in
+  the session file, or `src/` changed after "Next step" did, adds a last section, "Git is ahead of
+  your Next step", with those commits and `git status` lines, and its first line asks for "Done and
+  committed" and "Next step" to be brought up to date first. Otherwise the checkpoint reads exactly
+  as before;
+- after a commit under `src/` that the session file doesn't name, adds a reminder to the next tool
+  result: add it with its id and rewrite "Next step". It stops once the id is in the file. Commits
+  that touch only `docs/` don't count, so the session file's own commit doesn't trigger it.
+
+It also fixes a bug the code reminder had from the start: the plugin trimmed git's output, so the
+first line of `git status --porcelain` lost its leading space and that file was ignored. Checked in a
+scratch repository with a stub of OpenCode's plugin API under Node 22 (fresh Notes, an uncommitted
+change, a commit and its reminder, Notes brought up to date, an edit elsewhere in the Notes) and the
+"Next step" parser on the S4 file and the template. OpenCode itself can't run in the review's
+sandbox; the plugin's log line `checkpoint: ... git ahead of Next step` shows it working in S5.
+
+Not changed, and watched in S5: S4's first compaction came 9 minutes in, after 22 reads and before
+any Notes, so it was OpenCode's summary, and 18 more reads followed it. If S5's first compaction
+again comes before the Notes, the next candidate is an earlier Notes reminder while the session file
+is still the template.
