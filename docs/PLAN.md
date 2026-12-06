@@ -113,7 +113,7 @@ short, cut from the end of this list.
 ### S7 apply
 - **Goal:** gate routes behind flags: rewrite sites, add imports, add `flags.Setup()` to main,
   `go get`, commit on a branch.
-- **Spec:** 6.5; 6.3.3 for the fix below.
+- **Spec:** 6.5; 6.3.3 and 6.4 for the two fixes below.
 - **Tests:** `apply` (5).
 - **Notes:** splice text at node positions, back to front, then reformat (spec 9.3). Never print
   a whole rewritten tree. Most `apply` scripts need the network (`go get`).
@@ -125,6 +125,14 @@ short, cut from the end of this list.
   its preconditions scan. Before the `apply` scripts, "the test" in `AGENTS.md`'s steps is a unit
   test in `src/` that scans such a file and expects no panic and no use from that call; commit the
   fix with it.
+- **Then, a fix carried over from S5:** in a module with no model configured (no `[llm]` in
+  `flagwire.toml`, no `FLAGWIRE_LLM_BASE_URL`), plain `flagwire propose` exits 1 with
+  `model-backed propose is not available in this build; use --no-llm`. 6.4 says that without a
+  model configured it uses the heuristic, as with `--no-llm`, and `apply`'s own error (`unknown
+  feature "admin"; run flagwire propose`) sends people there. With a model configured and no
+  `--no-llm`, the model path stays tier 2 (7.3). "The test" for this fix is a unit test in `src/`
+  that runs `propose` without `--no-llm` in an initialised module with no model and expects exit 0
+  and the same document as with `--no-llm`; commit the fix with it, before the `apply` scripts.
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.

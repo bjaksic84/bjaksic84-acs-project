@@ -24,6 +24,13 @@ suite and in Glas is a type of the app's own. Limiting it to the module's own st
 this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
 real apps. Found 2026-12-05.
 
+**Q16. What does the heuristic do with a key that slugs to nothing?** (owner and the reviewing
+model) 6.4's slug rules can leave no characters: a first segment `_` (`/_/x`) or a toggle `FF_`
+gives the key `""`, and the S5 code proposes a feature with that key, which `apply` can't name and
+the flags package can't turn into a constant. No fixture or Glas route has one. A line in 6.4,
+"features whose key is empty are left out", would settle it without changing a test. Blocks nothing
+in tier 1; worth deciding before S7 (apply). Found 2026-12-06.
+
 ## Answered
 
 **Q14. May the agent read again the spec lines its own Notes cite, when the Notes lost a fact?**

@@ -571,3 +571,17 @@ it has to end in a Notes edit. The S6 review counts the spec reads after each ch
 whether each was followed by that edit; if they repeat, or turn into reading for its own sake, the
 exception goes.
 
+## D-042 S5's plain-`propose` defect goes to S7, and empty keys are a question (2026-12-06)
+
+As D-039 did for S4's defects, and with the owner's choice there (the agent fixes them, not the
+reviewing model): plain `flagwire propose` exits 1 in a module with no model configured, where 6.4
+says it uses the heuristic. No tier-1 script runs it without `--no-llm`, so no score moves. It
+first matters in S7: `apply`'s own error (`unknown feature "admin"; run flagwire propose`) sends
+people there. The S7 card carries the fix, after S4's, with a unit test as "the test": `propose`
+without `--no-llm` in an initialised module with no model gives exit 0 and the same document as with
+`--no-llm`. With a model configured, the model path stays tier 2 (7.3). The spec needs no change.
+INT-026.
+
+The review's probe also found a gap in 6.4 itself: a segment or toggle name with no letters or
+digits left after the rules (`/_/x`, `FF_`) slugs to an empty key, and the heuristic proposes a
+feature called `""`. That is Q16, for the owner.
