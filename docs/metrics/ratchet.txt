@@ -9,6 +9,9 @@ init/standard-flags-dir-and-gitignore
 scan-env/advanced-indirect
 scan-env/basic-getenv
 scan-env/standard-shapes
+scan-flags/advanced-flagwire-uses
+scan-flags/basic-openfeature
+scan-flags/standard-vendors
 scan-routes/advanced-route-tables
 scan-routes/basic-servemux
 scan-routes/standard-registrars
