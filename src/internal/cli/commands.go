@@ -25,7 +25,7 @@ func commands() []command {
 			flags:       proposeFlags,
 			needsModule: true,
 			needsInit:   true,
-			run:         notImplemented("propose"),
+			run:         runPropose,
 		},
 		{name: "apply", desc: "apply a proposed feature to the code", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("apply")},
 		{name: "adopt", desc: "adopt an existing toggle as a flag", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("adopt")},
@@ -58,6 +58,7 @@ func initFlags(fs *flag.FlagSet) {
 func proposeFlags(fs *flag.FlagSet) {
 	registerDir(fs)
 	fs.Bool("no-llm", false, "group findings with the built-in heuristics, without a model")
+	fs.Bool("json", false, "print the proposals as JSON")
 }
 
 // runScan prints the scan report for the module at --dir (spec 6.3). It loads
@@ -137,6 +138,66 @@ func writeScanJSON(dir string, data []byte) error {
 		return nil
 	}
 	p := filepath.Join(dirPath, "scan.json")
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", p, err)
+	}
+	return nil
+}
+
+// runPropose groups the module's findings into proposed features (spec 6.4).
+// With --no-llm it uses the built-in heuristics; the model-backed path is not
+// available in this build. The proposals are always written to
+// .flagwire/proposals.json, creating the directory when it is missing.
+func runPropose(fs *flag.FlagSet, args []string) int {
+	dir := fs.Lookup("dir").Value.String()
+	jsonOut := fs.Lookup("json").Value.String() == "true"
+	noLLM := fs.Lookup("no-llm").Value.String() == "true"
+
+	if !noLLM {
+		return failf(ExitFail, "model-backed propose is not available in this build; use --no-llm")
+	}
+
+	mod, err := load.Load(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	if mod.IllTyped > 0 {
+		fmt.Fprintf(os.Stderr, "flagwire: warning: %d packages did not type-check; some findings may be missing\n", mod.IllTyped)
+	}
+	doc, err := scan.BuildDoc(dir, mod)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	feats := scan.ProposeHeuristic(doc)
+	data, err := json.MarshalIndent(feats, "", "  ")
+	if err != nil {
+		return failf(ExitFail, "encode proposals: %v", err)
+	}
+	data = append(data, '\n')
+	if err := writeProposalsJSON(dir, data); err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	if jsonOut {
+		os.Stdout.Write(data)
+	} else {
+		for _, f := range feats.Features {
+			fmt.Printf("%s  %s\n", f.Key, f.Description)
+		}
+	}
+	return ExitOK
+}
+
+// writeProposalsJSON writes .flagwire/proposals.json with the exact bytes
+// printed as JSON, creating the .flagwire directory when it is missing
+// (spec 6.4).
+func writeProposalsJSON(dir string, data []byte) error {
+	dirPath := filepath.Join(dir, ".flagwire")
+	if err := os.MkdirAll(dirPath, 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", dirPath, err)
+	}
+	p := filepath.Join(dirPath, "proposals.json")
 	if err := os.WriteFile(p, data, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", p, err)
 	}
