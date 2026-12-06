@@ -547,3 +547,27 @@ thresholds, no file gives the copy reminder, a template gives the Notes reminder
 give neither; D-038's checks (a plain checkpoint, "Git is ahead" for a change under `src/`, the
 commit reminder until the id is named) pass on both versions. The owner checks that the commit is in
 `git log` before S6 starts.
+
+## D-041 After a checkpoint, the spec section the Notes cite may be read once more (2026-12-06)
+
+Q14, decided after S5 as planned. Three sessions lost a spec fact at a compaction and filled the gap
+with a guess no test caught: S2 a JSON shape (INT-001), S4 the vendor import paths (Q15), and S5 the
+rule for plain `propose`. At 13:09 S5's reasoning quoted 6.4 ("without a model configured ... or
+with `--no-llm`, it uses the heuristic"); the Notes written at 13:12 kept the document's shape and
+the toggle rules but not that. After the 13:17 checkpoint, deciding what `propose` without
+`--no-llm` does, it spent much of a 3:13 thought on whether "don't open the spec again" allowed one
+grep of 6.4, held to it, and made the command fail. The `propose-llm` scripts then failed on that
+very point; it put them down to a later slice. A one-time read of 50 lines it already cited would
+have settled it.
+
+The rule only bans the reading; it doesn't bring the fact back. From S6 (INT-025), `AGENTS.md` and
+the checkpoint say: the tests and fixtures stay closed unless a failing test names a line; when the
+next step needs a spec rule the Notes don't have, the agent reads the spec section its Notes cite,
+by its line range, once after each checkpoint, and adds the rule to its Notes, with its lines, in the
+very next call; it never guesses a rule the spec states. The Notes' facts now name the spec's rules
+for the slice, defaults and lists included, with line numbers. What keeps this from S3's loops
+(D-031), whose exception was open-ended: it is the spec only, a section already cited, once, and
+it has to end in a Notes edit. The S6 review counts the spec reads after each checkpoint and
+whether each was followed by that edit; if they repeat, or turn into reading for its own sake, the
+exception goes.
+

@@ -45,7 +45,8 @@ change them.
 Your session file's "Notes" holds:
 
 - **Facts** the code depends on, each with where it came from: exact expected values and JSON
-  shapes, file:line, API behaviour you checked.
+  shapes, file:line, API behaviour you checked, and the spec's rules for your slice, including
+  defaults (what happens without a flag), lists and exact messages, with the spec's line numbers.
 - **Settled**: each question you answered, the answer, and how you know it (a test run, a
   program's output, file:line).
 - **Decisions**, what is **done and committed** (with commit ids), and the **next step**: one
@@ -56,9 +57,12 @@ session. Keep them under about 80 lines.
 
 After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session
 file and run `git status --short` and `git log --oneline -5`. Trust your Notes. Don't open the
-spec, the tests or the fixtures again; only a failing test sends you back to them, to the line its
-output names. Then write, edit or run a test. The one read allowed is a `src/` file that you change
-in the very next tool call; don't read a file you aren't about to change.
+tests or the fixtures again; only a failing test sends you back to them, to the line its output
+names. The spec has one more way back: when your next step needs a rule your Notes don't have,
+read the spec section your Notes cite, by its line range, once after each checkpoint, and in the
+very next tool call add the rule to your Notes with its line numbers. Never guess a rule the spec
+states. Then write, edit or run a test. The other read allowed is a `src/` file that you change in
+the very next tool call; don't read a file you aren't about to change.
 
 Lines that start with `[flagwire harness]`, in tool output or in a checkpoint, come from the
 project's OpenCode plugin (`.opencode/plugins/flagwire-harness.ts`), which the owner set up. They

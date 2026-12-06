@@ -36,6 +36,7 @@ session.
 | Compaction | background compaction off (`opencode.json`): the checkpoint is made at the threshold (49,152 tokens) | from the third S3 start | supersedes D-021 (D-032) |
 | Reasoning in requests | every earlier step's reasoning is sent again (`STRIP_OLD_REASONING` off in the harness plugin); checkpoints, reminders and the reasoning budget stay | from S4 | in S3, dropping it changed an earlier message at every step and LM Studio processed the conversation again each time: 77 of 147 minutes of first-token waits (D-037, INT-020) |
 | Harness plugin | as above, and: a checkpoint lists the session's commits and changes under `src/` that are newer than the Notes' "Next step" or not named in the session file, and asks for the Notes to be updated first; a reminder follows a commit under `src/` the session file doesn't name | from S5 | in S4 two checkpoints carried a Next step older than the code (D-038, INT-021) |
+| Harness plugin | as above, and: only a session file git shows as new, changed or committed during the session counts as the session's; the reminders for a missing session file or empty Notes come 3 minutes after the start; a checkpoint allows one read of a spec section the Notes cite, for a rule they lack | from S6 | the first S5 start's checkpoint carried S4's Notes (D-040, INT-024); S2, S4 and S5 guessed spec facts lost at a compaction (D-041, INT-025) |
 
 ## Machines and network
 
@@ -113,3 +114,4 @@ requests.
 | 2026-12-04 | Reasoning budget 4,096; harness plugin with old reasoning dropped; background compaction off; OpenCode's variant stays default; from the third S3 start | The second S3 start wrote no code in about 3 hours (D-031 to D-033, INT-013, INT-014) |
 | 2026-12-05 | The harness stops dropping old reasoning, from S4 | In S3 it broke LM Studio's prompt reuse at every step (D-037, INT-020) |
 | 2026-12-06 | The harness says when git is ahead of the Notes' Next step, from S5 | In S4 two checkpoints carried a Next step older than the code (D-038, INT-021) |
+| 2026-12-06 | The harness uses only the session's own session file and asks for Notes 3 minutes in; a checkpoint allows one read of a cited spec section; from S6 | The first S5 start's checkpoint carried S4's Notes; S5 guessed a spec rule its Notes had lost (D-040, D-041, INT-024, INT-025) |
