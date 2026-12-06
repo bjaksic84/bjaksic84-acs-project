@@ -43,9 +43,19 @@ type Candidate struct {
 	Fn      string `json:"func"`    // "<pkg>.<Func>" or "<pkg>.<RecvType>.<Method>"
 }
 
-// FlagUse is one flagwire-managed flag in use (later slices).
+// FlagUse is one flag in use in the module (spec 6.3.3): the flag's id,
+// which SDK manages it, its key, the value's type, and every use of it.
 type FlagUse struct {
-	Name string `json:"name"`
-	File string `json:"file"`
-	Line int    `json:"line"`
+	ID   string `json:"id"`  // sdk + ":" + key
+	SDK  string `json:"sdk"` // "openfeature", "launchdarkly", "unleash", "flagwire"
+	Key  string `json:"key"`
+	Type string `json:"type"` // "boolean", "string", "int", "float", "object"
+	Uses []Use  `json:"uses"` // sorted by file, then line
+}
+
+// Use is one place where a flag is used (spec 6.3.4).
+type Use struct {
+	File string `json:"file"` // module-relative path
+	Line int    `json:"line"` // 1-based line of the call
+	Fn   string `json:"func"` // "<pkg>.<Func>" or "<pkg>.<RecvType>.<Method>"
 }

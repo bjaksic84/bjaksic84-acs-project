@@ -1,17 +1,14 @@
 package scan
 
 import (
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 )
 
 // BuildDoc assembles the full scan document for a loaded module: toggles,
-// route candidates and flags in use (spec 6.3). Flags in use land in a later
-// slice. Every list is present even when empty.
+// route candidates and flags in use (spec 6.3). Every list is present even
+// when empty.
 func BuildDoc(dir string, mod *load.Module) (ScanDoc, error) {
 	skip := flagsPackageSkip(dir, mod)
 	toggles := append(envToggles(mod, skip), flagToggles(mod, skip)...)
@@ -20,7 +17,7 @@ func BuildDoc(dir string, mod *load.Module) (ScanDoc, error) {
 		Module:     mod.Path,
 		Toggles:    toggles,
 		Candidates: routeCandidates(mod, skip),
-		Flags:      []FlagUse{},
+		Flags:      flagUses(dir, mod, skip),
 	}, nil
 }
 
@@ -83,26 +80,9 @@ func finishToggles(byID map[string]*Toggle) []Toggle {
 // module's own flags package, named by flagwire.toml (spec 6.3). It is nil
 // when there is no flagwire.toml or no flags_package line in it.
 func flagsPackageSkip(dir string, mod *load.Module) func(f load.File) bool {
-	data, err := os.ReadFile(filepath.Join(dir, "flagwire.toml"))
-	if err != nil {
+	importPath := flagsPackageImport(dir, mod)
+	if importPath == "" {
 		return nil
 	}
-	relPath := ""
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		rest, ok := strings.CutPrefix(line, "flags_package")
-		if !ok {
-			continue
-		}
-		rest = strings.TrimSpace(rest)
-		if v, ok := strings.CutPrefix(rest, "="); ok {
-			relPath = strings.Trim(strings.TrimSpace(v), `"`)
-		}
-		break
-	}
-	if relPath == "" || relPath == "." {
-		return nil
-	}
-	importPath := mod.Path + "/" + strings.ReplaceAll(relPath, "\\", "/")
 	return func(f load.File) bool { return f.PkgPath == importPath }
 }

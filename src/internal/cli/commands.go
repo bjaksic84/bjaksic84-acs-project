@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
@@ -118,7 +120,11 @@ func printPlain(doc scan.ScanDoc) {
 	}
 	fmt.Printf("Flags in use (%d)\n", len(doc.Flags))
 	for _, f := range doc.Flags {
-		fmt.Printf("  %s  %s:%d\n", f.Name, f.File, f.Line)
+		var parts []string
+		for _, u := range f.Uses {
+			parts = append(parts, u.File+":"+strconv.Itoa(u.Line))
+		}
+		fmt.Printf("  %s  %s  %s\n", f.ID, f.Type, strings.Join(parts, ", "))
 	}
 }
 
