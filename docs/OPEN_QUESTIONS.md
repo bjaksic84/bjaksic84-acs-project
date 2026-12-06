@@ -34,16 +34,20 @@ re-reading exception that turned into loops (D-031; D-032 removed it). A narrow 
 the Notes already cite may be read once more, and the missing fact goes into the Notes in the same
 step. Decide after S5, whose slug rules (6.4) are the same kind of fact. Found 2026-12-06.
 
-**Q15. Should S4's two defects be fixed before `apply` runs on real code?** (owner) `flagwire scan`
-panics when a file that imports the flags package calls `Enabled`, `Gate` or `GateFunc` on anything
-but a plain name (`slog.Default().Enabled(ctx, slog.LevelDebug)`), and it counts vendor SDK calls
-under any import path containing `openfeature`, `launchdarkly` or `unleash` (LaunchDarkly v5,
-`unleash-client-go`, an app's own `openfeature` package). No locked test reaches either. Options: a
-logged `fix` by the reviewing model, a new locked script that makes the agent fix them, or leaving
-them as findings for the report. The crash matters once `apply` (S7) adds the flags import next to
-other code, and for the Glas demo. Found 2026-12-06.
-
 ## Answered
+
+**Q15. Should S4's two defects be fixed before `apply` runs on real code?** Yes, by the agent
+(2026-12-06, the owner): spec 6.3.3 says both rules outright, and the S7 and S10 cards carry the
+two fixes, each with a unit test as "the test". D-039, INT-022. The question's history:
+
+> **Q15. Should S4's two defects be fixed before `apply` runs on real code?** (owner) `flagwire scan`
+> panics when a file that imports the flags package calls `Enabled`, `Gate` or `GateFunc` on anything
+> but a plain name (`slog.Default().Enabled(ctx, slog.LevelDebug)`), and it counts vendor SDK calls
+> under any import path containing `openfeature`, `launchdarkly` or `unleash` (LaunchDarkly v5,
+> `unleash-client-go`, an app's own `openfeature` package). No locked test reaches either. Options: a
+> logged `fix` by the reviewing model, a new locked script that makes the agent fix them, or leaving
+> them as findings for the report. The crash matters once `apply` (S7) adds the flags import next to
+> other code, and for the Glas demo. Found 2026-12-06.
 
 **Q12. Should OpenCode stop sending the agent's earlier reasoning back?** Not by dropping it at
 every step (2026-12-05, the reviewing model, from S3). The harness did that from the third S3 start,

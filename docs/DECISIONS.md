@@ -482,3 +482,24 @@ Not changed, and watched in S5: S4's first compaction came 9 minutes in, after 2
 any Notes, so it was OpenCode's summary, and 18 more reads followed it. If S5's first compaction
 again comes before the Notes, the next candidate is an earlier Notes reminder while the session file
 is still the template.
+
+## D-039 S4's two defects go to the slices where they first matter (2026-12-06)
+
+The S4 review found two defects in `scan` that no locked test reaches (Q15): a panic when a file
+that imports the flags package calls `Enabled`, `Gate` or `GateFunc` on anything but the package's
+name, and vendor SDKs matched by any import path containing their name. The owner chose to have the
+agent fix them rather than the reviewing model, so no `fix` intervention touches `src/`. The spec
+and the plan carry them as a supplement:
+
+- Spec 6.3.3 now says outright what it implied: import paths match exactly (with the three
+  near-misses the review's probe reported), and only a call on the flags package's own name is a
+  `flagwire` use; anything else is skipped and the scan goes on.
+- The S7 card (`apply`) carries the crash fix: `apply` is the first step that puts the flags import
+  into files next to other code, and its preconditions scan. The S10 card (`status`) carries the
+  import paths: `status` counts `openfeature` uses, so a look-alike path would turn up as
+  undeclared flags. Each card names 6.3.3 and says what "the test" is for the fix, a unit test in
+  `src/`, as S6's card does for a slice without scripts, and asks for the fix before the slice's
+  own scripts.
+
+No acceptance script changes, so the count stays at 56 and no score moves. Each review of S7 and
+S10 checks the fix with the probes of the S4 review. INT-022.

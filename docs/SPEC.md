@@ -300,6 +300,13 @@ Reported under `flags`, grouped by id, each with its `uses` (`file`, `line`, `fu
   uses are reported), with a constant key as the second argument of `Enabled` and the first of
   `Gate` and `GateFunc` (usually `flags.Admin`). `type` is `boolean`.
 
+The import paths are matched exactly: a path that only contains an SDK's name, such as
+`gopkg.in/launchdarkly/go-server-sdk.v5`, `github.com/Unleash/unleash-client-go/v4` or an app's own
+`internal/openfeature`, doesn't count. A `flagwire` use is a call on the flags package's own name:
+`Enabled`, `Gate` or `GateFunc` called on anything else, such as
+`slog.Default().Enabled(ctx, slog.LevelDebug)` or `s.log.Enabled(ctx, level)`, is not a use, and
+scan goes on past it.
+
 All four are *syntactic*, so they work in a module whose dependencies are missing (flagwire's own
 gates right after an `apply` whose `go get` hasn't run, a vendor SDK that isn't in `go.mod`). Here a
 constant key is a string literal, or a name (`bannerKey`, `flags.Admin`) declared by a `const`

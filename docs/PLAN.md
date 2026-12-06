@@ -113,10 +113,18 @@ short, cut from the end of this list.
 ### S7 apply
 - **Goal:** gate routes behind flags: rewrite sites, add imports, add `flags.Setup()` to main,
   `go get`, commit on a branch.
-- **Spec:** 6.5.
+- **Spec:** 6.5; 6.3.3 for the fix below.
 - **Tests:** `apply` (5).
 - **Notes:** splice text at node positions, back to front, then reformat (spec 9.3). Never print
   a whole rewritten tree. Most `apply` scripts need the network (`go get`).
+- **First, a fix carried over from S4:** `scan` panics when a file that imports the flags package
+  calls `Enabled`, `Gate` or `GateFunc` on something other than the package's name
+  (`slog.Default().Enabled(ctx, slog.LevelDebug)`), because `flagUses` in
+  `src/internal/scan/flags.go` asserts the receiver to `*ast.Ident` without checking. 6.3.3 says
+  such a call isn't a use. `apply` puts the flags import into files next to code like that, and
+  its preconditions scan. Before the `apply` scripts, "the test" in `AGENTS.md`'s steps is a unit
+  test in `src/` that scans such a file and expects no panic and no use from that call; commit the
+  fix with it.
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.
@@ -131,8 +139,15 @@ short, cut from the end of this list.
 
 ### S10 status
 - **Goal:** compare the manifest with the flags the code checks.
-- **Spec:** 6.8.
+- **Spec:** 6.8; 6.3.3 for the fix below.
 - **Tests:** `status` (2).
+- **First, a fix carried over from S4:** `scan` takes a file as importing a vendor SDK when any of
+  its import paths contains `openfeature`, `launchdarkly` or `unleash` (`fileImports` and the
+  `marker` fields in `src/internal/scan/flags.go`). 6.3.3 names the exact paths. `status` counts
+  `openfeature` uses, so an app's own package named `openfeature` would turn up as undeclared
+  flags. Before the `status` scripts, "the test" in `AGENTS.md`'s steps is a table-driven unit
+  test in `src/`: for each SDK, a path from 6.3.3 is detected and a path that only contains the
+  name (the examples in 6.3.3) isn't; commit the fix with it.
 
 ## Tier 2 slices
 
