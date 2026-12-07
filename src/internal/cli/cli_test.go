@@ -120,6 +120,86 @@ func TestModulePreconditions(t *testing.T) {
 	}
 }
 
+func TestModelConfigured(t *testing.T) {
+	t.Run("no flagwire.toml", func(t *testing.T) {
+		if modelConfigured(t.TempDir()) {
+			t.Fatal("modelConfigured = true without flagwire.toml")
+		}
+	})
+	t.Run("commented [llm]", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"),
+			[]byte("module = \"example.com/x\"\n\n# [llm]\n# base_url = \"http://127.0.0.1:1234/v1\"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if modelConfigured(dir) {
+			t.Fatal("modelConfigured = true with only a commented [llm] table")
+		}
+	})
+	t.Run("uncommented [llm]", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"),
+			[]byte("module = \"example.com/x\"\n\n[llm]\nbase_url = \"http://127.0.0.1:1234/v1\"\nmodel = \"qwen3.8-27b-gsq-rco\"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !modelConfigured(dir) {
+			t.Fatal("modelConfigured = false with an [llm] table")
+		}
+	})
+	t.Run("environment variable", func(t *testing.T) {
+		t.Setenv("FLAGWIRE_LLM_BASE_URL", "http://127.0.0.1:1234/v1")
+		if !modelConfigured(t.TempDir()) {
+			t.Fatal("modelConfigured = false with FLAGWIRE_LLM_BASE_URL set")
+		}
+	})
+}
+
+func TestProposeWithoutModelConfigured(t *testing.T) {
+	// A Go module with one route; init leaves [llm] commented out, so a
+	// plain propose must fall back to the heuristic (spec 6.4).
+	mod := t.TempDir()
+	if err := os.WriteFile(filepath.Join(mod, "go.mod"), []byte("module example.com/x\n\ngo 1.27.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := "package main\n\nimport (\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"/admin/orders\", func(w http.ResponseWriter, r *http.Request) {})\n\tif err := http.ListenAndServe(\":\"+os.Getenv(\"PORT\"), mux); err != nil {\n\t\tpanic(err)\n\t}\n}\n"
+	if err := os.WriteFile(filepath.Join(mod, "main.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, _, errOut := capture(t, []string{"init", "--dir", mod})
+	if code != ExitOK {
+		t.Fatalf("init: exit code = %d, want %d (stderr %q)", code, ExitOK, errOut)
+	}
+
+	t.Run("plain propose uses the heuristic", func(t *testing.T) {
+		code, out, errOut := capture(t, []string{"propose", "--dir", mod})
+		if code != ExitOK {
+			t.Fatalf("propose: exit code = %d, want %d (stdout %q, stderr %q)", code, ExitOK, out, errOut)
+		}
+		if !strings.Contains(out, "admin  Routes under /admin (1 route)") {
+			t.Errorf("stdout = %q, want it to contain the heuristic line", out)
+		}
+		data, err := os.ReadFile(filepath.Join(mod, ".flagwire", "proposals.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), `"source": "heuristic"`) {
+			t.Errorf("proposals.json = %s, want source heuristic", data)
+		}
+	})
+
+	t.Run("plain propose with a model configured", func(t *testing.T) {
+		t.Setenv("FLAGWIRE_LLM_BASE_URL", "http://127.0.0.1:1234/v1")
+		code, out, errOut := capture(t, []string{"propose", "--dir", mod})
+		if code != ExitFail {
+			t.Fatalf("propose: exit code = %d, want %d (stdout %q)", code, ExitFail, out)
+		}
+		if !strings.Contains(errOut, "use --no-llm") {
+			t.Errorf("stderr = %q, want it to point at --no-llm", errOut)
+		}
+	})
+}
+
 func TestSplitFlags(t *testing.T) {
 	cases := []struct {
 		name    string

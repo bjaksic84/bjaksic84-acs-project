@@ -145,15 +145,16 @@ func writeScanJSON(dir string, data []byte) error {
 }
 
 // runPropose groups the module's findings into proposed features (spec 6.4).
-// With --no-llm it uses the built-in heuristics; the model-backed path is not
-// available in this build. The proposals are always written to
-// .flagwire/proposals.json, creating the directory when it is missing.
+// Without a model configured (spec 5.1), or with --no-llm, it uses the
+// built-in heuristics; the model-backed path is not available in this build.
+// The proposals are always written to .flagwire/proposals.json, creating the
+// directory when it is missing.
 func runPropose(fs *flag.FlagSet, args []string) int {
 	dir := fs.Lookup("dir").Value.String()
 	jsonOut := fs.Lookup("json").Value.String() == "true"
 	noLLM := fs.Lookup("no-llm").Value.String() == "true"
 
-	if !noLLM {
+	if !noLLM && modelConfigured(dir) {
 		return failf(ExitFail, "model-backed propose is not available in this build; use --no-llm")
 	}
 
@@ -187,6 +188,25 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 		}
 	}
 	return ExitOK
+}
+
+// modelConfigured reports whether a model is configured (spec 5.1): an
+// [llm] table in flagwire.toml, or the FLAGWIRE_LLM_BASE_URL environment
+// variable, which overrides the file.
+func modelConfigured(dir string) bool {
+	if os.Getenv("FLAGWIRE_LLM_BASE_URL") != "" {
+		return true
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "flagwire.toml"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "[llm]" {
+			return true
+		}
+	}
+	return false
 }
 
 // writeProposalsJSON writes .flagwire/proposals.json with the exact bytes
