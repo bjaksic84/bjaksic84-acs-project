@@ -1,14 +1,13 @@
 # Status
 
-Updated 2026-12-06.
+Updated 2026-12-07.
 
 ## Current slice
 
-**S6 The flags package** (`docs/PLAN.md`). Tests: none of its own; unit tests render
-the golden cases. S5 is done: all three `propose` tests pass — `flagwire propose
---no-llm` groups route candidates by first path segment and boolean env toggles by
-their cleaned names into features, merges them by key, and writes
-`.flagwire/proposals.json` (created if missing), with `--json` for the JSON document.
+**S7 apply** (`docs/PLAN.md`). Tests: `apply` (5 scripts). S6 is done: `src/internal/gen`
+renders `flags.go`, `setup.go` and (when `ofrep` is a provider) `setup_ofrep.go` from
+the manifest with the spec 8 templates, run through `go/format`; its unit tests render
+all 11 golden cases byte-identically.
 
 ## Score
 
@@ -62,13 +61,26 @@ their cleaned names into features, merges them by key, and writes
   "Existing toggle NAME", features sorted by key, printed as `<key>  <description>`
   or the JSON document with `--json`; `.flagwire/proposals.json` is always written.
   All three `propose` tests pass; score is 18 of 56.
+- 2026-12-07: S6 done (`docs/sessions/2026-12-07-S6-1.md`). `src/internal/gen` renders
+  the generated flags package from the manifest (spec 8): `flags.go` with one const per
+  key (kebab to PascalCase, sorted, trailing description comment) plus the fixed
+  `client`/`Enabled`/`Gate`/`GateFunc` tail; `setup.go` with the `envNames` map
+  (`env_prefix` + key upper, `-` to `_`, sorted) plus the fixed tail; and
+  `setup_ofrep.go` only when `ofrep` is a configured provider. Templates are embedded
+  and the output is run through `go/format`. Unit tests in `src/internal/gen` render all
+  11 golden `flags.go`/`setup.go` cases and the standalone `setup_ofrep.go`
+  byte-identically. No acceptance tests of its own; score stays 18 of 56.
 
 ## Next
 
-S6 The flags package (`docs/PLAN.md`): generate `flags.go` and `setup.go` (and later
-`setup_ofrep.go`) from the manifest. Spec: 8. Tests: none of its own — unit tests in
-`src/` render the golden cases in `tests/golden/flags/` (start with `admin`). The
-`apply` scripts fail until S7.
+S7 apply (`docs/PLAN.md`): gate routes behind flags — rewrite sites, add imports, add
+`flags.Setup()` to main, `go get`, commit on a branch. Spec: 6.5, with 6.3.3 and 6.4 for
+the two carried-over fixes. Tests: `apply` (5). First fix the two carried-over
+defects — S4: `scan` panics when a file that imports the flags package calls
+`Enabled`/`Gate`/`GateFunc` on a non-flags receiver; S5: plain `flagwire propose` in a
+module with no model configured should fall back to the heuristic (exit 0, same
+document) instead of exiting 1 — each with a unit test in `src/`, committed before the
+`apply` scripts.
 
 ## Blocked
 
