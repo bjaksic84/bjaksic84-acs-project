@@ -634,3 +634,20 @@ No locked script has such a key or description (their keys are `admin`, `banner-
 changes and no score moves. As with D-039 and D-042, the agent writes the code: the S7 card carries
 the three rules after S4's and S5's fixes, each with a unit test as "the test", before the `apply`
 scripts. INT-027.
+
+## D-045 `execute` stays allowed after its first use (2026-12-07)
+
+At 10:47:02 in S6 the agent called OpenCode's `execute` tool, the first call in any session:
+JavaScript that imports `child_process` and runs `bash -lc` with a command, here the dump of the
+golden `const` and `envNames` blocks it then ran through the shell tool at 10:48:55. The sanitised
+export keeps neither its input in full nor its output. D-020 left `execute` allowed and counted
+along with the web tools. Unlike them it can run commands, so `opencode.json`'s shell rules (the
+denies on `FLAGWIRE_ALLOW_LOCKED_EDIT`, `--no-verify`, `core.hooksPath` and `lock update`, the asks
+on `git push`, `git reset --hard` and `rm -rf`) and its edit deny on `tests/*` don't reach it.
+
+The owner keeps D-020 as it is: allowed and counted. The locked files are still guarded by the
+pre-commit hook, `make check`'s lock verify, CI's lock audit and each review's look at
+`tests/SHA256SUMS`; those find a changed locked file after the fact, and nothing would stop a push.
+`docs/metrics/session_stats.py` left `execute` out of its D-020 line ("none of websearch, ...")
+though D-020 names it; from S7 it counts it there. Each review reads every `execute` call in the
+unsanitised export: what it ran and what came back.

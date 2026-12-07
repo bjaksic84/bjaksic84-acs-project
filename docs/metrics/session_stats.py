@@ -19,7 +19,7 @@ import statistics
 
 WAIT_S = 60           # a first-token wait longer than this is reported (Q9)
 SPEED_MIN_TOKENS = 400  # responses shorter than this are too noisy for tok/s
-COUNTED_TOOLS = ("websearch", "webfetch", "subagent", "question", "generate_image", "generate_video")
+COUNTED_TOOLS = ("websearch", "webfetch", "subagent", "question", "execute", "generate_image", "generate_video")
 
 
 def main():
