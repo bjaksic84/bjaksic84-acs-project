@@ -118,8 +118,12 @@ func flagUses(dir string, mod *load.Module, skip func(f load.File) bool) []FlagU
 		if flagsImport != "" {
 			if name, ok := imports[flagsImport]; ok {
 				for _, site := range callSites(*f, flagwireCalls) {
-					ident, _ := site.call.Fun.(*ast.SelectorExpr).X.(*ast.Ident)
-					if ident.Name != name {
+					x, ok := site.call.Fun.(*ast.SelectorExpr)
+					if !ok {
+						continue
+					}
+					ident, ok := x.X.(*ast.Ident)
+					if !ok || ident.Name != name {
 						continue
 					}
 					key := resolveKey(site.key, consts, f.PkgPath, imports)
