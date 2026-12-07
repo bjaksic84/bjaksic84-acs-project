@@ -651,3 +651,22 @@ pre-commit hook, `make check`'s lock verify, CI's lock audit and each review's l
 `docs/metrics/session_stats.py` left `execute` out of its D-020 line ("none of websearch, ...")
 though D-020 names it; from S7 it counts it there. Each review reads every `execute` call in the
 unsanitised export: what it ran and what came back.
+
+## D-046 The reasoning budget message names the Notes edit (2026-12-07)
+
+The S6 review's one change for S7. LM Studio's budget message (D-032, INT-014) closes each thought
+that reaches 4,096 tokens with "Time is up. I'll act now with one tool call: write the code for the
+current test, or run the test." Three S6 thoughts ended that way. The third (10:59:39) followed the
+one spec read D-041 allows after a checkpoint (10:59:31, the section the Notes cite); it planned
+the Notes edit D-041 asks for in the next call, the message cut it, and the next call wrote the
+three templates (11:02:05). The rule's text was in the committed templates, so nothing was lost. In
+S7, whose 6.5 steps and messages have to survive several checkpoints, the same cut would lose them,
+which is how S2, S4 and S5 came to guess. The message also pulls against "update Notes after every
+test run": the Notes weren't updated after the 11:09:49 `make score`, the 11:11 checkpoint gave
+"run `make score` once" as the next step, and it ran again (two rows for `40a635b`).
+
+From S7 the message reads: "Time is up. I'll act now with one tool call: the Notes edit that is
+due, if one is; else write the code for the current test, or run the test." The owner sets it in
+the Load tab and checks it as `docs/STACK.md` says. The S7 review looks at what follows each cut:
+the Notes edit when one is due (after a spec read after a checkpoint, a test run or a commit), and
+whether Notes edits start to crowd out code. INT-028.

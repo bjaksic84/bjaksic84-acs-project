@@ -37,6 +37,7 @@ session.
 | Reasoning in requests | every earlier step's reasoning is sent again (`STRIP_OLD_REASONING` off in the harness plugin); checkpoints, reminders and the reasoning budget stay | from S4 | in S3, dropping it changed an earlier message at every step and LM Studio processed the conversation again each time: 77 of 147 minutes of first-token waits (D-037, INT-020) |
 | Harness plugin | as above, and: a checkpoint lists the session's commits and changes under `src/` that are newer than the Notes' "Next step" or not named in the session file, and asks for the Notes to be updated first; a reminder follows a commit under `src/` the session file doesn't name | from S5 | in S4 two checkpoints carried a Next step older than the code (D-038, INT-021) |
 | Harness plugin | as above, and: only a session file git shows as new, changed or committed during the session counts as the session's; the reminders for a missing session file or empty Notes come 3 minutes after the start; a checkpoint allows one read of a spec section the Notes cite, for a rule they lack | from S6 | the first S5 start's checkpoint carried S4's Notes (D-040, INT-024); S2, S4 and S5 guessed spec facts lost at a compaction (D-041, INT-025) |
+| Reasoning budget | 4,096 tokens per response, as before; budget message (Load tab): "Time is up. I'll act now with one tool call: the Notes edit that is due, if one is; else write the code for the current test, or run the test." | from S7 | D-046, INT-028: in S6 the old message displaced the Notes edit D-041 asks for after a spec read |
 
 ## Machines and network
 
@@ -74,6 +75,16 @@ Then set the reasoning budget to 64, run the curl under "Checking the reasoning 
 set it to 4096. At 64, `reasoning_tokens` should be about 64 plus the budget message, and the answer
 should still come. If `reasoning_tokens` is in the hundreds, the budget isn't applied to API
 requests.
+
+To see which budget message is set, run this at 64 instead; it prints the end of the reasoning,
+which should be the message:
+
+```sh
+curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/json' \
+  "$LM_BASE_URL/chat/completions" -d '{"model": "qwen3.8-27b-gsq-rco", "max_tokens": 8192,
+  "messages": [{"role": "user", "content": "A train leaves at 9:47 and arrives at 13:18. How long is the trip?"}]}' |
+  python3 -c 'import json,sys; m=json.load(sys.stdin)["choices"][0]["message"]; print(repr((m.get("reasoning_content") or "")[-200:]))'
+```
 
 ## Reviewing model (spec, tests, reviews; no `src/` except logged interventions)
 
@@ -115,3 +126,4 @@ requests.
 | 2026-12-05 | The harness stops dropping old reasoning, from S4 | In S3 it broke LM Studio's prompt reuse at every step (D-037, INT-020) |
 | 2026-12-06 | The harness says when git is ahead of the Notes' Next step, from S5 | In S4 two checkpoints carried a Next step older than the code (D-038, INT-021) |
 | 2026-12-06 | The harness uses only the session's own session file and asks for Notes 3 minutes in; a checkpoint allows one read of a cited spec section; from S6 | The first S5 start's checkpoint carried S4's Notes; S5 guessed a spec rule its Notes had lost (D-040, D-041, INT-024, INT-025) |
+| 2026-12-07 | The reasoning budget message names the Notes edit, from S7 | In S6 the old message displaced the Notes edit D-041 asks for after a spec read (D-046, INT-028) |
