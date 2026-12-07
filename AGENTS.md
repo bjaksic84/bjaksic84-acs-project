@@ -19,6 +19,34 @@ change them.
    with a short summary that drops details, and cuts the tool outputs you read before to a few
    lines. What you wrote in your session file's Notes is what survives intact.
 
+## Your context is small
+
+The model has 64K tokens of context. After a checkpoint the conversation holds about 15K (these
+instructions, the tools, the checkpoint with your Notes), and OpenCode replaces it again at about
+49K. So each stretch between checkpoints has room for about 34K tokens of reading, thinking and
+writing, and nothing warns you before it ends. What things cost:
+
+- a file you read: about 10K tokens for 1,000 lines of Go, 3K for a 100-line spec section;
+- a thought: what you think stays until the checkpoint (a 3-minute thought is about 4K);
+- a file you write: its content, once in your call and once more if you read it back.
+
+So:
+
+- **A Next step fits in one stretch:** one piece of code of at most about 150 lines, one build and
+  its errors, or one test run and its fix. When a step is bigger, split it in your Notes first and
+  do the first part. A step that would take the whole stretch never gets done: each checkpoint
+  starts it again.
+- **A new file starts as a skeleton that compiles:** the types and the functions' signatures, with
+  bodies that return an error. Run `make build`, then fill in one function at a time with the edit
+  tool.
+- **Build after every write or edit to `src/`,** before you read or plan anything else. The
+  compiler finds mistakes faster than reading the file again.
+- **Keep each file under about 300 lines.** A command that needs more gets several files
+  (`apply.go`, `apply_manifest.go`, ...) or the packages spec 9.1 lists.
+- **Read long files by range,** never whole: `grep -n '^func ' file.go`, then only the lines of the
+  function you change.
+- **Never design a whole file in your reasoning.** Decide the next function, write it, build it.
+
 ## Every session, in this order
 
 1. Read `docs/STATUS.md`. It names the current slice.
@@ -29,8 +57,9 @@ change them.
 4. Run the slice's tests once, to see what fails: `make test T=<feature>`.
 5. Read the **basic** test script, the fixture files it uses and the `src/` files you will change.
    Don't open the standard or advanced scripts yet. Put the facts you need in your Notes.
-6. Write the code for basic, one file per step, with the write or edit tool. Then `make build`
-   and `make test T=<feature>/basic`. The failure shows the script line, the command and
+6. Write the code for basic in pieces, as "Your context is small" says: a skeleton that compiles,
+   then one function at a time with the write or edit tool, `make build` after each. Then
+   `make test T=<feature>/basic`. The failure shows the script line, the command and
    flagwire's real output: fix that, and repeat until the test passes.
 7. `make check` must pass. Commit (format below), and update your Notes: done and committed,
    next step. Commit as soon as a test passes; keep each commit under about 300 changed lines.
@@ -53,7 +82,9 @@ Your session file's "Notes" holds:
   concrete action.
 
 Update Notes after every test run, and before you read anything you haven't read in this
-session. Keep them under about 80 lines.
+session. Keep them under about 80 lines: a checkpoint carries at most 6,000 characters of them
+(always with "Done and committed" and "Next step"), and every character costs context. Notes hold
+what the next steps need, not a copy of the spec: a rule with its line numbers in a line or two.
 
 After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session
 file and run `git status --short` and `git log --oneline -5`. Trust your Notes. Don't open the

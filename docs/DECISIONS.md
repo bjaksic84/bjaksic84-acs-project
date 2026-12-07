@@ -709,3 +709,36 @@ preconditions (`apply/advanced-preconditions`), S7b gating sites and S7c `flags.
 (`apply/advanced-registrar-idempotent`). The reasoning budget (4,096 tokens) and the context (64K)
 stay: the budget cut only 9 thoughts in the session, and a larger context would spill out of the
 card's 16 GB into shared memory (D-016). INT-031.
+
+## D-048 The agent learns how small its context is, and the harness acts on stretches that make nothing (2026-12-07)
+
+Four changes from S7-1 (D-047), the owner's choice:
+
+- `AGENTS.md` gets "Your context is small": the numbers (about 15K after a checkpoint, replaced at
+  49K, so about 34K per stretch; what a file read, a thought and a write cost) and what follows. A
+  Next step fits in one stretch: at most about 150 lines of code, one build, or one test run and
+  its fix. A new file starts as a skeleton that compiles. Build after every write to `src/`. Files
+  stay under about 300 lines; long files are read by range; no file is designed whole in
+  reasoning. Step 6 points there, and the Notes rule says what a checkpoint carries.
+- Harness, stalled stretches: a stretch between two checkpoints in which nothing under `src/`
+  changed and nothing was built or tested has made nothing. The next checkpoint says the Next step
+  is too big and to split it, then write the first piece and build. After three such stretches in
+  a row it says to fill in Result, update `docs/STATUS.md`, commit and end the session: the
+  routine's "loops about 15 minutes without progress" stop, for when the owner is away. The first
+  checkpoint never counts, nor one after Result is filled in.
+- Harness, build reminder: when `src/` has changes that no build or test has seen for 5 minutes (a
+  call matching `make build|test|check|unit` or `go build|test|vet`), each tool result carries
+  "... changed N minutes ago, and nothing has built or tested it since. Run make build now".
+  S7-1's draft waited about two hours.
+- Harness, shorter Notes: a checkpoint carries at most 6,000 characters of Notes (was 16,000),
+  always with "Done and committed" and "Next step", after the cut if the cut would drop them; while
+  the Notes are longer, each tool result says so. S7-1's grew to 17,000 and its last checkpoint lost
+  the Next step; S6's were 4,400.
+
+The harness also recognises session files of lettered slices (`2026-12-08-S7a-1.md`); without that,
+S7a's checkpoints would have fallen back to OpenCode's summaries. Checked outside OpenCode: the
+plugin type-checks against a stub of OpenCode's plugin module, and a scratch repository driven
+through its two hooks with the test thresholds gave a cut at 6,000 that kept "Done and committed"
+and "Next step", stalled counts 1, 2 and 3 with their two texts, a reset after a `make build`, and
+the build reminder before that build and not after. The owner runs the smoke test in OpenCode
+before S7a. INT-032.

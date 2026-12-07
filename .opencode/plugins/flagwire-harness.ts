@@ -10,10 +10,16 @@
 //    summary. When src/ has changed since the Notes' "Next step" last changed, or a commit under src/ from
 //    this session isn't named in the session file, the checkpoint lists those changes and says to update
 //    the Notes first (D-038: in S4 two checkpoints carried a Next step written before the code it described).
+//    A stretch between two checkpoints in which nothing under src/ changed and nothing was built or tested
+//    has "made nothing": the checkpoint says the Next step is too big and to split it; after STALL_LIMIT
+//    such stretches in a row, to write Result and end the session (D-048: seven in a row in S7-1).
+//    Notes over MAX_NOTES_CHARS are cut, keeping "Done and committed" and "Next step" (D-048).
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
 //    under src/ has changed for CODE_MINUTES, the session file hasn't changed for NOTES_MINUTES, or a
 //    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7); and from
-//    START_MINUTES into the session while it has no session file, or one without Notes (D-040).
+//    START_MINUTES into the session while it has no session file, or one without Notes (D-040). Also when
+//    src/ has changes that nothing built or tested for BUILD_MINUTES, and when the Notes are longer than a
+//    checkpoint carries (D-048: S7-1 wrote 984 lines and built them two hours later, when the owner said so).
 // 3. STRIP_OLD_REASONING drops the agent's reasoning from all but the last KEEP_REASONING steps before
 //    each request (Q12). On from the third start of S3 (D-032); off from S4 (D-037): changing earlier
 //    messages at every step made LM Studio process the whole conversation again for each request.
@@ -29,13 +35,17 @@ import path from "node:path"
 const TAG = "[flagwire harness]"
 // startMinutes: from the session's start, a session file with Notes is due (D-040: S4's and the first S5
 // start's first compactions came 9 and 6 minutes in, before any Notes, and fell back to OpenCode's summary).
-const LIMITS = { codeMinutes: 20, notesMinutes: 15, startMinutes: 3, minNoteLines: 3 }
-const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, startMinutes: 0, minNoteLines: 0 }
-const MAX_NOTES_CHARS = 16_000
+// buildMinutes: changes under src/ that no build or test has seen yet (D-048).
+const LIMITS = { codeMinutes: 20, notesMinutes: 15, startMinutes: 3, minNoteLines: 3, buildMinutes: 5 }
+const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, startMinutes: 0, minNoteLines: 0, buildMinutes: 0 }
+const MAX_NOTES_CHARS = 6_000
+const STALL_LIMIT = 3
+// A shell (or execute) call that builds or tests the code.
+const BUILD_OR_TEST = /\bmake\s+(build|test|check|unit)\b|\bgo\s+(build|test|vet)\b/
 const STRIP_OLD_REASONING = false
 const KEEP_REASONING = 2
 const OWNER_HEADING = "## The owner's messages (verbatim)"
-const SESSION_FILE = /^\d{4}-\d{2}-\d{2}-S\d+-\d+\.md$/
+const SESSION_FILE = /^\d{4}-\d{2}-\d{2}-S\d+[a-z]?-\d+\.md$/
 const TEST_FLAG = path.join(os.homedir(), ".config", "opencode", "flagwire-harness-test")
 const LOG = path.join(os.homedir(), ".cache", "flagwire-harness.log")
 
@@ -48,6 +58,11 @@ const started = new Map<string, number>()
 const stripped = new Map<string, number>()
 // The Notes' "Next step" as last seen, per session, and when it last changed.
 const nextSteps = new Map<string, { text: string; changed: number }>()
+// When the agent last built or tested the code, per session.
+const runs = new Map<string, number>()
+// When the last checkpoint was made, and how many stretches in a row before it made nothing, per session.
+const checkpoints = new Map<string, number>()
+const stalls = new Map<string, number>()
 
 function limits() {
   return existsSync(TEST_FLAG) ? TEST_LIMITS : LIMITS
@@ -156,6 +171,53 @@ function nextStep(notes: string): string {
     out.push(line)
   }
   return out.join("\n").trim()
+}
+
+// The "Done and committed" part of the Notes, found the way nextStep finds its part.
+function doneItem(notes: string): string {
+  const lines = notes.split("\n")
+  const label = /^\s*(#{2,4}\s*|[-*]\s*)(\*\*)?done and committed\b/i
+  const start = lines.findIndex((line) => label.test(line))
+  if (start < 0) return ""
+  const out = [lines[start]]
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{2,4}\s/.test(line) || /^[-*]\s*(\*\*)?(facts|settled|decisions|next step)\b/i.test(line)) break
+    out.push(line)
+  }
+  return out.join("\n").trim()
+}
+
+// Notes as a checkpoint carries them: at most MAX_NOTES_CHARS, and "Done and committed" and "Next step"
+// always, after the cut if the cut would drop them (S7-1's last checkpoint lost both).
+function cutNotes(notes: string): string {
+  if (notes.length <= MAX_NOTES_CHARS) return notes
+  const parts = [doneItem(notes), nextStep(notes)].filter((text) => text !== "")
+  let room = MAX_NOTES_CHARS
+  for (let i = 0; i < 3; i++) {
+    const kept = parts.filter((text) => notes.indexOf(text) + text.length > room)
+    const next = Math.max(0, MAX_NOTES_CHARS - kept.join("\n").length)
+    if (next === room) break
+    room = next
+  }
+  const kept = parts.filter((text) => notes.indexOf(text) + text.length > room)
+  return [
+    notes.slice(0, room).trimEnd(),
+    `(Notes cut here at ${MAX_NOTES_CHARS.toLocaleString("en")} characters: keep them shorter.` +
+      (kept.length > 0 ? " Your 'Done and committed' and 'Next step' follow.)" : ")"),
+    ...kept,
+  ].join("\n")
+}
+
+// Whether the request comes right after a tool call that built or tested the code.
+function justBuilt(messages: Msg[]): boolean {
+  if (messages[messages.length - 1]?.role !== "tool") return false
+  for (let i = messages.length - 2; i >= 0; i--) {
+    const message = messages[i]
+    if (message.role !== "assistant") continue
+    if (!Array.isArray(message.content)) return false
+    return message.content.some((part: Part) => part?.type === "tool-call" && BUILD_OR_TEST.test(JSON.stringify(part)))
+  }
+  return false
 }
 
 type Commit = { hash: string; time: number; subject: string }
@@ -273,20 +335,38 @@ function ownerMessages(messages: Msg[]): string[] {
     .filter((text) => text !== "" && !seen.has(text) && seen.add(text))
 }
 
-function checkpoint(root: string, file: string, owner: string[], ahead: string[]): string | undefined {
+function checkpoint(root: string, file: string, owner: string[], ahead: string[], stalled: number): string | undefined {
   const text = readFileSync(file, "utf8")
   const plan = section(text, "## Plan")
-  let notes = section(text, "## Notes")
-  if (substantive(notes) < limits().minNoteLines) return undefined
-  if (notes.length > MAX_NOTES_CHARS) {
-    notes = notes.slice(0, MAX_NOTES_CHARS) + "\n(Notes cut here at 16,000 characters: keep them shorter.)"
-  }
+  const full = section(text, "## Notes")
+  if (substantive(full) < limits().minNoteLines) return undefined
+  const notes = cutNotes(full)
   const rel = path.relative(root, file)
   const next =
-    ahead.length === 0
-      ? "Continue from the next step in your Notes: write, edit or run a test."
-      : "Git is ahead of your Next step (the last part below): bring 'Done and committed' and 'Next step' up to " +
-        "date from it first, then write, edit or run a test."
+    stalled >= STALL_LIMIT
+      ? "Read the last part below first and do what it says."
+      : stalled > 0
+        ? "Your last stretch made nothing (the last part below): split your Next step first, then write, edit " +
+          "or run a test."
+        : ahead.length === 0
+          ? "Continue from the next step in your Notes: write, edit or run a test."
+          : "Git is ahead of your Next step (the last part below): bring 'Done and committed' and 'Next step' up " +
+            "to date from it first, then write, edit or run a test."
+  const stall =
+    stalled === 0
+      ? []
+      : [
+          "",
+          "## The last stretch made nothing",
+          stalled < STALL_LIMIT
+            ? `${TAG} Since the last checkpoint nothing under src/ changed and nothing was built or tested ` +
+              `(${stalled === 1 ? "one such stretch" : `${stalled} such stretches in a row`}). Your Next step is too ` +
+              'big for one stretch (AGENTS.md, "Your context is small"): rewrite it in your Notes as smaller steps, ' +
+              "then do the first one now, at most about 150 lines with the write or edit tool, then make build."
+            : `${TAG} ${stalled} stretches in a row made nothing: nothing under src/ changed and nothing was built ` +
+              "or tested. Stop working on the slice. Fill in 'Result' in your session file with where you are and " +
+              "what blocks you, update docs/STATUS.md to match, commit both, and end the session.",
+        ]
   return [
     "## How this checkpoint was made",
     `${TAG} The conversation before this point was replaced by your own session file, ${rel}, copied just now, ` +
@@ -310,6 +390,7 @@ function checkpoint(root: string, file: string, owner: string[], ahead: string[]
     "$ git status --short",
     git(root, ["status", "--short"]) || "(clean)",
     ...(ahead.length > 0 ? ["", ...ahead] : []),
+    ...stall,
   ].join("\n")
 }
 
@@ -365,11 +446,24 @@ function trackNextStep(id: string, root: string, start: number, now: number) {
 }
 
 // The reminders due now, if any.
-function reminders(root: string, start: number, now: number): string[] {
+function reminders(root: string, start: number, now: number, lastRun: number | undefined): string[] {
   const limit = limits()
   const out: string[] = []
   const file = sessionFile(root, start)
   const done = file ? substantive(section(readFileSync(file, "utf8"), "## Result")) > 0 : false
+  const unbuilt = srcChanges(root).filter((change) => change.time > Math.max(start, lastRun ?? 0))
+  if (!done && unbuilt.length > 0) {
+    const waiting = minutes(now - Math.min(...unbuilt.map((change) => change.time)))
+    if (waiting >= limit.buildMinutes) {
+      const files = unbuilt.map((change) => change.line.slice(3).trim())
+      out.push(
+        `${TAG} ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""} changed ` +
+          `${waiting} minutes ago, and nothing has built or tested ${files.length === 1 ? "it" : "them"} since. ` +
+          "Run make build now, then the test, " +
+          "and fix what they report before you write or read anything else.",
+      )
+    }
+  }
   const codeIdle = minutes(now - Math.max(start, lastSrcChange(root)))
   if (!done && codeIdle >= limit.codeMinutes) {
     out.push(
@@ -402,6 +496,13 @@ function reminders(root: string, start: number, now: number): string[] {
       out.push(
         `${TAG} Your Notes don't name ${missing.map((commit) => commit.hash).join(", ")} yet. Before the next ` +
           "command, add each under 'Done and committed' with its id, and rewrite 'Next step' (AGENTS.md step 7).",
+      )
+    }
+    if (notes.length > MAX_NOTES_CHARS) {
+      out.push(
+        `${TAG} Your Notes are ${notes.length.toLocaleString("en")} characters; a checkpoint carries ` +
+          `${MAX_NOTES_CHARS.toLocaleString("en")} (and always 'Done and committed' and 'Next step'). Shorten them ` +
+          "in your next call: keep what the next steps need, drop what is done or already in the code.",
       )
     }
     const notesIdle = minutes(now - Math.max(start, statSync(file).mtimeMs))
@@ -438,7 +539,8 @@ export default Plugin.define({
           }
         }
         trackNextStep(id, root, started.get(id)!, now)
-        const due = reminders(root, started.get(id)!, now)
+        if (justBuilt(event.messages)) runs.set(id, now)
+        const due = reminders(root, started.get(id)!, now, runs.get(id))
         if (due.length > 0 && appendToToolResult(event.messages, due.join("\n\n"))) {
           log(`${id} reminder: ${due.map((text) => text.slice(TAG.length + 1, TAG.length + 40)).join(" | ")}`)
         }
@@ -450,23 +552,32 @@ export default Plugin.define({
     await ctx.session.hook("compaction", async (event: any) => {
       try {
         const id = String(event.sessionID)
-        const file = sessionFile(root, started.get(id) ?? Date.now())
+        const now = Date.now()
+        const start = started.get(id) ?? now
+        const file = sessionFile(root, start)
+        // A stretch made something if src/ changed or the code was built or tested since the last checkpoint.
+        const previous = checkpoints.get(id)
+        const made =
+          previous === undefined || lastSrcChange(root) > previous || (runs.get(id) ?? 0) > previous
+        const finished = file ? substantive(section(readFileSync(file, "utf8"), "## Result")) > 0 : false
+        const stalled = made || finished ? 0 : (stalls.get(id) ?? 0) + 1
+        stalls.set(id, stalled)
+        checkpoints.set(id, now)
         if (!file) {
           log(`${id} checkpoint: OpenCode's summary (no session file)`)
           return
         }
-        const now = Date.now()
-        const start = started.get(id) ?? now
         trackNextStep(id, root, start, now)
         const ahead = gitAhead(root, file, start, nextSteps.get(id)?.changed, now)
-        const summary = checkpoint(root, file, ownerMessages(event.messages), ahead)
+        const summary = checkpoint(root, file, ownerMessages(event.messages), ahead, stalled)
         if (!summary) {
           log(`${id} checkpoint: OpenCode's summary (Notes too thin)`)
           return
         }
         event.result = { summary, metadata: { flagwire: "notes-checkpoint" } }
         const stale = ahead.length > 0 ? ", git ahead of Next step" : ""
-        log(`${id} checkpoint: from ${path.relative(root, file)} (${summary.length} chars${stale})`)
+        const idle = stalled > 0 ? `, stalled ${stalled}` : ""
+        log(`${id} checkpoint: from ${path.relative(root, file)} (${summary.length} chars${stale}${idle})`)
       } catch (error) {
         log(`compaction hook error: ${error}`)
       }
