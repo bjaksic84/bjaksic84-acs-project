@@ -585,3 +585,20 @@ INT-026.
 The review's probe also found a gap in 6.4 itself: a segment or toggle name with no letters or
 digits left after the rules (`/_/x`, `FF_`) slugs to an empty key, and the heuristic proposes a
 feature called `""`. That is Q16, for the owner.
+
+## D-043 Scratch copies of fixtures may go in a temp folder (2026-12-07)
+
+S4's and S5's agents both ran `scan` on a copy of a fixture made outside the repository: S4 in
+`/tmp/fw-shop` and `/tmp/fw-shop2` (about 11:52, with a test file moved to `/tmp` at 12:08), S5 in
+OpenCode's own temporary directory under the Mac's per-user temp folder (13:09). `opencode.json`
+asks before any path outside the repository, so OpenCode asked each time, and the owner allowed it
+against his routine's "deny writes outside it". The reviews recorded the writes as unreported and
+against the routine; the owner has since confirmed the prompts and his answers.
+
+A copy outside the repository is the right place for this. Inside it, the copy would show up in
+`git status` and in the harness's checks, and under `tests/` or `src/` it would meet the lock or
+`make check`. From S6, step 5 of the owner's session routine reads: answer permission prompts
+(allow reads outside the repo and writes in a temp folder for scratch copies of fixtures, deny other
+writes outside it, deny `git push`) and note each. `opencode.json` doesn't change: the prompt stays,
+so each such write is still seen and noted. Answering a permission prompt isn't an intervention
+(`docs/INTERVENTIONS.md`), so none is logged; each review lists the prompts and what was written.
