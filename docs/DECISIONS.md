@@ -670,3 +670,42 @@ due, if one is; else write the code for the current test, or run the test." The 
 the Load tab and checks it as `docs/STACK.md` says. The S7 review looks at what follows each cut:
 the Notes edit when one is due (after a spec read after a checkpoint, a test run or a commit), and
 whether Notes edits start to crowd out code. INT-028.
+
+## D-047 S7 is split into six slices after S7-1 went round in circles (2026-12-07)
+
+S7-1 ran for more than four hours, about two of them with the owner away. From his copy of the
+chat (the export and the harness log come with the S7a review): it committed the four items the S7
+card carried within its first five stretches between checkpoints (`91152a8`, `0dd6ee6`,
+`6161c71`, `79131bc`), each after `make check`. Then `apply`. Four stretches went on reading
+scripts, fixtures and golden files; then one 984-line `apply.go`, designed over several long
+thoughts, was written in a single call. For about two hours after that it never built the file:
+it read it back, audited it in its reasoning, wrote and deleted a probe test, moved the draft
+into OpenCode's temp folder (which asked for permission and waited for the owner), and wrote a new
+one of about 1,150 lines. Seven stretches in a row changed nothing under `src/` and ran nothing;
+their checkpoints were nearly identical, each with the Next step "write new
+src/internal/cli/apply.go (full flow), wire applyFlags into commands.go, make build, make test".
+At about 4 h 20 min the owner wrote "apply.go is already written, proceed with the tests, do not
+overthink" (INT-029); `make build` then showed compile errors, and he stopped the session
+(INT-030). 23 checkpoints in all. The Notes grew from 6,700 to 17,000 characters, and the last
+checkpoint cut them before "Next step".
+
+Why: the step was bigger than a stretch. After a checkpoint the context holds about 15K tokens and
+is replaced at 49K, so a stretch has about 34K. Reading 6.5 (3K), the draft (10K), the golden files
+and fixtures, and thinking about the whole file filled it before the file was written, so each
+checkpoint started the same step again. Nothing the agent read said so: `AGENTS.md` asks for short
+thoughts but never says how small the context is, and the harness's reminders were about time, not
+about what fits.
+
+The S6 review shares the blame: it added three items to S7 and passed on a card that asked one
+session for all of 6.5, a command of several hundred lines, after S6 had shown the model drafting
+whole files in its reasoning. The carried items went well; `apply` would have failed without them.
+
+The owner's choices: keep the four commits (the S7a review checks them against the spec), discard
+the draft (kept outside the repository), and split S7 into six slices, each with one test: S7a the
+preconditions (`apply/advanced-preconditions`), S7b gating sites and S7c `flags.Setup()` in main
+(unit tests against the golden files, as S6 did), S7d `apply` without a commit
+(`apply/standard-manual-candidates`), S7e the commit (`apply/basic-shop-admin`,
+`apply/standard-route-tables`), S7f idempotence and `--json`
+(`apply/advanced-registrar-idempotent`). The reasoning budget (4,096 tokens) and the context (64K)
+stay: the budget cut only 9 thoughts in the session, and a larger context would spill out of the
+card's 16 GB into shared memory (D-016). INT-031.

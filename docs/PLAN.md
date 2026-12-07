@@ -110,43 +110,83 @@ short, cut from the end of this list.
   `admin`, then the cases with two keys, then `setup_ofrep.go`. The slice is done when those unit
   tests and `make check` pass.
 
-### S7 apply
-- **Goal:** gate routes behind flags: rewrite sites, add imports, add `flags.Setup()` to main,
-  `go get`, commit on a branch.
-- **Spec:** 6.5; 6.3.3, 6.4 and 8 for the fixes below.
-- **Tests:** `apply` (5).
-- **Notes:** splice text at node positions, back to front, then reformat (spec 9.3). Never print
-  a whole rewritten tree. Most `apply` scripts need the network (`go get`).
-- **First, a fix carried over from S4:** `scan` panics when a file that imports the flags package
-  calls `Enabled`, `Gate` or `GateFunc` on something other than the package's name
-  (`slog.Default().Enabled(ctx, slog.LevelDebug)`), because `flagUses` in
-  `src/internal/scan/flags.go` asserts the receiver to `*ast.Ident` without checking. 6.3.3 says
-  such a call isn't a use. `apply` puts the flags import into files next to code like that, and
-  its preconditions scan. Before the `apply` scripts, "the test" in `AGENTS.md`'s steps is a unit
-  test in `src/` that scans such a file and expects no panic and no use from that call; commit the
-  fix with it.
-- **Then, a fix carried over from S5:** in a module with no model configured (no `[llm]` in
-  `flagwire.toml`, no `FLAGWIRE_LLM_BASE_URL`), plain `flagwire propose` exits 1 with
-  `model-backed propose is not available in this build; use --no-llm`. 6.4 says that without a
-  model configured it uses the heuristic, as with `--no-llm`, and `apply`'s own error (`unknown
-  feature "admin"; run flagwire propose`) sends people there. With a model configured and no
-  `--no-llm`, the model path stays tier 2 (7.3). "The test" for this fix is a unit test in `src/`
-  that runs `propose` without `--no-llm` in an initialised module with no model and expects exit 0
-  and the same document as with `--no-llm`; commit the fix with it, before the `apply` scripts.
-- **Then, three rules from the S6 review (D-044)**, each first met by `apply`:
-  - Section 8: every manifest key names an exported Go identifier, and no two keys name the same
-    constant; otherwise `apply` exits 2 before any change, with section 8's messages (`adopt` and
-    `provider add` will call the same check). Today `RenderFlagsGo` returns a gofmt syntax error
-    for `2fa`, which the heuristic proposes for a `/2fa` route, and renders two `Beta2` constants
-    for `beta-2` and `beta2`. Put the check in `internal/gen`, for `apply` to call with its
-    preconditions.
-  - 8.1: each line break in a description becomes a space. Today the line after it lands in the
-    `const` block as code.
-  - 6.4 rule 4: a feature whose key is empty is left out (Q16). Today the heuristic proposes `""`
-    for `/_/x` or a toggle `FF_`.
+### S7 apply, split after S7-1
+S7 was one slice for all of 6.5. Its first session (2026-12-07-S7-1) committed the four items it
+carried: `91152a8` (S4's scan fix), `0dd6ee6` (S5's plain `propose`), `6161c71` (empty keys left
+out) and `79131bc` (section 8's key check and line breaks in descriptions). Then it went round in
+circles on `apply` itself: one 984-line file, designed in its reasoning, written once, never built,
+and started again at every checkpoint. 6.5 doesn't fit in one stretch of the model's context
+(D-047). `apply` is now six slices, S7a to S7f, each with its own test and small enough for one
+session. In each, keep the files under about 300 lines (`AGENTS.md`, "Your context is small") and
+put code where spec 9.1 says.
 
-  "The test" for each is a unit test in `src/` (the check and the line breaks in `internal/gen`,
-  the empty key in the heuristic's tests); commit them before the `apply` scripts.
+### S7a apply: preconditions
+- **Goal:** `apply`'s two argument forms and its preconditions, in 6.5's order, with their exit
+  codes and messages, checked before any change. When every precondition passes, `apply` still
+  stops with `flagwire: apply is not implemented yet` and exit 1, as now; S7d goes on from there.
+- **Spec:** 6.5 (the synopsis and "Preconditions"), 6.4 rule 5 (the description for `--key`),
+  section 8 (the key check).
+- **Tests:** `apply/advanced-preconditions`.
+- **Notes:** no network. The key check is `79131bc`'s, in `internal/gen`. "The manifest as apply
+  will leave it" is `flags.json`'s keys plus the new ones: read `flags.json` in
+  `internal/manifest`, which S7d will also write. The dirty check leaves out `.flagwire/`.
+
+### S7b apply: gating sites
+- **Goal:** `internal/rewrite` gates the sites in one Go file: it wraps each candidate's handler as
+  6.5's table says (`flags.Gate` for an `http.Handler`, `flags.GateFunc` for a function, route-table
+  entries included) by splicing at node positions, back to front; adds the flags package's import,
+  named `flags`, or `featureflags` when that name is taken; and runs gofmt on the file (9.3). A site
+  already wrapped for the same key is left alone. Not called by `apply` yet.
+- **Spec:** 6.5 ("Site rewrites", step 4, the first sentence of "Idempotence"), 8.1 (the constant
+  names), 9.3.
+- **Tests:** none of its own. "The test" in `AGENTS.md`'s steps is a unit test in
+  `src/internal/rewrite` that gates a fixture's file and compares it with the golden file after
+  gofmt and after merging the imports into one sorted block, as `cmpgo` does (`tests/README.md`):
+  first `shop`'s `internal/web/routes.go` for `admin` (`tests/golden/shop-admin/`), then for
+  `catalog` (`shop-catalog`), then `lectures`' `internal/admin/admin.go` for `admin` and `reports`
+  (`lectures-admin-reports`, route tables). The candidates come from `scan` on the fixture, as
+  `apply` will get them.
+- **Notes:** 9.1's files: `splice.go` (edits at byte offsets, back to front), `gate.go`,
+  `imports.go`. Never print a whole rewritten tree.
+
+### S7c apply: `flags.Setup()` in main
+- **Goal:** `internal/rewrite/bootstrap.go` adds `flags.Setup()` as the first statement of
+  `func main()`, with the import, in every `main` package that has a gated site or imports a
+  package with one, directly or through other packages of the module, unless it already calls it.
+  Sites in package `main` itself (`lectures`' wrapper registrar) are gated as in S7b.
+- **Spec:** 6.5 (step 5), 9.3.
+- **Tests:** none of its own; "the test" is a unit test in `src/internal/rewrite` against
+  `tests/golden/shop-admin/cmd/shop/main.go`, `lectures-admin-reports/cmd/lectures/main.go` and
+  `lectures-login/cmd/lectures/main.go`, compared as in S7b.
+- **Notes:** the module's import graph comes from `internal/load`.
+
+### S7d apply without a commit
+- **Goal:** after the preconditions, `apply` runs 6.5's steps 1 to 7: back up, add the keys to
+  `flags.json`, regenerate the flags package (`internal/gen`), gate the sites and the mains (S7b,
+  S7c), `go get` and `go mod tidy`, verify, and print the output lines. `--no-commit` stops there;
+  without it `apply` still ends before committing, until S7e.
+- **Spec:** 6.5 (steps 1 to 7, "Output"), 5.2 (`flags.json`), 6.6 (the commands and the
+  `verified:` line; a failing command and the rollback are S8's).
+- **Tests:** `apply/standard-manual-candidates`.
+- **Notes:** needs the network (`go get`). `internal/manifest` writes `flags.json` with sorted
+  keys, two-space indent and a final newline, and keeps the other flags as they are. `apply.go`
+  keeps the order of the steps; each step lives in a file of its own beside it.
+
+### S7e apply's commit
+- **Goal:** without `--no-commit`, `apply` commits on a branch: the current one if it starts with
+  `flagwire/`, else `flagwire/<keys>` with `-2`, `-3` appended when that is taken; it stages only
+  the files it changed or created, writes 6.5's message and trailers, and prints the
+  `committed on branch` line.
+- **Spec:** 6.5 ("Commit", "Output").
+- **Tests:** `apply/basic-shop-admin`, then `apply/standard-route-tables`.
+- **Notes:** git through the `git` command, in `internal/gitx` (9.1).
+
+### S7f apply: idempotence and `--json`
+- **Goal:** `apply` on what is already gated changes nothing, prints
+  `nothing to apply: <keys> already gated`, commits nothing and exits 0; `--json` prints 6.5's
+  document.
+- **Spec:** 6.5 ("Idempotence", the `--json` shape).
+- **Tests:** `apply/advanced-registrar-idempotent`.
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.

@@ -1,13 +1,12 @@
 # Status
 
-Updated 2026-12-07.
+Updated 2026-12-07 (after S7-1).
 
 ## Current slice
 
-**S7 apply** (`docs/PLAN.md`). Tests: `apply` (5 scripts). S6 is done: `src/internal/gen`
-renders `flags.go`, `setup.go` and `setup_ofrep.go` (written only when `ofrep` is a
-provider, which its caller decides) from the manifest with the spec 8 templates, run through `go/format`; its unit tests render
-all 11 golden cases byte-identically.
+**S7a apply: preconditions** (`docs/PLAN.md`). Tests: `apply/advanced-preconditions`. S7 is
+now six slices, S7a to S7f (D-047): S7-1 committed the four items it carried and was stopped
+in the `apply` work, which didn't fit in the model's context as one piece.
 
 ## Score
 
@@ -70,19 +69,20 @@ all 11 golden cases byte-identically.
   and the output is run through `go/format`. Unit tests in `src/internal/gen` render all
   11 golden `flags.go`/`setup.go` cases and the standalone `setup_ofrep.go`
   byte-identically. No acceptance tests of its own; score stays 18 of 56.
+- 2026-12-07: S7-1 stopped by the owner after more than four hours (`docs/sessions/2026-12-07-S7-1.md`).
+  Committed, each after `make check`: `91152a8` (`scan` ignores flag method calls on other
+  receivers), `0dd6ee6` (plain `propose` without a model uses the heuristic), `6161c71` (empty
+  keys left out), `79131bc` (section 8's key check; line breaks in descriptions become spaces).
+  The uncommitted `apply.go` draft never built and was discarded. S7 is split into S7a to S7f
+  (D-047). Score unchanged: 18 of 56.
 
 ## Next
 
-S7 apply (`docs/PLAN.md`): gate routes behind flags — rewrite sites, add imports, add
-`flags.Setup()` to main, `go get`, commit on a branch. Spec: 6.5, with 6.3.3, 6.4 and 8
-for the carried-over items. Tests: `apply` (5). First the items the card carries — S4:
-`scan` panics when a file that imports the flags package calls
-`Enabled`/`Gate`/`GateFunc` on a non-flags receiver; S5: plain `flagwire propose` in a
-module with no model configured should fall back to the heuristic (exit 0, same
-document) instead of exiting 1; S6 review: flag keys that can't name a Go constant are
-refused (exit 2), line breaks in descriptions become spaces, empty keys are left out —
-each with a unit test in `src/`, committed before the `apply` scripts. (Added by the S6
-review, D-044.)
+S7a apply: preconditions (`docs/PLAN.md`): `apply`'s two argument forms and its
+preconditions in 6.5's order, with their exit codes and messages, before any change; past
+them `apply` still stops as now. Spec: 6.5 (synopsis, "Preconditions"), 6.4 rule 5,
+section 8's key check. Tests: `apply/advanced-preconditions`. Then S7b to S7f, one session
+each.
 
 ## Blocked
 
