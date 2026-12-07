@@ -58,7 +58,11 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 		if seg == "" || strings.Contains(seg, "{") || leftOutSegments[seg] {
 			continue
 		}
-		a := get(Slug(seg))
+		key := Slug(seg)
+		if key == "" {
+			continue // an empty key can't name a flag (spec 6.4, rule 4)
+		}
+		a := get(key)
 		a.candidates = append(a.candidates, c.ID)
 		a.firstSegs[seg] = true
 	}
@@ -69,7 +73,11 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 		if t.Kind != "env" || !t.Boolean {
 			continue
 		}
-		a := get(Slug(cleanToggleName(t.Name)))
+		key := Slug(cleanToggleName(t.Name))
+		if key == "" {
+			continue // an empty key can't name a flag (spec 6.4, rule 4)
+		}
+		a := get(key)
 		a.toggleIDs = append(a.toggleIDs, t.ID)
 	}
 

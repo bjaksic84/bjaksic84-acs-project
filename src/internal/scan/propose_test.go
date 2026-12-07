@@ -137,3 +137,40 @@ func TestProposeHeuristic(t *testing.T) {
 		t.Fatalf("features or their arrays are nil; JSON would print null, not []")
 	}
 }
+
+func TestProposeHeuristicEmptyKeys(t *testing.T) {
+	doc := ScanDoc{
+		Candidates: []Candidate{
+			{ID: "route:GET /_/x", Kind: "route", Path: "/_/x"},
+			{ID: "route:GET /__", Kind: "route", Path: "/__"},
+			{ID: "route:GET /admin/orders", Kind: "route", Path: "/admin/orders"},
+		},
+		Toggles: []Toggle{
+			{ID: "env:FF_", Kind: "env", Name: "FF_", Boolean: true},
+			{ID: "env:FEATURE_", Kind: "env", Name: "FEATURE_", Boolean: true},
+			{ID: "env:SHOP_ADDR", Kind: "env", Name: "SHOP_ADDR", Boolean: true},
+		},
+	}
+	got := ProposeHeuristic(doc)
+	want := ProposalsDoc{
+		Schema: "flagwire.proposals/v1",
+		Source: "heuristic",
+		Features: []Feature{
+			{
+				Key:         "admin",
+				Description: "Routes under /admin (1 route)",
+				Candidates:  []string{"route:GET /admin/orders"},
+				Toggles:     []string{},
+			},
+			{
+				Key:         "shop-addr",
+				Description: "Existing toggle SHOP_ADDR",
+				Candidates:  []string{},
+				Toggles:     []string{"env:SHOP_ADDR"},
+			},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ProposeHeuristic = %+v, want %+v", got, want)
+	}
+}
