@@ -28,6 +28,49 @@ func TestConstName(t *testing.T) {
 	}
 }
 
+func TestValidateKeys(t *testing.T) {
+	cases := []struct {
+		keys []string
+		want string // empty means no error
+	}{
+		{[]string{}, ""},
+		{[]string{"admin", "qr-code"}, ""},
+		{[]string{"admin"}, ""},
+		{[]string{"2fa"}, `flag key "2fa" can't name a Go constant; choose another key`},
+		{[]string{""}, `flag key "" can't name a Go constant; choose another key`},
+		{[]string{"beta.v2"}, `flag key "beta.v2" can't name a Go constant; choose another key`},
+		{[]string{"_secret"}, `flag key "_secret" can't name a Go constant; choose another key`},
+		{[]string{"-", ""}, `flag key "" can't name a Go constant; choose another key`},
+		{[]string{"zeta", "2fa"}, `flag key "2fa" can't name a Go constant; choose another key`},
+		{[]string{"beta-2", "beta2"}, `flag keys "beta-2" and "beta2" both name the constant Beta2; choose another key`},
+		{[]string{"beta2", "beta-2"}, `flag keys "beta-2" and "beta2" both name the constant Beta2; choose another key`},
+		{[]string{"dark-mode", "darkmode"}, ""}, // DarkMode and Darkmode are different constants
+	}
+	for _, c := range cases {
+		err := ValidateKeys(c.keys)
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if got != c.want {
+			t.Errorf("ValidateKeys(%v) = %q, want %q", c.keys, got, c.want)
+		}
+	}
+}
+
+func TestRenderFlagsGoLineBreaks(t *testing.T) {
+	got, err := RenderFlagsGo([]Flag{
+		{Key: "admin", Description: "First line\nSecond line\rThird line\r\nFourth line"},
+	})
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	wantLine := `Admin = "admin" // First line Second line Third line Fourth line`
+	if !bytes.Contains(got, []byte("\t"+wantLine)) {
+		t.Errorf("flags.go does not contain %q:\n%s", wantLine, got)
+	}
+}
+
 func TestEnvName(t *testing.T) {
 	cases := []struct{ key, prefix, want string }{
 		{"admin", "FLAG_", "FLAG_ADMIN"},

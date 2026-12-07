@@ -8,6 +8,7 @@ import (
 	"embed"
 	"fmt"
 	"go/format"
+	"go/token"
 	"sort"
 	"strings"
 	"text/template"
@@ -56,6 +57,26 @@ func ConstName(key string) string {
 	return b.String()
 }
 
+// ValidateKeys reports the first problem with the manifest's keys, in byte
+// order (spec 8): a key that can't name an exported Go constant, or two
+// keys that name the same constant.
+func ValidateKeys(keys []string) error {
+	sorted := append([]string(nil), keys...)
+	sort.Strings(sorted)
+	consts := map[string]string{} // constant name -> first key (byte order) that names it
+	for _, key := range sorted {
+		name := ConstName(key)
+		if name == "" || !token.IsIdentifier(name) || !token.IsExported(name) {
+			return fmt.Errorf("flag key %q can't name a Go constant; choose another key", key)
+		}
+		if earlier, ok := consts[name]; ok {
+			return fmt.Errorf("flag keys %q and %q both name the constant %s; choose another key", earlier, key, name)
+		}
+		consts[name] = key
+	}
+	return nil
+}
+
 // EnvName derives the environment variable name for a flag key (spec 8.2):
 // envPrefix plus the key in upper case with '-' as '_': "qr-code" with
 // prefix "FLAG_" → "FLAG_QR_CODE".
@@ -91,7 +112,7 @@ func RenderFlagsGo(flags []Flag) ([]byte, error) {
 		lines = append(lines, constLine{
 			Name:        ConstName(f.Key),
 			QuotedKey:   fmt.Sprintf("%q", f.Key),
-			Description: f.Description,
+			Description: oneLine(f.Description),
 		})
 	}
 	return render(flagsTmpl, lines)
@@ -116,6 +137,12 @@ func RenderSetupGo(flags []Flag, envPrefix string) ([]byte, error) {
 // ofrep is one of the providers in flagwire.toml.
 func RenderOFREPGo() ([]byte, error) {
 	return render(ofrepTmpl, nil)
+}
+
+// oneLine turns every line break in s — \n, \r\n or \r — into a space
+// (spec 8.1), so a description never spans lines in the const comment.
+func oneLine(s string) string {
+	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
 }
 
 // render executes the template and formats the result with go/format.
