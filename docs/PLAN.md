@@ -113,7 +113,7 @@ short, cut from the end of this list.
 ### S7 apply
 - **Goal:** gate routes behind flags: rewrite sites, add imports, add `flags.Setup()` to main,
   `go get`, commit on a branch.
-- **Spec:** 6.5; 6.3.3 and 6.4 for the two fixes below.
+- **Spec:** 6.5; 6.3.3, 6.4 and 8 for the fixes below.
 - **Tests:** `apply` (5).
 - **Notes:** splice text at node positions, back to front, then reformat (spec 9.3). Never print
   a whole rewritten tree. Most `apply` scripts need the network (`go get`).
@@ -133,6 +133,20 @@ short, cut from the end of this list.
   `--no-llm`, the model path stays tier 2 (7.3). "The test" for this fix is a unit test in `src/`
   that runs `propose` without `--no-llm` in an initialised module with no model and expects exit 0
   and the same document as with `--no-llm`; commit the fix with it, before the `apply` scripts.
+- **Then, three rules from the S6 review (D-044)**, each first met by `apply`:
+  - Section 8: every manifest key names an exported Go identifier, and no two keys name the same
+    constant; otherwise `apply` exits 2 before any change, with section 8's messages (`adopt` and
+    `provider add` will call the same check). Today `RenderFlagsGo` returns a gofmt syntax error
+    for `2fa`, which the heuristic proposes for a `/2fa` route, and renders two `Beta2` constants
+    for `beta-2` and `beta2`. Put the check in `internal/gen`, for `apply` to call with its
+    preconditions.
+  - 8.1: each line break in a description becomes a space. Today the line after it lands in the
+    `const` block as code.
+  - 6.4 rule 4: a feature whose key is empty is left out (Q16). Today the heuristic proposes `""`
+    for `/_/x` or a toggle `FF_`.
+
+  "The test" for each is a unit test in `src/` (the check and the line breaks in `internal/gen`,
+  the empty key in the heuristic's tests); commit them before the `apply` scripts.
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.

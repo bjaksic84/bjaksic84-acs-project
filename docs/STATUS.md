@@ -5,8 +5,8 @@ Updated 2026-12-07.
 ## Current slice
 
 **S7 apply** (`docs/PLAN.md`). Tests: `apply` (5 scripts). S6 is done: `src/internal/gen`
-renders `flags.go`, `setup.go` and (when `ofrep` is a provider) `setup_ofrep.go` from
-the manifest with the spec 8 templates, run through `go/format`; its unit tests render
+renders `flags.go`, `setup.go` and `setup_ofrep.go` (written only when `ofrep` is a
+provider, which its caller decides) from the manifest with the spec 8 templates, run through `go/format`; its unit tests render
 all 11 golden cases byte-identically.
 
 ## Score
@@ -74,13 +74,15 @@ all 11 golden cases byte-identically.
 ## Next
 
 S7 apply (`docs/PLAN.md`): gate routes behind flags — rewrite sites, add imports, add
-`flags.Setup()` to main, `go get`, commit on a branch. Spec: 6.5, with 6.3.3 and 6.4 for
-the two carried-over fixes. Tests: `apply` (5). First fix the two carried-over
-defects — S4: `scan` panics when a file that imports the flags package calls
+`flags.Setup()` to main, `go get`, commit on a branch. Spec: 6.5, with 6.3.3, 6.4 and 8
+for the carried-over items. Tests: `apply` (5). First the items the card carries — S4:
+`scan` panics when a file that imports the flags package calls
 `Enabled`/`Gate`/`GateFunc` on a non-flags receiver; S5: plain `flagwire propose` in a
 module with no model configured should fall back to the heuristic (exit 0, same
-document) instead of exiting 1 — each with a unit test in `src/`, committed before the
-`apply` scripts.
+document) instead of exiting 1; S6 review: flag keys that can't name a Go constant are
+refused (exit 2), line breaks in descriptions become spaces, empty keys are left out —
+each with a unit test in `src/`, committed before the `apply` scripts. (Added by the S6
+review, D-044.)
 
 ## Blocked
 

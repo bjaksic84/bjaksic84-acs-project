@@ -24,14 +24,20 @@ suite and in Glas is a type of the app's own. Limiting it to the module's own st
 this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
 real apps. Found 2026-12-05.
 
-**Q16. What does the heuristic do with a key that slugs to nothing?** (owner and the reviewing
-model) 6.4's slug rules can leave no characters: a first segment `_` (`/_/x`) or a toggle `FF_`
-gives the key `""`, and the S5 code proposes a feature with that key, which `apply` can't name and
-the flags package can't turn into a constant. No fixture or Glas route has one. A line in 6.4,
-"features whose key is empty are left out", would settle it without changing a test. Blocks nothing
-in tier 1; worth deciding before S7 (apply). Found 2026-12-06.
-
 ## Answered
+
+**Q16. What does the heuristic do with a key that slugs to nothing?** It leaves the feature out
+(2026-12-07, after S6, the owner's choice): 6.4 rule 4 says so now. The S6 review widened it to
+every key that can't name a Go constant (`2fa`, `beta.v2`) and to two keys that name the same one
+(`beta-2`, `beta2`): `apply`, `adopt` and `provider add` refuse them with exit 2 (section 8). The S7
+card carries the code. D-044, INT-027. The question's history:
+
+> **Q16. What does the heuristic do with a key that slugs to nothing?** (owner and the reviewing
+> model) 6.4's slug rules can leave no characters: a first segment `_` (`/_/x`) or a toggle `FF_`
+> gives the key `""`, and the S5 code proposes a feature with that key, which `apply` can't name and
+> the flags package can't turn into a constant. No fixture or Glas route has one. A line in 6.4,
+> "features whose key is empty are left out", would settle it without changing a test. Blocks nothing
+> in tier 1; worth deciding before S7 (apply). Found 2026-12-06.
 
 **Q14. May the agent read again the spec lines its own Notes cite, when the Notes lost a fact?**
 Yes, once after each checkpoint, and the rule goes into the Notes in the next call (2026-12-06,

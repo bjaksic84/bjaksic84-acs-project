@@ -602,3 +602,35 @@ A copy outside the repository is the right place for this. Inside it, the copy w
 writes outside it, deny `git push`) and note each. `opencode.json` doesn't change: the prompt stays,
 so each such write is still seen and noted. Answering a permission prompt isn't an intervention
 (`docs/INTERVENTIONS.md`), so none is logged; each review lists the prompts and what was written.
+
+## D-044 Keys that can't name a constant are refused, line breaks become spaces, empty keys are left out (2026-12-07)
+
+The S6 review ran the generator (`internal/gen` at `40a635b`) on manifests the golden cases miss.
+On well-formed input it follows section 8 (the S6 session file's Verdict). It also showed three
+gaps in the spec:
+
+- A key whose constant isn't a Go identifier: `2fa` (6.4's heuristic proposes it for a `/2fa`
+  route), `""` (Q16), `beta.v2`. `RenderFlagsGo` returns gofmt's syntax error
+  (`16:2: expected 'IDENT', found 2`), which `apply` would have printed as it is.
+- Two keys with one constant: `qr-code` and `qrCode`, `beta-2` and `beta2`. gofmt doesn't notice,
+  and the package doesn't compile. The heuristic can make the second pair (a toggle `BETA2`, a
+  route `/beta-2`); a hand-written manifest (5.2 keeps flags flagwire didn't create) can make both.
+- A description with a line break: the next line lands in the `const` block as code
+  (`"x\nAdmin2 = \"y\""` adds a constant `Admin2`, with no error). JSON allows line breaks, 7.3
+  doesn't constrain the model's descriptions, and people edit the manifest.
+
+The owner chose, from the review's options:
+
+- Section 8: every key of the manifest, as the command will leave it, names an exported Go
+  identifier, and no two keys name the same constant. `apply`, `adopt` and `provider add` check
+  this with their preconditions, before any change, and exit 2 with one of two fixed messages for
+  the first key that fails, in byte order. 6.5's precondition 2 points there. `2fa` stays a
+  proposal; `apply --key KEY --candidate ID...` gates its routes under a key of the user's choosing.
+- 8.1: each line break in a description becomes a space in the comment.
+- 6.4 rule 4: a feature whose key is empty is left out (Q16, answered).
+
+No locked script has such a key or description (their keys are `admin`, `banner-text`, `catalog`,
+`dark-mode`, `fast-path`, `old-banner`, `recommendations` and the `x` of `apply --key x`), so no test
+changes and no score moves. As with D-039 and D-042, the agent writes the code: the S7 card carries
+the three rules after S4's and S5's fixes, each with a unit test as "the test", before the `apply`
+scripts. INT-027.
