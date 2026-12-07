@@ -742,3 +742,19 @@ through its two hooks with the test thresholds gave a cut at 6,000 that kept "Do
 and "Next step", stalled counts 1, 2 and 3 with their two texts, a reset after a `make build`, and
 the build reminder before that build and not after. The owner runs the smoke test in OpenCode
 before S7a. INT-032.
+
+## D-049 Nothing in `opencode.json` asks (2026-12-07)
+
+An unattended session must never wait for the owner. In S7-1 the agent moved its draft into
+OpenCode's temp folder and copied a fixture there, both allowed by D-043, but OpenCode asked and
+the session waited while the owner was away. From S7a every rule allows or denies. Paths outside
+the repository are denied except the temp folders (`/tmp`, `/private/tmp`, `/private/var/folders`,
+`/var/folders`) and the Go path (`/Users/*/go`, for module sources). `rm -rf` is denied except
+under the temp folders. `git push` and `git reset --hard` are denied: the agent never needs them,
+and the routine already denied the push. The agent gets a denial as an error and takes another
+way (`go doc` for standard library sources, `rm -r`, `git checkout -- FILE`).
+
+The temp-folder rule matches the whole command, so a chain like `rm -rf /tmp/x && rm -rf src`
+would pass it; git keeps what is committed, and each review reads every command. Step 5 of the
+owner's routine should meet no prompts now, and still notes any that come. This replaces the
+prompts D-043 relied on. INT-033.

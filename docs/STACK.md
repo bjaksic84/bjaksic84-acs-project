@@ -39,6 +39,7 @@ session.
 | Harness plugin | as above, and: only a session file git shows as new, changed or committed during the session counts as the session's; the reminders for a missing session file or empty Notes come 3 minutes after the start; a checkpoint allows one read of a spec section the Notes cite, for a rule they lack | from S6 | the first S5 start's checkpoint carried S4's Notes (D-040, INT-024); S2, S4 and S5 guessed spec facts lost at a compaction (D-041, INT-025) |
 | Reasoning budget | 4,096 tokens per response, as before; budget message (Load tab): "Time is up. I'll act now with one tool call: the Notes edit that is due, if one is; else write the code for the current test, or run the test." | from S7 | D-046, INT-028: in S6 the old message displaced the Notes edit D-041 asks for after a spec read |
 | Harness plugin | as above, and: a checkpoint says when the stretch before it changed nothing under `src/` and built or tested nothing (after three in a row: write Result and end the session); a reminder when changes under `src/` have waited 5 minutes for a build or test; Notes cut at 6,000 characters, always keeping "Done and committed" and "Next step"; session files of lettered slices (`S7a`) | from S7a | D-048, INT-032: S7-1 went round in circles for seven stretches, with a draft never built |
+| Permissions | `opencode.json` asks for nothing: paths outside the repository denied except the temp folders and `/Users/*/go`; `rm -rf` denied except under the temp folders; `git push` and `git reset --hard` denied | from S7a | D-049, INT-033: S7-1 waited on a prompt while the owner was away |
 
 ## Machines and network
 
@@ -129,3 +130,4 @@ curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/
 | 2026-12-06 | The harness uses only the session's own session file and asks for Notes 3 minutes in; a checkpoint allows one read of a cited spec section; from S6 | The first S5 start's checkpoint carried S4's Notes; S5 guessed a spec rule its Notes had lost (D-040, D-041, INT-024, INT-025) |
 | 2026-12-07 | The reasoning budget message names the Notes edit, from S7 | In S6 the old message displaced the Notes edit D-041 asks for after a spec read (D-046, INT-028) |
 | 2026-12-07 | `AGENTS.md` says how small the context is; the harness acts on stretches that make nothing, unbuilt changes and long Notes; from S7a | S7-1 went round in circles on `apply` (D-047, D-048, INT-032) |
+| 2026-12-07 | `opencode.json` asks for nothing, from S7a | S7-1 waited on a prompt while the owner was away (D-049, INT-033) |

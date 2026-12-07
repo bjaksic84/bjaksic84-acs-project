@@ -24,9 +24,19 @@
     { "action": "shell", "resource": "*core.hooksPath*", "effect": "deny" },
     { "action": "shell", "resource": "*lock update*", "effect": "deny" },
     { "action": "shell", "resource": "*lock-update*", "effect": "deny" },
-    { "action": "shell", "resource": "git push*", "effect": "ask" },
-    { "action": "shell", "resource": "git reset --hard*", "effect": "ask" },
-    { "action": "shell", "resource": "rm -rf*", "effect": "ask" },
-    { "action": "external_directory", "resource": "*", "effect": "ask" }
+    { "action": "shell", "resource": "git push*", "effect": "deny" },
+    { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf*", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf /tmp/*", "effect": "allow" },
+    { "action": "shell", "resource": "rm -rf /private/tmp/*", "effect": "allow" },
+    { "action": "shell", "resource": "rm -rf /private/var/folders/*", "effect": "allow" },
+    { "action": "shell", "resource": "rm -rf /var/folders/*", "effect": "allow" },
+
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/private/tmp/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/private/var/folders/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/var/folders/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/Users/*/go/*", "effect": "allow" }
   ]
 }
