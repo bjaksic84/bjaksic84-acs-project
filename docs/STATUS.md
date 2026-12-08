@@ -1,14 +1,19 @@
 # Status
 
-Updated 2026-12-08 (after S7b).
+Updated 2026-12-08 (after S7c).
 
 ## Current slice
 
-**S7c apply: `flags.Setup()` in main** (`docs/PLAN.md`). S7b done
-(`docs/sessions/2026-12-08-S7b-1.md`): `internal/rewrite` gates the sites in one Go file —
-`flags.Gate`/`flags.GateFunc` wrapping spliced back to front, the flags import added,
-gofmt — verified by unit tests in `src/internal/rewrite` against the golden rewrites,
-not an acceptance test. Score unchanged: 19 of 56.
+**S7d apply without a commit** (`docs/PLAN.md`). S7c done
+(`docs/sessions/2026-12-08-S7c-1.md`): three fixes to `internal/rewrite` — `GateFile` takes
+each site with its key and edits the original bytes in one pass; "taken in the file"
+covers any declared `flags` identifier (local or package-level), not just imports; the
+generated package is always `package flags`, so a bare import of the flags path already in
+the file is named `flags` whatever the path's last element — plus `bootstrap.go`, which
+adds `flags.Setup()` as the first statement of `func main()` in every main package that
+needs it, skipping mains that already call it. Verified by unit tests in
+`src/internal/rewrite` against the goldens (gate tests now one pass, no rescan or stub,
+plus four bootstrap tests); no acceptance test. Score unchanged: 19 of 56.
 
 ## Score
 
@@ -96,12 +101,24 @@ not an acceptance test. Score unchanged: 19 of 56.
   Verified by unit tests in `src/internal/rewrite` gating the shop and lectures fixtures per
   key and comparing cmpgo-style against the goldens, plus a function-typed registrar and
   table field for `GateFunc`; the lectures test rescans between keys (a stub flags package
-  in the tmp copy) so offsets stay fresh. No acceptance tests of its own; score stays 19 of
-  56. Committed `652e138`.
+  in the tmp copy) so offsets stay fresh. No acceptance tests of its own; score stays 19 of 56. Committed `652e138`.
+- 2026-12-08: S7c done (`docs/sessions/2026-12-08-S7c-1.md`). `internal/rewrite` fixed in
+  three places, one commit each: `GateFile` now takes each site with its key and edits the
+  original bytes in a single back-to-front pass (the lectures test no longer rescans
+  between keys or needs a stub flags package); "taken in the file" for the import name
+  covers any declared `flags` identifier — package-level and local, not just imports; and
+  the generated package is always `package flags`, so a bare import of the flags path
+  already present in a file is named `flags` whatever the path's last element. Then
+  `bootstrap.go`: `flags.Setup()` becomes the first statement of `func main()` in every
+  main package with a gated site or (transitively, within the module) importing one,
+  skipped when it already calls it, with the import added when missing. Unit tests in
+  `src/internal/rewrite` compare cmpgo-style against the goldens; no acceptance test of
+  its own. Score unchanged: 19 of 56. Committed `8f452d0`, `fab859f`, `dd8a8a0`,
+  `b1f7d56`.
 
 ## Next
 
-S7c apply: `flags.Setup()` in main (`docs/PLAN.md`). Then S7d to S7f, one session each.
+S7d apply without a commit (`docs/PLAN.md`). Then S7e to S7f, one session each.
 
 ## Blocked
 
