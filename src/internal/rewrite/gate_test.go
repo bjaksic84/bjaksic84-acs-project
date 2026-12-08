@@ -147,17 +147,17 @@ func gateFixture(t *testing.T, fixture, file, key, flagsPath string, pick func(c
 	if err != nil {
 		t.Fatalf("scan.BuildDoc: %v", err)
 	}
-	var cands []scan.Candidate
+	var sites []Site
 	for _, c := range doc.Candidates {
 		if c.File == file && pick(c) {
-			cands = append(cands, c)
+			sites = append(sites, Site{C: c, Key: key})
 		}
 	}
-	if len(cands) == 0 {
+	if len(sites) == 0 {
 		t.Fatalf("no candidates in %s for %s", file, key)
 	}
 	src := mustRead(t, filepath.Join(dir, file))
-	got, err := GateFile(src, cands, key, flagsPath)
+	got, err := GateFile(src, sites, flagsPath)
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}
@@ -197,29 +197,11 @@ func TestGateShopCatalog(t *testing.T) {
 	checkGolden(t, got, want)
 }
 
-// stubFlags is a stand-in for the generated flags package (spec 8): the
-// fixture module has no OpenFeature SDK dependency, so the real generated
-// file would not type-check. It exists only so the tmp module rescan finds
-// typed candidates, as apply's module would.
-const stubFlags = `// Package flags is a test stub of the generated flags package.
-package flags
-
-import "net/http"
-
-const (
-	Admin   = "admin"
-	Reports = "reports"
-)
-
-// Gate returns h guarded by key.
-func Gate(key string, h http.Handler) http.Handler { return h }
-
-// GateFunc is Gate for handler functions.
-func GateFunc(key string, f func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
-	return http.HandlerFunc(f)
-}
-`
-
+// TestGateLecturesAdminReports gates the two admin and the two reports
+// route-table entries of one file under two different keys, in a single
+// GateFile call over the original bytes (S7c fix 1: apply admin reports
+// cannot rescan between keys, because until step 6's go get the generated
+// flags package does not type-check).
 func TestGateLecturesAdminReports(t *testing.T) {
 	dir := filepath.Join(repoRoot, "tests", "fixtures", "lectures")
 	mod, err := load.Load(dir)
@@ -230,58 +212,25 @@ func TestGateLecturesAdminReports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scan.BuildDoc: %v", err)
 	}
-	src := mustRead(t, filepath.Join(dir, "internal", "admin", "admin.go"))
-	var admin []scan.Candidate
+	var sites []Site
 	for _, c := range doc.Candidates {
-		if c.File == "internal/admin/admin.go" && strings.Contains(c.Pattern, "/admin") {
-			admin = append(admin, c)
+		if c.File != "internal/admin/admin.go" {
+			continue
+		}
+		switch {
+		case strings.Contains(c.Pattern, "/admin"):
+			sites = append(sites, Site{C: c, Key: "admin"})
+		case strings.Contains(c.Pattern, "/reports"):
+			sites = append(sites, Site{C: c, Key: "reports"})
 		}
 	}
-	if len(admin) != 2 {
-		t.Fatalf("got %d admin candidates, want 2: %+v", len(admin), admin)
+	if len(sites) != 4 {
+		t.Fatalf("got %d candidates, want 4: %+v", len(sites), sites)
 	}
-	flagsPath := "example.com/lectures/internal/flags"
-	got, err := GateFile(src, admin, "admin", flagsPath)
+	src := mustRead(t, filepath.Join(dir, "internal", "admin", "admin.go"))
+	got, err := GateFile(src, sites, "example.com/lectures/internal/flags")
 	if err != nil {
-		t.Fatalf("GateFile admin: %v", err)
-	}
-	// The first gate shifts every offset after the import, so the reports
-	// candidates must come from a fresh scan of the gated file (as apply
-	// rescans before each key).
-	tmp := t.TempDir()
-	if err := copyDir(t, dir, tmp); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(tmp, "internal", "flags"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(tmp, "internal", "flags", "flags.go"), []byte(stubFlags), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	p := filepath.Join(tmp, "internal", "admin", "admin.go")
-	if err := os.WriteFile(p, got, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	mod2, err := load.Load(tmp)
-	if err != nil {
-		t.Fatalf("load.Load tmp: %v", err)
-	}
-	doc2, err := scan.BuildDoc(tmp, mod2)
-	if err != nil {
-		t.Fatalf("scan.BuildDoc tmp: %v", err)
-	}
-	var reports []scan.Candidate
-	for _, c := range doc2.Candidates {
-		if c.File == "internal/admin/admin.go" && strings.Contains(c.Pattern, "/reports") {
-			reports = append(reports, c)
-		}
-	}
-	if len(reports) != 2 {
-		t.Fatalf("got %d reports candidates, want 2: %+v", len(reports), reports)
-	}
-	got, err = GateFile(mustRead(t, p), reports, "reports", flagsPath)
-	if err != nil {
-		t.Fatalf("GateFile reports: %v", err)
+		t.Fatalf("GateFile: %v", err)
 	}
 	want := mustRead(t, filepath.Join(repoRoot, "tests", "golden", "lectures-admin-reports",
 		"internal", "admin", "admin.go"))
@@ -338,17 +287,17 @@ func beta(w http.ResponseWriter, r *http.Request) {}
 	if err != nil {
 		t.Fatalf("scan.BuildDoc: %v", err)
 	}
-	var cands []scan.Candidate
+	var sites []Site
 	for _, c := range doc.Candidates {
 		if c.File == "main.go" {
-			cands = append(cands, c)
+			sites = append(sites, Site{C: c, Key: "beta"})
 		}
 	}
-	if len(cands) != 2 {
-		t.Fatalf("got %d candidates, want 2: %+v", len(cands), cands)
+	if len(sites) != 2 {
+		t.Fatalf("got %d candidates, want 2: %+v", len(sites), sites)
 	}
 	src := mustRead(t, filepath.Join(root, "main.go"))
-	got, err := GateFile(src, cands, "beta", "example.com/t/internal/flags")
+	got, err := GateFile(src, sites, "example.com/t/internal/flags")
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}

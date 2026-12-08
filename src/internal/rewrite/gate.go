@@ -10,24 +10,34 @@ import (
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
 
-// GateFile wraps the handler expression of every route candidate in cands
-// with flags.Gate or flags.GateFunc (spec 6.5) and makes sure the file
-// imports the flags package. cands must all refer to the single file whose
-// bytes are src. A site already wrapped for the same key is left alone
+// Site is one gating site: the candidate that names it, and the key it is
+// gated under (spec 6.5).
+type Site struct {
+	C   scan.Candidate
+	Key string
+}
+
+// GateFile wraps the handler expression of every site in sites with
+// flags.Gate or flags.GateFunc (spec 6.5) and makes sure the file imports
+// the flags package. sites must all refer to the single file whose bytes
+// are src. The sites of all keys are spliced in one pass over the original
+// bytes, back to front, so every offset stays valid without rescanning
+// (spec 9.3). A site already wrapped for the same key is left alone
 // (spec 6.5, Idempotence). The import name is chosen from the pre-edit parse,
 // because the spliced text itself introduces the identifier (spec 9.3: the
 // rewritten tree is never printed; the import line is spliced by position).
-func GateFile(src []byte, cands []scan.Candidate, key, flagsPath string) ([]byte, error) {
+func GateFile(src []byte, sites []Site, flagsPath string) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, 0)
 	if err != nil {
 		return nil, fmt.Errorf("parse: %w", err)
 	}
 	name := flagImportName(f, flagsPath)
-	constName := gen.ConstName(key)
 
 	var edits []Edit
-	for _, c := range cands {
+	for _, s := range sites {
+		c := s.C
+		constName := gen.ConstName(s.Key)
 		if alreadyWrapped(src, c.HandlerOff, c.HandlerEnd, name, constName) {
 			continue
 		}
