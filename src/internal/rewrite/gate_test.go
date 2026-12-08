@@ -361,6 +361,112 @@ func gateMain(t *testing.T, root, key, flagsPath string) string {
 	return g
 }
 
+const betaMain = `package main
+
+import "net/http"
+
+// Route is a mux pattern and its handler function.
+type Route struct {
+	Pattern string
+	Handler http.HandlerFunc
+}
+
+var table = []Route{
+	{"GET /beta", beta},
+}
+
+func main() {
+	register("GET /beta2", beta)
+}
+
+func register(pattern string, h http.HandlerFunc) {
+	_ = pattern
+	_ = h
+}
+
+func beta(w http.ResponseWriter, r *http.Request) {}
+`
+
+// TestGateFlagsPathBase covers spec 8 and 6.5 step 4: the generated package
+// is always package flags, so the import of the flags path is bare only
+// under the name flags and the spliced code says flags, whatever the last
+// element of the path is (S7c fix 3).
+func TestGateFlagsPathBase(t *testing.T) {
+	root := writeModule(t, map[string]string{
+		"go.mod":  "module example.com/t\n\ngo 1.24\n",
+		"main.go": betaMain,
+	})
+	g := gateMain(t, root, "beta", "example.com/t/ff")
+	for _, line := range []string{
+		`"example.com/t/ff"`,
+		`{"GET /beta", flags.GateFunc(flags.Beta, beta)},`,
+		`register("GET /beta2", flags.GateFunc(flags.Beta, beta))`,
+	} {
+		if !strings.Contains(g, line) {
+			t.Errorf("gated file missing %q:\n%s", line, g)
+		}
+	}
+	if strings.Contains(g, `ff "example.com/t/ff"`) {
+		t.Errorf("flags import must be bare, got:\n%s", g)
+	}
+}
+
+// TestGateExistingFlagsImport: a bare import of the flags path already in
+// the file is named flags, whatever the path's last element is, and no
+// second import is added (S7c fix 3).
+func TestGateExistingFlagsImport(t *testing.T) {
+	// The stub is package flags, because the generated package is always
+	// package flags (spec 8), whatever its path.
+	root := writeModule(t, map[string]string{
+		"go.mod": "module example.com/t\n\ngo 1.24\n",
+		"ff/ff.go": `package flags
+
+const Beta = "beta"
+`,
+		"main.go": `package main
+
+import (
+	"example.com/t/ff"
+	"net/http"
+)
+
+// Route is a mux pattern and its handler function.
+type Route struct {
+	Pattern string
+	Handler http.HandlerFunc
+}
+
+var table = []Route{
+	{"GET /beta", beta},
+}
+
+func main() {
+	_ = flags.Beta
+	register("GET /beta2", beta)
+}
+
+func register(pattern string, h http.HandlerFunc) {
+	_ = pattern
+	_ = h
+}
+
+func beta(w http.ResponseWriter, r *http.Request) {}
+`,
+	})
+	g := gateMain(t, root, "beta", "example.com/t/ff")
+	if n := strings.Count(g, `"example.com/t/ff"`); n != 1 {
+		t.Errorf("want 1 import of the flags path, got %d:\n%s", n, g)
+	}
+	for _, line := range []string{
+		`{"GET /beta", flags.GateFunc(flags.Beta, beta)},`,
+		`register("GET /beta2", flags.GateFunc(flags.Beta, beta))`,
+	} {
+		if !strings.Contains(g, line) {
+			t.Errorf("gated file missing %q:\n%s", line, g)
+		}
+	}
+}
+
 // TestGateNameTaken covers the second half of spec 6.5 step 4: when the
 // name flags is already taken in the file - here a package-level var and a
 // local short declaration inside the gated function - the import is named

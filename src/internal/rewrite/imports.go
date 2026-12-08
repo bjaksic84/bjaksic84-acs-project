@@ -12,14 +12,16 @@ import (
 
 // flagImportName picks the name the flags package is imported under in f
 // (spec 6.5): the name already used for flagsPath, else "flags", else
-// "featureflags" if "flags" is taken in the file.
+// "featureflags" if "flags" is taken in the file. A bare import of
+// flagsPath is named "flags", because the generated package is always
+// package flags, whatever the last element of its path.
 func flagImportName(f *ast.File, flagsPath string) string {
 	for _, imp := range f.Imports {
 		if unquote(imp.Path.Value) == flagsPath {
 			if imp.Name != nil {
 				return imp.Name.Name
 			}
-			return baseName(flagsPath)
+			return "flags"
 		}
 	}
 	if !nameTakenInFile(f, "flags") {
@@ -131,11 +133,13 @@ func addFlagsImport(src []byte, flagsPath, name string) ([]byte, error) {
 // importInsertion returns the offset and the text to insert so the file
 // imports name "path". Inside a grouped block the line goes in sorted path
 // order; otherwise a new single-line import statement is appended after the
-// last import declaration. When name equals the package's own base name the
-// import is added without an explicit name (spec 6.5).
+// last import declaration. The import is bare only under the name "flags":
+// the generated package is always package flags, so a bare import always
+// binds "flags" no matter the path's last element; under any other name the
+// import carries that name explicitly (spec 6.5 step 4, S7c fix 3).
 func importInsertion(src []byte, f *ast.File, fset *token.FileSet, name, path string) (int, string, error) {
 	quoted := strconv.Quote(path)
-	if name == baseName(path) {
+	if name == "flags" {
 		name = ""
 	}
 	specLine := quoted
