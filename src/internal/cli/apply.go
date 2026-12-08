@@ -1,0 +1,236 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/manifest"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
+)
+
+// applyCommand assembles apply's command entry (spec 6.5). A fresh options
+// struct is bound to both the flag registration and the handler.
+func applyCommand() command {
+	opts := &applyOptions{}
+	return command{
+		name:        "apply",
+		desc:        "apply a proposed feature to the code",
+		flags:       func(fs *flag.FlagSet) { applyFlags(fs, opts) },
+		needsModule: true,
+		needsInit:   true,
+		run: func(fs *flag.FlagSet, args []string) int {
+			return runApply(fs, args, opts)
+		},
+	}
+}
+
+// applyOptions holds apply's flag values (spec 6.5).
+type applyOptions struct {
+	json       bool
+	noVerify   bool
+	noCommit   bool
+	allowDirty bool
+	key        string
+	candidates stringList
+}
+
+// applyFlags registers apply's flags (spec 6.5).
+func applyFlags(fs *flag.FlagSet, opts *applyOptions) {
+	registerDir(fs)
+	fs.BoolVar(&opts.json, "json", false, "print the result as JSON")
+	fs.BoolVar(&opts.noVerify, "no-verify", false, "skip verification")
+	fs.BoolVar(&opts.noCommit, "no-commit", false, "do not commit the changes")
+	fs.BoolVar(&opts.allowDirty, "allow-dirty", false, "apply even if the working tree has uncommitted changes")
+	fs.StringVar(&opts.key, "key", "", "the flag key for the --candidate form")
+	fs.Var(&opts.candidates, "candidate", "a candidate id from a fresh scan (repeatable)")
+}
+
+// stringList is a flag value that accumulates every occurrence of a
+// repeatable string flag in order.
+type stringList []string
+
+func (l *stringList) String() string { return strings.Join(*l, ", ") }
+
+func (l *stringList) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
+// runApply checks apply's preconditions (spec 6.5) in order and, once they
+// all pass, stops: the changes themselves come in a later slice.
+func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
+	dir := fs.Lookup("dir").Value.String()
+
+	keys := args
+	if opts.key != "" {
+		if len(args) > 0 {
+			return failf(ExitUsage, "apply takes either KEY arguments or --key, not both")
+		}
+		if len(opts.candidates) == 0 {
+			return failf(ExitUsage, "apply --key requires at least one --candidate")
+		}
+		keys = []string{opts.key}
+	} else {
+		if len(opts.candidates) > 0 {
+			return failf(ExitUsage, "apply --candidate requires --key")
+		}
+		if len(keys) == 0 {
+			return failf(ExitUsage, "apply requires at least one KEY, or --key with --candidate")
+		}
+	}
+
+	// 2. Every KEY is in the proposals (spec 6.5). In the --key form the key
+	// is new, so the check only applies to positional keys.
+	feats, err := loadProposals(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	featureByKey := map[string]scan.Feature{}
+	for _, f := range feats {
+		featureByKey[f.Key] = f
+	}
+	for _, key := range keys {
+		if opts.key == "" {
+			if _, ok := featureByKey[key]; !ok {
+				return failf(ExitUsage, "unknown feature %q; run flagwire propose", key)
+			}
+		}
+	}
+
+	// 2. Every --candidate id is in a fresh scan (spec 6.5).
+	if len(opts.candidates) > 0 {
+		doc, err := freshScan(dir)
+		if err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+		known := map[string]bool{}
+		for _, c := range doc.Candidates {
+			known[c.ID] = true
+		}
+		for _, id := range opts.candidates {
+			if !known[id] {
+				return failf(ExitUsage, "unknown candidate %q", id)
+			}
+		}
+	}
+
+	// 2. Feature shape checks (spec 6.5): toggles-only features must go
+	// through adopt; features with both are gated, with a note.
+	for _, key := range keys {
+		f := featureByKey[key]
+		if len(f.Toggles) > 0 && len(f.Candidates) == 0 {
+			return failf(ExitUsage, "feature %q has toggles but no candidates; run flagwire adopt --key %q %s",
+				key, key, toggleNames(f.Toggles))
+		}
+		if len(f.Toggles) > 0 && len(f.Candidates) > 0 {
+			fmt.Printf("note: %s also has toggles; run flagwire adopt --key %s %s\n",
+				key, key, toggleNames(f.Toggles))
+		}
+	}
+
+	// 2. Every key of the manifest as apply will leave it names a Go
+	// constant (spec 6.5, section 8).
+	m, err := manifest.Load(dir)
+	if err != nil {
+		return failf(ExitFail, "flags.json is not a valid manifest: %s", err)
+	}
+	keysAfter := append(append([]string{}, m.Keys()...), keys...)
+	// De-duplicate: the new keys may already be in the manifest.
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(keysAfter))
+	for _, k := range keysAfter {
+		if !seen[k] {
+			seen[k] = true
+			unique = append(unique, k)
+		}
+	}
+	if err := gen.ValidateKeys(unique); err != nil {
+		return failf(ExitUsage, "%v", err)
+	}
+
+	// 3. The git work tree is clean outside .flagwire/, or --allow-dirty;
+	// outside a repository apply needs --no-commit (spec 6.5).
+	if !opts.allowDirty {
+		if err := checkCleanTree(dir, opts.noCommit); err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+	}
+
+	// The preconditions all passed; the changes come in a later slice.
+	return failf(ExitFail, "apply is not implemented yet")
+}
+
+// loadProposals reads .flagwire/proposals.json (spec 6.4). A missing file is
+// an empty proposal set: propose has not been run yet.
+func loadProposals(dir string) ([]scan.Feature, error) {
+	data, err := os.ReadFile(filepath.Join(dir, ".flagwire", "proposals.json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read proposals: %w", err)
+	}
+	var doc scan.ProposalsDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("parse proposals: %w", err)
+	}
+	return doc.Features, nil
+}
+
+// freshScan loads the module and builds its scan report (spec 6.5).
+func freshScan(dir string) (scan.ScanDoc, error) {
+	mod, err := load.Load(dir)
+	if err != nil {
+		return scan.ScanDoc{}, fmt.Errorf("load module: %w", err)
+	}
+	doc, err := scan.BuildDoc(dir, mod)
+	if err != nil {
+		return scan.ScanDoc{}, fmt.Errorf("scan module: %w", err)
+	}
+	return doc, nil
+}
+
+// toggleNames renders a list of toggle ids as their names, in the given
+// order, without the env:/flag: prefix.
+func toggleNames(ids []string) string {
+	names := make([]string, 0, len(ids))
+	for _, id := range ids {
+		names = append(names, strings.TrimPrefix(strings.TrimPrefix(id, "env:"), "flag:"))
+	}
+	return strings.Join(names, ", ")
+}
+
+// checkCleanTree reports the spec 6.5 precondition: outside a git repository
+// apply needs --no-commit; inside one the tree must be clean, untracked
+// files included, outside .flagwire/ (spec 5.3).
+func checkCleanTree(dir string, noCommit bool) error {
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--is-inside-work-tree").Output()
+	if err != nil || strings.TrimSpace(string(out)) != "true" {
+		if noCommit {
+			return nil
+		}
+		return fmt.Errorf("outside a git repository; pass --no-commit")
+	}
+	out, err = exec.Command("git", "-C", dir, "status", "--porcelain").Output()
+	if err != nil {
+		return fmt.Errorf("check working tree: %w", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if len(line) < 4 {
+			continue
+		}
+		p := line[3:]
+		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
+			continue
+		}
+		return fmt.Errorf("working tree has uncommitted changes; commit or stash them, or pass --allow-dirty")
+	}
+	return nil
+}

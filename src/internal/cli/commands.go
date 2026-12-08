@@ -27,7 +27,7 @@ func commands() []command {
 			needsInit:   true,
 			run:         runPropose,
 		},
-		{name: "apply", desc: "apply a proposed feature to the code", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("apply")},
+		applyCommand(),
 		{name: "adopt", desc: "adopt an existing toggle as a flag", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("adopt")},
 		{name: "status", desc: "show the state of this module's flags", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("status")},
 		{name: "version", desc: "print the version", run: runVersion},
