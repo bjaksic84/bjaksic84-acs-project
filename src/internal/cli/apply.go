@@ -105,25 +105,6 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		}
 	}
 
-	// 2. Every --candidate id is in a fresh scan (spec 6.5).
-	var doc *scan.ScanDoc
-	if len(opts.candidates) > 0 {
-		d, err := freshScan(dir)
-		if err != nil {
-			return failf(ExitFail, "%v", err)
-		}
-		doc = &d
-		known := map[string]bool{}
-		for _, c := range doc.Candidates {
-			known[c.ID] = true
-		}
-		for _, id := range opts.candidates {
-			if !known[id] {
-				return failf(ExitUsage, "unknown candidate %q", id)
-			}
-		}
-	}
-
 	// 2. Feature shape checks (spec 6.5): toggles-only features must go
 	// through adopt; features with both are gated, with a note. These apply to
 	// every key that names an existing feature, including the --key form's.
@@ -139,6 +120,33 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		if len(f.Toggles) > 0 && len(f.Candidates) > 0 {
 			fmt.Printf("note: %s also has toggles; run flagwire adopt --key %s %s\n",
 				key, key, toggleNames(f.Toggles))
+		}
+	}
+
+	// 2. Every --candidate id is in a fresh scan (spec 6.5), and a positional
+	// key's proposed candidates still are. The scan is always taken: step 4
+	// rewrites the sites from it.
+	mod, doc, err := freshScan(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	known := map[string]bool{}
+	for _, c := range doc.Candidates {
+		known[c.ID] = true
+	}
+	for _, id := range opts.candidates {
+		if !known[id] {
+			return failf(ExitUsage, "unknown candidate %q", id)
+		}
+	}
+	for _, key := range keys {
+		if opts.key != "" {
+			continue
+		}
+		for _, id := range featureByKey[key].Candidates {
+			if !known[id] {
+				return failf(ExitFail, "candidate %q of feature %q is not in the fresh scan; run flagwire propose", id, key)
+			}
 		}
 	}
 
@@ -196,15 +204,33 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// Step 3 (spec 6.5): regenerate the flags package from the manifest.
-	// Once step 4 is in, genLine prints after the `gated` lines (spec 6.5
-	// Output).
+	// Its line prints after the `gated` lines (spec 6.5 Output).
 	genLine, err := applyGen(dir, b, m)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
+
+	// Step 4 (spec 6.5): gate every candidate site of every key. A
+	// positional key's candidates are the ones propose recorded; the --key
+	// form's are the ids given with --candidate.
+	candIDs := map[string][]string{}
+	for _, key := range keys {
+		if opts.key != "" {
+			candIDs[key] = opts.candidates
+		} else {
+			candIDs[key] = featureByKey[key].Candidates
+		}
+	}
+	report, err := applyGate(dir, b, mod, doc, keys, candIDs)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	for _, line := range report.lines {
+		fmt.Println(line)
+	}
 	fmt.Printf("%s\n", genLine)
 
-	// Steps 4-8 come in a later slice.
+	// Step 5 and beyond come in a later slice.
 	return failf(ExitFail, "apply is not implemented yet")
 }
 
@@ -226,16 +252,16 @@ func loadProposals(dir string) ([]scan.Feature, error) {
 }
 
 // freshScan loads the module and builds its scan report (spec 6.5).
-func freshScan(dir string) (scan.ScanDoc, error) {
+func freshScan(dir string) (*load.Module, *scan.ScanDoc, error) {
 	mod, err := load.Load(dir)
 	if err != nil {
-		return scan.ScanDoc{}, fmt.Errorf("load module: %w", err)
+		return nil, nil, fmt.Errorf("load module: %w", err)
 	}
 	doc, err := scan.BuildDoc(dir, mod)
 	if err != nil {
-		return scan.ScanDoc{}, fmt.Errorf("scan module: %w", err)
+		return nil, nil, fmt.Errorf("scan module: %w", err)
 	}
-	return doc, nil
+	return mod, &doc, nil
 }
 
 // toggleNames renders a list of toggle ids as their names, in the given

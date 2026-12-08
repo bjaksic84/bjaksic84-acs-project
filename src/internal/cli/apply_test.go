@@ -165,6 +165,31 @@ func TestRunApplyKeyForm(t *testing.T) {
 	})
 }
 
+// TestRunApplyCandidateNotInFreshScan: a positional key's proposed
+// candidates must still be in a fresh scan (spec 6.5).
+func TestRunApplyCandidateNotInFreshScan(t *testing.T) {
+	dir := t.TempDir()
+	writeRouteModule(t, dir) // the scan reports only "route:GET /x"
+	writeProposals(t, dir, `{"features": [{"key": "admin", "candidates": ["route:GET /gone"]}]}`)
+	fs, opts := applyFS(t, dir, nil)
+	opts.allowDirty = true
+	if code := runApply(fs, []string{"admin"}, opts); code != ExitFail {
+		t.Fatalf("exit code = %d, want %d", code, ExitFail)
+	}
+}
+
+// TestRunApplyUnknownCandidateID: a --candidate id that is not in a fresh
+// scan is refused (spec 6.5).
+func TestRunApplyUnknownCandidateID(t *testing.T) {
+	dir := t.TempDir()
+	writeRouteModule(t, dir)
+	writeProposals(t, dir, `{"features": []}`)
+	fs, opts := applyFS(t, dir, []string{"--key", "fresh", "--candidate", "route:GET /gone"})
+	if code := runApply(fs, fs.Args(), opts); code != ExitUsage {
+		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	}
+}
+
 func TestCheckCleanTree(t *testing.T) {
 	plain := t.TempDir()
 	if err := checkCleanTree(plain, false); err == nil || !strings.Contains(err.Error(), "outside a git repository") {
