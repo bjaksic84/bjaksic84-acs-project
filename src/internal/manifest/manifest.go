@@ -36,7 +36,7 @@ func Load(dir string) (*Manifest, error) {
 	data, err := os.ReadFile(Path(dir))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &Manifest{}, nil
+			return &Manifest{Flags: map[string]json.RawMessage{}}, nil
 		}
 		return nil, fmt.Errorf("read manifest: %w", err)
 	}

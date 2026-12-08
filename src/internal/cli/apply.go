@@ -106,11 +106,13 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// 2. Every --candidate id is in a fresh scan (spec 6.5).
+	var doc *scan.ScanDoc
 	if len(opts.candidates) > 0 {
-		doc, err := freshScan(dir)
+		d, err := freshScan(dir)
 		if err != nil {
 			return failf(ExitFail, "%v", err)
 		}
+		doc = &d
 		known := map[string]bool{}
 		for _, c := range doc.Candidates {
 			known[c.ID] = true
@@ -168,7 +170,32 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		}
 	}
 
-	// The preconditions all passed; the changes come in a later slice.
+	// Steps 1-2 (spec 6.5): back up the files apply will change, and add each
+	// missing key to flags.json.
+	b := newBackup()
+	descs := map[string]string{}
+	for _, key := range keys {
+		if f, ok := featureByKey[key]; ok {
+			descs[key] = f.Description
+			continue
+		}
+		// The --key form's key is not in the proposals: its description is
+		// built from the given candidates, as in 6.4 rule 5.
+		var paths []string
+		for _, c := range doc.Candidates {
+			for _, id := range opts.candidates {
+				if c.ID == id {
+					paths = append(paths, c.Path)
+				}
+			}
+		}
+		descs[key] = scan.Describe(paths, nil)
+	}
+	if err := applyManifest(dir, b, m, descs); err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	// Steps 3-8 come in a later slice.
 	return failf(ExitFail, "apply is not implemented yet")
 }
 

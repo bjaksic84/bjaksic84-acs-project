@@ -104,6 +104,19 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 	return out
 }
 
+// Describe builds a description as in 6.4 rule 5 for the given route paths
+// and toggle ids. apply's --key form uses it for the candidates it gates
+// (spec 6.5); the jobs part is tier 2 and is never present.
+func Describe(paths []string, toggleIDs []string) string {
+	firstSegs := map[string]bool{}
+	for _, p := range paths {
+		if seg := firstSegment(p); seg != "" {
+			firstSegs[seg] = true
+		}
+	}
+	return describeFeature(firstSegs, len(paths), toggleIDs)
+}
+
 // describeFeature builds a feature's description (spec 6.4, rule 5): the
 // routes part, then the jobs part (tier 2, none here), then the toggles part,
 // joined with "; ".
