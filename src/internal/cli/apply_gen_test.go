@@ -64,28 +64,6 @@ func testManifest(t *testing.T) *manifest.Manifest {
 	return m
 }
 
-func captureStdout(t *testing.T, fn func()) string {
-	t.Helper()
-	old := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Stdout = w
-	defer func() { os.Stdout = old }()
-
-	fn()
-
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	var buf bytes.Buffer
-	if _, err := buf.ReadFrom(r); err != nil {
-		t.Fatal(err)
-	}
-	return buf.String()
-}
-
 func TestApplyGenWritesPackage(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"), []byte(""), 0o644); err != nil {
@@ -95,13 +73,12 @@ func TestApplyGenWritesPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := testManifest(t)
-	out := captureStdout(t, func() {
-		if err := applyGen(dir, newBackup(), m); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if out != "generated internal/flags (flags.go, setup.go)\n" {
-		t.Fatalf("stdout %q", out)
+	line, err := applyGen(dir, newBackup(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line != "generated internal/flags (flags.go, setup.go)" {
+		t.Fatalf("line %q", line)
 	}
 
 	flagsGo, err := os.ReadFile(filepath.Join(dir, "internal/flags/flags.go"))
@@ -137,13 +114,12 @@ func TestApplyGenCustomPackageAndEnvPrefix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"), []byte("flags_package = \"featureflags\"\nenv_prefix = \"SHOP_\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out := captureStdout(t, func() {
-		if err := applyGen(dir, newBackup(), testManifest(t)); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if out != "generated featureflags (flags.go, setup.go)\n" {
-		t.Fatalf("stdout %q", out)
+	line, err := applyGen(dir, newBackup(), testManifest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line != "generated featureflags (flags.go, setup.go)" {
+		t.Fatalf("line %q", line)
 	}
 	setupGo, err := os.ReadFile(filepath.Join(dir, "featureflags/setup.go"))
 	if err != nil {
@@ -171,7 +147,7 @@ func TestApplyGenBacksUpExistingFiles(t *testing.T) {
 	}
 
 	b := newBackup()
-	if err := applyGen(dir, b, testManifest(t)); err != nil {
+	if _, err := applyGen(dir, b, testManifest(t)); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(pkgDir, "flags.go"), []byte("clobbered"), 0o644); err != nil {
@@ -195,7 +171,7 @@ func TestApplyGenRemembersCreatedDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := newBackup()
-	if err := applyGen(dir, b, testManifest(t)); err != nil {
+	if _, err := applyGen(dir, b, testManifest(t)); err != nil {
 		t.Fatal(err)
 	}
 	pkgDir := filepath.Join(dir, "flags") // default when internal/ is absent

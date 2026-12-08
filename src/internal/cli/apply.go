@@ -196,9 +196,13 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// Step 3 (spec 6.5): regenerate the flags package from the manifest.
-	if err := applyGen(dir, b, m); err != nil {
+	// Once step 4 is in, genLine prints after the `gated` lines (spec 6.5
+	// Output).
+	genLine, err := applyGen(dir, b, m)
+	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
+	fmt.Printf("%s\n", genLine)
 
 	// Steps 4-8 come in a later slice.
 	return failf(ExitFail, "apply is not implemented yet")

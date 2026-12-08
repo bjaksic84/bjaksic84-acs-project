@@ -55,20 +55,34 @@ func tomlValue(line, key string) (string, bool) {
 	return v, true
 }
 
-// applyGen performs step 3 of spec 6.5: regenerate the flags package at
-// flags_package from the manifest as apply leaves it (spec 8) and print the
-// `generated` line.
-func applyGen(dir string, b *backup, m *manifest.Manifest) error {
+// flagsPackageDir resolves flags_package from flagwire.toml, applying the
+// init default (spec 5.1): internal/flags when internal/ exists, else flags.
+func flagsPackageDir(dir string) (string, error) {
 	cfg, err := applyConfigOf(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if cfg.flagsPackage == "" {
 		if _, err := os.Stat(filepath.Join(dir, "internal")); err == nil {
-			cfg.flagsPackage = "internal/flags"
-		} else {
-			cfg.flagsPackage = "flags"
+			return "internal/flags", nil
 		}
+		return "flags", nil
+	}
+	return cfg.flagsPackage, nil
+}
+
+// applyGen performs step 3 of spec 6.5: regenerate the flags package at
+// flags_package from the manifest as apply leaves it (spec 8). It returns
+// the `generated` line, which apply prints after step 4's `gated` lines
+// (spec 6.5 Output).
+func applyGen(dir string, b *backup, m *manifest.Manifest) (string, error) {
+	cfg, err := applyConfigOf(dir)
+	if err != nil {
+		return "", err
+	}
+	flagsDir, err := flagsPackageDir(dir)
+	if err != nil {
+		return "", err
 	}
 	if cfg.envPrefix == "" {
 		cfg.envPrefix = "FLAG_"
@@ -78,7 +92,7 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) error {
 	for _, key := range m.Keys() {
 		f, err := m.FlagOf(key)
 		if err != nil {
-			return err
+			return "", err
 		}
 		flags = append(flags, gen.Flag{Key: key, Description: f.Description})
 	}
@@ -96,33 +110,32 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) error {
 		}{"setup_ofrep.go", gen.RenderOFREPGo})
 	}
 
-	pkgDir := filepath.Join(dir, cfg.flagsPackage)
+	pkgDir := filepath.Join(dir, flagsDir)
 	if _, err := os.Stat(pkgDir); err != nil && os.IsNotExist(err) {
 		// The directory is remembered as created so a rollback removes it
 		// (spec 6.6); its files are in created too, and restore skips the
 		// ones already gone with the directory.
 		if err := b.recordDir(pkgDir); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
-		return fmt.Errorf("create %s: %w", pkgDir, err)
+		return "", fmt.Errorf("create %s: %w", pkgDir, err)
 	}
 	names := make([]string, 0, len(files))
 	for _, f := range files {
 		data, err := f.gen()
 		if err != nil {
-			return fmt.Errorf("render %s: %w", f.name, err)
+			return "", fmt.Errorf("render %s: %w", f.name, err)
 		}
 		path := filepath.Join(pkgDir, f.name)
 		if err := b.record(path); err != nil {
-			return err
+			return "", err
 		}
 		if err := os.WriteFile(path, data, 0o644); err != nil {
-			return fmt.Errorf("write %s: %w", path, err)
+			return "", fmt.Errorf("write %s: %w", path, err)
 		}
 		names = append(names, f.name)
 	}
-	fmt.Printf("generated %s (%s)\n", cfg.flagsPackage, strings.Join(names, ", "))
-	return nil
+	return fmt.Sprintf("generated %s (%s)", flagsDir, strings.Join(names, ", ")), nil
 }
