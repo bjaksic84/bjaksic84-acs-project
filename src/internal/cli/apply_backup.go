@@ -42,8 +42,21 @@ func (b *backup) record(path string) error {
 	return nil
 }
 
+// recordDir remembers that apply will create the directory at path
+// (spec 6.5 step 1); a rollback removes it (spec 6.6).
+func (b *backup) recordDir(path string) error {
+	for _, p := range b.created {
+		if p == path {
+			return nil
+		}
+	}
+	b.created = append(b.created, path)
+	return nil
+}
+
 // restore puts every backed-up file back with its original contents and mode
-// and deletes every created file (spec 6.6).
+// and deletes every created file and directory (spec 6.6). A created path
+// already removed with its parent directory is skipped.
 func (b *backup) restore() error {
 	for path, data := range b.originals {
 		if err := os.WriteFile(path, data, b.modes[path]); err != nil {
@@ -51,7 +64,7 @@ func (b *backup) restore() error {
 		}
 	}
 	for _, path := range b.created {
-		if err := os.RemoveAll(path); err != nil {
+		if err := os.RemoveAll(path); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("delete created %s: %w", path, err)
 		}
 	}

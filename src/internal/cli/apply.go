@@ -195,7 +195,12 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		return failf(ExitFail, "%v", err)
 	}
 
-	// Steps 3-8 come in a later slice.
+	// Step 3 (spec 6.5): regenerate the flags package from the manifest.
+	if err := applyGen(dir, b, m); err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	// Steps 4-8 come in a later slice.
 	return failf(ExitFail, "apply is not implemented yet")
 }
 
