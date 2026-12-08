@@ -1,10 +1,13 @@
 package manifest
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+const schemaURL = "https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json"
 
 func TestLoad(t *testing.T) {
 	tests := []struct {
@@ -17,6 +20,8 @@ func TestLoad(t *testing.T) {
 		{"empty flags", `{"flags": {}}`, false, 0},
 		{"no flags field", `{}`, false, 0},
 		{"one flag", `{"flags": {"admin": {"flagType": "boolean", "defaultValue": true}}}`, false, 1},
+		{"flag with another type and extra fields",
+			`{"flags": {"beta": {"flagType": "string", "defaultValue": "off", "extra": 7}}}`, false, 1},
 		{"bad json", `{nope`, true, 0},
 	}
 	for _, tt := range tests {
@@ -45,10 +50,10 @@ func TestLoad(t *testing.T) {
 }
 
 func TestKeysSorted(t *testing.T) {
-	m := &Manifest{Flags: map[string]Flag{
-		"beta-2": {},
-		"admin":  {},
-		"beta2":  {},
+	m := &Manifest{Flags: map[string]json.RawMessage{
+		"beta-2": json.RawMessage(`{"flagType": "boolean", "defaultValue": true}`),
+		"admin":  json.RawMessage(`{"flagType": "boolean", "defaultValue": true}`),
+		"beta2":  json.RawMessage(`{"flagType": "boolean", "defaultValue": true}`),
 	}}
 	got := m.Keys()
 	want := []string{"admin", "beta-2", "beta2"}
@@ -62,14 +67,41 @@ func TestKeysSorted(t *testing.T) {
 	}
 }
 
+func TestNewFlagAndFlagOf(t *testing.T) {
+	raw, err := NewFlag("boolean", true, "A")
+	if err != nil {
+		t.Fatalf("NewFlag: %v", err)
+	}
+	want := "{\n      \"flagType\": \"boolean\",\n      \"defaultValue\": true,\n      \"description\": \"A\"\n    }"
+	if string(raw) != want {
+		t.Fatalf("NewFlag bytes:\n%s\nwant:\n%s", raw, want)
+	}
+	m := &Manifest{Flags: map[string]json.RawMessage{"admin": raw}}
+	f, err := m.FlagOf("admin")
+	if err != nil {
+		t.Fatalf("FlagOf: %v", err)
+	}
+	if f.FlagType != "boolean" || !f.DefaultValue || f.Description != "A" {
+		t.Fatalf("FlagOf = %+v", f)
+	}
+	if _, err := m.FlagOf("missing"); err == nil {
+		t.Fatal("FlagOf(missing): expected error, got nil")
+	}
+}
+
 func TestWriteRoundTrip(t *testing.T) {
 	dir := t.TempDir()
+	alpha, err := NewFlag("boolean", false, "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zeta, err := NewFlag("boolean", true, "Z")
+	if err != nil {
+		t.Fatal(err)
+	}
 	m := &Manifest{
-		Schema: "https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json",
-		Flags: map[string]Flag{
-			"zeta":  {FlagType: "boolean", DefaultValue: true, Description: "Z"},
-			"alpha": {FlagType: "boolean", DefaultValue: false, Description: "A"},
-		},
+		Schema: schemaURL,
+		Flags:  map[string]json.RawMessage{"zeta": zeta, "alpha": alpha},
 	}
 	if err := m.Write(dir); err != nil {
 		t.Fatalf("Write: %v", err)
@@ -101,7 +133,79 @@ func TestWriteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load after Write: %v", err)
 	}
-	if m2.Flags["zeta"].Description != "Z" || m2.Flags["alpha"].DefaultValue {
-		t.Fatalf("round trip changed the flags: %+v", m2.Flags)
+	f, err := m2.FlagOf("alpha")
+	if err != nil || f.Description != "A" || f.DefaultValue {
+		t.Fatalf("round trip changed the flags: %+v (%v)", f, err)
+	}
+}
+
+func TestWriteKeepsUnknownFlagAsIs(t *testing.T) {
+	dir := t.TempDir()
+	content := `{
+  "$schema": "` + schemaURL + `",
+  "flags": {
+    "beta": {
+      "description": "B",
+      "defaultValue": "off",
+      "flagType": "string",
+      "extra": 7
+    }
+  }
+}
+`
+	if err := os.WriteFile(Path(dir), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	admin, err := NewFlag("boolean", true, "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Flags["admin"] = admin
+	if err := m.Write(dir); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	data, err := os.ReadFile(Path(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{
+  "$schema": "` + schemaURL + `",
+  "flags": {
+    "admin": {
+      "flagType": "boolean",
+      "defaultValue": true,
+      "description": "A"
+    },
+    "beta": {
+      "description": "B",
+      "defaultValue": "off",
+      "flagType": "string",
+      "extra": 7
+    }
+  }
+}
+`
+	if string(data) != want {
+		t.Fatalf("written bytes:\n%s\nwant:\n%s", data, want)
+	}
+}
+
+func TestWriteEmptyFlags(t *testing.T) {
+	dir := t.TempDir()
+	m := &Manifest{Schema: schemaURL}
+	if err := m.Write(dir); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	data, err := os.ReadFile(Path(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"$schema\": \"" + schemaURL + "\",\n  \"flags\": {}\n}\n"
+	if string(data) != want {
+		t.Fatalf("written bytes:\n%s\nwant:\n%s", data, want)
 	}
 }

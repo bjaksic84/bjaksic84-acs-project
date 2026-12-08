@@ -10,17 +10,19 @@ import (
 	"sort"
 )
 
-// Flag is one entry of the manifest's flags object.
+// Flag is one entry of the manifest's flags object (spec 5.2).
 type Flag struct {
 	FlagType     string `json:"flagType"`
 	DefaultValue bool   `json:"defaultValue"`
 	Description  string `json:"description"`
 }
 
-// Manifest is the flags.json document (spec 5.2). Flags is keyed by flag key.
+// Manifest is the flags.json document (spec 5.2). Flags is keyed by flag key;
+// each value is the flag entry's raw JSON, so Load and Write keep every flag
+// they did not create, as is (spec 5.2).
 type Manifest struct {
-	Schema string `json:"$schema,omitempty"`
-	Flags  map[string]Flag
+	Schema string
+	Flags  map[string]json.RawMessage
 }
 
 // Path returns the manifest's path in the module at dir.
@@ -38,14 +40,18 @@ func Load(dir string) (*Manifest, error) {
 		}
 		return nil, fmt.Errorf("read manifest: %w", err)
 	}
-	var m Manifest
-	if err := json.Unmarshal(data, &m); err != nil {
+	var doc struct {
+		Schema string                     `json:"$schema"`
+		Flags  map[string]json.RawMessage `json:"flags"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse manifest: %w", err)
 	}
-	if m.Flags == nil {
-		m.Flags = map[string]Flag{}
+	flags := doc.Flags
+	if flags == nil {
+		flags = map[string]json.RawMessage{}
 	}
-	return &m, nil
+	return &Manifest{Schema: doc.Schema, Flags: flags}, nil
 }
 
 // Keys returns the manifest's flag keys in byte order (spec 8).
@@ -58,23 +64,43 @@ func (m *Manifest) Keys() []string {
 	return keys
 }
 
+// NewFlag encodes a flag entry as apply will write one (spec 5.2): fields in
+// spec order, two-space indented to sit one level below the flags object of
+// the document apply writes.
+func NewFlag(flagType string, defaultValue bool, description string) (json.RawMessage, error) {
+	f := Flag{FlagType: flagType, DefaultValue: defaultValue, Description: description}
+	data, err := json.MarshalIndent(f, "    ", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode flag: %w", err)
+	}
+	return data, nil
+}
+
+// FlagOf decodes the flag entry at key; it is an error if the entry is not a
+// JSON object with the spec 5.2 fields.
+func (m *Manifest) FlagOf(key string) (Flag, error) {
+	raw, ok := m.Flags[key]
+	if !ok {
+		return Flag{}, fmt.Errorf("manifest has no flag %q", key)
+	}
+	var f Flag
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return Flag{}, fmt.Errorf("decode flag %q: %w", key, err)
+	}
+	return f, nil
+}
+
 // Write writes the manifest with two-space indentation, keys sorted and a
-// final newline (spec 5.2).
+// final newline (spec 5.2). Every flag it did not create is kept as is.
 func (m *Manifest) Write(dir string) error {
-	type flagEntry struct {
-		FlagType     string `json:"flagType"`
-		DefaultValue bool   `json:"defaultValue"`
-		Description  string `json:"description"`
+	flags := m.Flags
+	if flags == nil {
+		flags = map[string]json.RawMessage{}
 	}
 	doc := struct {
-		Schema string               `json:"$schema,omitempty"`
-		Flags  map[string]flagEntry `json:"flags"`
-	}{Schema: m.Schema}
-	doc.Flags = map[string]flagEntry{}
-	for _, k := range m.Keys() {
-		f := m.Flags[k]
-		doc.Flags[k] = flagEntry{FlagType: f.FlagType, DefaultValue: f.DefaultValue, Description: f.Description}
-	}
+		Schema string                     `json:"$schema,omitempty"`
+		Flags  map[string]json.RawMessage `json:"flags"`
+	}{Schema: m.Schema, Flags: flags}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode manifest: %w", err)
