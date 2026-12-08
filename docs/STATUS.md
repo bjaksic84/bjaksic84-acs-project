@@ -1,13 +1,14 @@
 # Status
 
-Updated 2026-12-08 (after S7a).
+Updated 2026-12-08 (after S7b).
 
 ## Current slice
 
-**S7b apply: gating sites** (`docs/PLAN.md`). S7a done (`docs/sessions/2026-12-08-S7a-1.md`):
-`apply`'s two argument forms and its preconditions in 6.5's order now run before any change,
-and past them `apply` still stops as before. S7b's check is unit tests in
-`src/internal/rewrite` against the golden rewrites, not an acceptance test.
+**S7c apply: `flags.Setup()` in main** (`docs/PLAN.md`). S7b done
+(`docs/sessions/2026-12-08-S7b-1.md`): `internal/rewrite` gates the sites in one Go file —
+`flags.Gate`/`flags.GateFunc` wrapping spliced back to front, the flags import added,
+gofmt — verified by unit tests in `src/internal/rewrite` against the golden rewrites,
+not an acceptance test. Score unchanged: 19 of 56.
 
 ## Score
 
@@ -85,13 +86,22 @@ and past them `apply` still stops as before. S7b's check is unit tests in
   `internal/manifest` (reads `flags.json`) and the `apply` dispatch in `internal/cli`
   (`apply.go`), with unit tests for both. `apply/advanced-preconditions` passes; score is
   19 of 56. Committed `22d0ec5`.
+- 2026-12-08: S7b done (`docs/sessions/2026-12-08-S7b-1.md`). `internal/rewrite` gates the
+  sites in one Go file: wraps each candidate's handler with `flags.Gate` (an
+  `http.Handler`) or `flags.GateFunc` (a function), splicing at the handler's byte offsets
+  back to front; adds the generated flags package's import (named `flags`, or
+  `featureflags` if that name is taken); and gofmts the file (9.3). A site already wrapped
+  for the same key is left alone. `scan.Candidate` now carries the handler's offsets and
+  whether the site takes a function in `json:"-"` fields, so `scan.json` is unchanged.
+  Verified by unit tests in `src/internal/rewrite` gating the shop and lectures fixtures per
+  key and comparing cmpgo-style against the goldens, plus a function-typed registrar and
+  table field for `GateFunc`; the lectures test rescans between keys (a stub flags package
+  in the tmp copy) so offsets stay fresh. No acceptance tests of its own; score stays 19 of
+  56. Committed `652e138`.
 
 ## Next
 
-S7b apply: gating sites (`docs/PLAN.md`): `internal/rewrite` gates the sites in one Go file —
-`flags.Gate`/`flags.GateFunc` wrapping spliced back to front, the flags import added, gofmt
-(9.3) — verified by unit tests in `src/internal/rewrite` against the golden rewrites, not an
-acceptance test. Then S7c to S7f, one session each.
+S7c apply: `flags.Setup()` in main (`docs/PLAN.md`). Then S7d to S7f, one session each.
 
 ## Blocked
 
