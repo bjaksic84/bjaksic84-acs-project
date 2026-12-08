@@ -116,8 +116,8 @@ carried: `91152a8` (S4's scan fix), `0dd6ee6` (S5's plain `propose`), `6161c71` 
 out) and `79131bc` (section 8's key check and line breaks in descriptions). Then it went round in
 circles on `apply` itself: one 984-line file, designed in its reasoning, written once, never built,
 and started again at every checkpoint. 6.5 doesn't fit in one stretch of the model's context
-(D-047). `apply` is now six slices, S7a to S7f, each with its own test and small enough for one
-session. In each, keep the files under about 300 lines (`AGENTS.md`, "Your context is small") and
+(D-047). `apply` is now seven slices, S7a to S7g, each with its own test and small enough for one
+session (the old S7d was split in two after S7c, D-052). In each, keep the files under about 300 lines (`AGENTS.md`, "Your context is small") and
 put code where spec 9.1 says.
 
 ### S7a apply: preconditions
@@ -176,27 +176,45 @@ put code where spec 9.1 says.
   always `package flags`: the import is bare only under the name `flags`, and a bare import of the
   flags path already there is named `flags`, whatever the path's last element.
 
-### S7d apply without a commit
-- **Goal:** after the preconditions, `apply` runs 6.5's steps 1 to 7: back up, add the keys to
-  `flags.json`, regenerate the flags package (`internal/gen`), gate the sites and the mains (S7b,
-  S7c), `go get` and `go mod tidy`, verify, and print the output lines. `--no-commit` stops there;
-  without it `apply` still ends before committing, until S7e.
-- **Spec:** 6.5 (steps 1 to 7, "Output"), 5.2 (`flags.json`), 6.4 rule 5 (the `--key` form's
-  description), 6.6 (the commands and the `verified:` line; a failing command and the rollback
-  are S8's).
-- **Tests:** `apply/standard-manual-candidates`.
-- **Notes:** needs the network (`go get`). `internal/manifest` writes `flags.json` with sorted
-  keys, two-space indent and a final newline, and keeps the other flags as they are. `apply.go`
-  keeps the order of the steps; each step lives in a file of its own beside it. S7a left two
-  defects here, each fixed with a unit test as "the test": the `--key` form's key isn't looked
-  up among the proposals, so the toggles-only error and the `note:` line are the first form's
-  only (now `apply --key recommendations --candidate 'route:GET /products'` on `shop` is
-  refused); and `internal/manifest` keeps each flag as raw JSON, so a flag apply didn't create,
-  of any `flagType` and with any other fields, stays as it is (5.2) instead of making `apply`
-  exit 1 (now a `string` flag does). The toggle names in that note and error are separate
-  arguments, as `adopt` takes them: spaces, not `, `.
+### S7d apply: steps 1 to 5
+- **Goal:** after the preconditions, `apply` runs 6.5's steps 1 to 5, each in a file of its own
+  beside `apply.go`: back up every file it will change and remember those it creates; add the keys
+  to `flags.json`; regenerate the flags package (`internal/gen`); gate each file's sites, all its
+  keys in one `rewrite.GateFile` call; and add `flags.Setup()` to each `main` that needs it
+  (`rewrite.BootstrapMain`). Both forms take the sites from one fresh scan (`proposals.json` holds
+  ids, not offsets). Past step 5 `apply` still stops with `apply is not implemented yet`, exit 1.
+- **Spec:** 6.5 (steps 1 to 5), 5.2 (`flags.json`), 6.4 rule 5 (the `--key` form's description).
+- **Tests:** none of its own; "the test" is a unit test in `src/internal/cli` that runs `apply
+  --no-commit` outside git on copies of `shop` after `init`, as `apply admin` after `propose
+  --no-llm` and as the `--key catalog` form of `apply/standard-manual-candidates`, and compares
+  the files with `tests/golden/shop-admin`, `shop-catalog` and `flags/` as S7b did, and
+  `flags.json` as that script does.
+- **Notes:** no network. `internal/manifest` writes `flags.json` with sorted keys, two-space indent
+  and a final newline. First, each with a unit test and committed before `apply.go` grows:
+  (1) S7c's card also asked for the choice of mains, which it left out: a `main` package gets
+  `flags.Setup()` when it has a gated site or imports, directly or through the module's packages,
+  one that has; the graph comes from `internal/load`'s files. (2) "Taken" still misses two cases,
+  each giving code that doesn't compile: a package-level `flags` in another file of the package
+  (a CLI's `var flags`), and a bare import of a package named `flags` whose path ends otherwise
+  (`github.com/jessevdk/go-flags`); `internal/load` knows both, so the rewrite can get them from
+  its caller. (3) S7a's defects here: the `--key` form's key isn't looked up among the proposals,
+  so the toggles-only error and the `note:` line are the first form's only (now `apply --key
+  recommendations --candidate 'route:GET /products'` on `shop` is refused); `internal/manifest`
+  keeps each flag as raw JSON, so a flag apply didn't create, of any `flagType` and with any other
+  fields, stays as it is (5.2) instead of making `apply` exit 1; and the toggle names in that note
+  and error are separate arguments, as `adopt` takes them: spaces, not `, `.
 
-### S7e apply's commit
+### S7e apply without a commit
+- **Goal:** `apply` runs 6.5's steps 6 and 7 (`go get` and `go mod tidy`, then verification) and
+  prints the output lines, the `note:` lines included; `--no-commit` stops there; without it
+  `apply` still ends before committing, until S7f.
+- **Spec:** 6.5 (steps 6 and 7, "Output"), 6.6 (the commands and the `verified:` line; a failing
+  command and the rollback are S8's).
+- **Tests:** `apply/standard-manual-candidates`.
+- **Notes:** needs the network (`go get`). Step 5's note (no `main` imports the gated code) comes
+  from S7d's choice of mains.
+
+### S7f apply's commit
 - **Goal:** without `--no-commit`, `apply` commits on a branch: the current one if it starts with
   `flagwire/`, else `flagwire/<keys>` with `-2`, `-3` appended when that is taken; it stages only
   the files it changed or created, writes 6.5's message and trailers, and prints the
@@ -209,7 +227,7 @@ put code where spec 9.1 says.
   `status.showUntrackedFiles=no` S7a's check sees none), and outside a git repository `apply`
   needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too).
 
-### S7f apply: idempotence and `--json`
+### S7g apply: idempotence and `--json`
 - **Goal:** `apply` on what is already gated changes nothing, prints
   `nothing to apply: <keys> already gated`, commits nothing and exits 0; `--json` prints 6.5's
   document.

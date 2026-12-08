@@ -4,14 +4,16 @@ Updated 2026-12-08 (after S7c).
 
 ## Current slice
 
-**S7d apply without a commit** (`docs/PLAN.md`). S7c done
+**S7d apply: steps 1 to 5** (`docs/PLAN.md`; the old S7d was split in two after S7c's
+check, D-052). S7c done
 (`docs/sessions/2026-12-08-S7c-1.md`): three fixes to `internal/rewrite` — `GateFile` takes
 each site with its key and edits the original bytes in one pass; "taken in the file"
 covers any declared `flags` identifier (local or package-level), not just imports; the
 generated package is always `package flags`, so a bare import of the flags path already in
 the file is named `flags` whatever the path's last element — plus `bootstrap.go`, which
-adds `flags.Setup()` as the first statement of `func main()` in every main package that
-needs it, skipping mains that already call it. Verified by unit tests in
+adds `flags.Setup()` as the first statement of `func main()` in the main file it is given,
+skipping a main that already calls it. Choosing which mains need it is not done yet; it is
+on S7d's card. Verified by unit tests in
 `src/internal/rewrite` against the goldens (gate tests now one pass, no rescan or stub,
 plus four bootstrap tests); no acceptance test. Score unchanged: 19 of 56.
 
@@ -109,16 +111,16 @@ plus four bootstrap tests); no acceptance test. Score unchanged: 19 of 56.
   covers any declared `flags` identifier — package-level and local, not just imports; and
   the generated package is always `package flags`, so a bare import of the flags path
   already present in a file is named `flags` whatever the path's last element. Then
-  `bootstrap.go`: `flags.Setup()` becomes the first statement of `func main()` in every
-  main package with a gated site or (transitively, within the module) importing one,
-  skipped when it already calls it, with the import added when missing. Unit tests in
+  `bootstrap.go`: `flags.Setup()` becomes the first statement of `func main()` in the main
+  file it is given, skipped when it already calls it (choosing the mains is left to S7d,
+  D-052), with the import added when missing. Unit tests in
   `src/internal/rewrite` compare cmpgo-style against the goldens; no acceptance test of
   its own. Score unchanged: 19 of 56. Committed `8f452d0`, `fab859f`, `dd8a8a0`,
   `b1f7d56`.
 
 ## Next
 
-S7d apply without a commit (`docs/PLAN.md`). Then S7e to S7f, one session each.
+S7d apply: steps 1 to 5 (`docs/PLAN.md`). Then S7e to S7g, one session each.
 
 ## Blocked
 

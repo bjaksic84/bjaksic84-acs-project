@@ -851,3 +851,53 @@ the S7b agent switched to bullets), and the 6,000-character cut couldn't keep "D
 and "Next step" (S7b's third checkpoint lost the end of its Next step). INT-036 lets both read a
 plain line at column 0 that ends in a colon; checked on the three shapes the sessions used and on
 the S7a session file, which before gave nothing for either.
+
+## D-052 What S7c's check found; S7d split in two (2026-12-08)
+
+S7c's check, as D-050 says, on the commits as pushed (`8f452d0`, `fab859f`, `dd8a8a0`, `b1f7d56`,
+`56ec4d0`), with Go 1.24.7 and the stand-in for `load.Load` (D-051). A rebuild from the owner's
+copy of the chat came first, on `91ad4a5` as for S7b; the pushed code differs from it only in
+comments and line wrapping, and every probe gives the same result on both. The agent's eleven unit
+tests pass. Each of the four code commits passes `gofmt`, `go vet` and the tests on its own; the
+agent checked `fab859f` alone in a temporary copy and the last two with `make check`, but not
+`8f452d0`. Right: the three fixes the card carried, each with a unit test
+and a commit of its own, before `bootstrap.go`, in the card's order. S7b's failing probes now
+compile: a local `flags` at a site gives `featureflags`; with `--flags-package pkg/featureflags`
+and `flags` taken, the import is named; a bare import already there is named `flags`. Two keys in
+one file go in one call (the lectures test). `BootstrapMain` puts `flags.Setup()` first in `main`,
+also in a one-line and an empty `main`, with the import, and leaves a `main` that calls it already,
+even nested, alone; a `flags` declared later in `main` gives `featureflags`, which compiles.
+
+Not done: the choice of mains, half of S7c's goal (the card: "in every `main` package that has a
+gated site or imports a package with one", and "the module's import graph comes from
+`internal/load`"). The agent's Notes left it to apply, but `STATUS.md` said `bootstrap.go` covers
+"every main package that needs it", "(transitively, within the module)": `BootstrapMain` edits the
+one file it is given. The review commit corrects that, and the current and next slice there, to the
+split below. Still broken, each giving code that doesn't compile: a
+package-level `flags` in another file of the package (the card named the package; only the file is
+read), and a bare import of a package named `flags` whose path ends otherwise
+(`github.com/jessevdk/go-flags`), since a bare import's name is taken from the path's last element.
+Both, and the choice of mains, go to the new S7d (INT-038). Minor, not carried: `flags.Setup()`
+goes between a comment and the statement the comment describes; the import is still added as a line
+of its own outside any group (D-051).
+
+From the chat: 48 minutes, three checkpoints. The one "Git is ahead of your Next step" message (at
+the first checkpoint, "4 minutes") was right, so INT-036 works. The budget cut in once; the next
+calls were a read of the session file and the Notes edit. Two thoughts over two minutes (S7b:
+eight). A "Settled" fact, that `flags.Setup()` is spliced before main's closing brace, came from
+reasoning, not a run, and was wrong; the golden caught it. The three fixes were written together and
+then split into three commits with `git hash-object` and `git update-index`, correct but about ten
+minutes' work. One denial: a command that set `T=...` and then ran `rm -rf $T/c2/src` was refused
+(D-049's rule reads the path as written); the agent left out the `rm` and copied instead. The Edit
+tool failed five times on `STATUS.md` because the agent counted the Read tool's line prefix as
+indentation (twice in S7a too).
+
+The split. The old S7d card held 6.5's steps 1 to 7 and the output, S7a's three defects and 6.4 rule
+5; with S7c's choice of mains and the two "taken" cases it would be about twice S7b, which took 83
+minutes, past the routine's two hours: what sank S7-1 (D-047). The new S7d runs steps 1 to 5,
+offline, with a unit test as "the test", and takes the carried items first; the new S7e runs steps 6
+and 7 and prints the output, with `apply/standard-manual-candidates`. The old S7e and S7f become S7f
+and S7g, so the dirty-check fixes INT-035 put on "S7e" are on S7f's card now. The harness reads one
+letter after the slice number, so the letters move rather than adding a number. D-050's full review
+now comes after S7g, and it works from the sanitized exports in `docs/sessions/exports/` and the
+harness logs: the owner dropped the private unsanitized export and `.txt` command list after S7a.
