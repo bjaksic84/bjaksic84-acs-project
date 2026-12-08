@@ -24,6 +24,20 @@ suite and in Glas is a type of the app's own. Limiting it to the module's own st
 this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
 real apps. Found 2026-12-05.
 
+**Q17. What does `apply` print in the cases 6.5 leaves open?** (owner and the reviewing model) The
+S7a agent filled them in without writing a question (`AGENTS.md` asks for one when a test needs
+what the spec doesn't say, and no test reaches these): both argument forms at once, `--candidate`
+without `--key`, `--key` without `--candidate` and no arguments exit 2 with messages of its own
+(section 4: wrong arguments); outside a git repository without `--no-commit`, exit 1 with
+`flagwire: outside a git repository; pass --no-commit` (a refused precondition). The codes follow
+section 4; the messages are the agent's. `--key ""` counts as no `--key`, though section 8 names
+`""` as a key it refuses. Two more gaps: with several toggles the note suggests `flagwire adopt
+--key <key> A B`, which 6.7 refuses (`--key` takes one name only); and the note goes to stdout,
+where `--json` allows nothing but the document (section 4). The reviewing model's lean: write the
+agent's messages into 6.5 as they are, print `note:` lines on stderr under `--json`, and settle the
+several-toggles note with 6.7 before S9. Blocks: S7d (the note), S7f (`--json`). Found 2026-12-08
+(D-050).
+
 ## Answered
 
 **Q16. What does the heuristic do with a key that slugs to nothing?** It leaves the feature out

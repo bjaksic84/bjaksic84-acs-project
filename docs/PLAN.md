@@ -147,7 +147,14 @@ put code where spec 9.1 says.
   (`lectures-admin-reports`, route tables). The candidates come from `scan` on the fixture, as
   `apply` will get them.
 - **Notes:** 9.1's files: `splice.go` (edits at byte offsets, back to front), `gate.go`,
-  `imports.go`. Never print a whole rewritten tree.
+  `imports.go`. Never print a whole rewritten tree. Each site needs its handler expression's
+  byte offsets in its file and whether the site takes an `http.Handler` or a function. `scan`
+  has both when it finds the candidate (`candidateFor` gets the handler's `ast.Expr`; registrars
+  and tables check the parameter's or field's type): keep them on `scan.Candidate` in fields left
+  out of the JSON (`json:"-"`), so `scan.json` stays as it is. Choose `Gate` or `GateFunc` by
+  that type, as 6.5's table says, not by `Via`: every golden site that isn't a `HandleFunc` takes
+  an `http.Handler`, so a unit test of your own covers a registrar parameter or a table field of
+  a function type (`GateFunc`).
 
 ### S7c apply: `flags.Setup()` in main
 - **Goal:** `internal/rewrite/bootstrap.go` adds `flags.Setup()` as the first statement of
@@ -165,12 +172,20 @@ put code where spec 9.1 says.
   `flags.json`, regenerate the flags package (`internal/gen`), gate the sites and the mains (S7b,
   S7c), `go get` and `go mod tidy`, verify, and print the output lines. `--no-commit` stops there;
   without it `apply` still ends before committing, until S7e.
-- **Spec:** 6.5 (steps 1 to 7, "Output"), 5.2 (`flags.json`), 6.6 (the commands and the
-  `verified:` line; a failing command and the rollback are S8's).
+- **Spec:** 6.5 (steps 1 to 7, "Output"), 5.2 (`flags.json`), 6.4 rule 5 (the `--key` form's
+  description), 6.6 (the commands and the `verified:` line; a failing command and the rollback
+  are S8's).
 - **Tests:** `apply/standard-manual-candidates`.
 - **Notes:** needs the network (`go get`). `internal/manifest` writes `flags.json` with sorted
   keys, two-space indent and a final newline, and keeps the other flags as they are. `apply.go`
-  keeps the order of the steps; each step lives in a file of its own beside it.
+  keeps the order of the steps; each step lives in a file of its own beside it. S7a left two
+  defects here, each fixed with a unit test as "the test": the `--key` form's key isn't looked
+  up among the proposals, so the toggles-only error and the `note:` line are the first form's
+  only (now `apply --key recommendations --candidate 'route:GET /products'` on `shop` is
+  refused); and `internal/manifest` keeps each flag as raw JSON, so a flag apply didn't create,
+  of any `flagType` and with any other fields, stays as it is (5.2) instead of making `apply`
+  exit 1 (now a `string` flag does). The toggle names in that note and error are separate
+  arguments, as `adopt` takes them: spaces, not `, `.
 
 ### S7e apply's commit
 - **Goal:** without `--no-commit`, `apply` commits on a branch: the current one if it starts with
@@ -179,7 +194,11 @@ put code where spec 9.1 says.
   `committed on branch` line.
 - **Spec:** 6.5 ("Commit", "Output").
 - **Tests:** `apply/basic-shop-admin`, then `apply/standard-route-tables`.
-- **Notes:** git through the `git` command, in `internal/gitx` (9.1).
+- **Notes:** git through the `git` command, in `internal/gitx` (9.1). S7a's dirty check moves
+  there with two fixes, each with a unit test: untracked files count whatever the user's git
+  config says (`git status --porcelain --untracked-files=normal`; with
+  `status.showUntrackedFiles=no` S7a's check sees none), and outside a git repository `apply`
+  needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too).
 
 ### S7f apply: idempotence and `--json`
 - **Goal:** `apply` on what is already gated changes nothing, prints

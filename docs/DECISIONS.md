@@ -758,3 +758,51 @@ The temp-folder rule matches the whole command, so a chain like `rm -rf /tmp/x &
 would pass it; git keeps what is committed, and each review reads every command. Step 5 of the
 owner's routine should meet no prompts now, and still notes any that come. This replaces the
 prompts D-043 relied on. INT-033.
+
+## D-050 S7's slices get a check each and one full review after S7f; what S7a's check found (2026-12-08)
+
+The owner offered a review per S7 slice or one for all of S7. The reviewing model's choice: after
+each slice, a check of the code against the card's spec sections, with probes, and a look for
+gaming; every defect goes to the card of a later slice that touches the same code, with a unit
+test as "the test" (as INT-022, INT-026 and INT-027 did). The Measurements and Verdicts of S7-1
+and S7a to S7f, the harness-log questions (D-046, D-048) and the comparisons come in one review
+after S7f, from the exports, the `.txt` command lists and the harness logs the owner keeps per
+session in `~/flagwire-private/<slice>/`. Why: the slices are short (S7a took 37 minutes), the
+measurement work is the same for each session, and the report compares the seven sessions as one
+run of the split D-047 made.
+
+S7a's check, from the owner's copy of the chat. Its commits (`22d0ec5`, `1b31c9d`) weren't on
+GitHub yet, so the files were rebuilt from the chat's writes and edits on `e16fa47` and built with
+Go 1.24.7 and a stand-in for `load.Load`, as in S3 to S6 (the Go proxy is blocked here); the full
+review checks the real commits. `apply/advanced-preconditions` passes. Right, beyond the script:
+the order of 6.5's preconditions; exit 4 before init; both of section 8's messages, the first
+failing key in byte order including keys already in `flags.json` (`2fa` from a `/2fa` route,
+`--key beta-2` against `beta2`); the dirty check with a staged file, a modified one and an
+unignored `.flagwire/`; outside git with `--no-commit`; nothing changes on any refusal (the fresh
+scan writes nothing); past the preconditions, `apply is not implemented yet` and exit 1; no
+fixture name or expected value in `src/`. Five defects no locked test reaches, carried by INT-035:
+the `--key` form refused when its key matches a toggles-only proposal; a `string` flag in
+`flags.json` makes `apply` exit 1; the note joins toggle names with `, `; untracked files missed
+under `status.showUntrackedFiles=no`; `--allow-dirty` lets `apply` run outside git without
+`--no-commit`. The spec gaps it filled in without a question are Q17. Out of scope: an unused
+`manifest.Write` (S7d's work, which drops what 5.2 keeps). The `--key` description (6.4 rule 5)
+isn't done; S7d's test checks it, and its card now names the rule.
+
+For the full review, from the chat: two of the three stretches before the first write read the
+same files, and after each checkpoint the test script and the fixtures were opened again, which
+`AGENTS.md` rules out. The second stretch ended with no Notes edit (its Notes at the checkpoint
+were the first's, word for word), but D-048's stall rule didn't count it: it began with `make
+test`, its Next step. A budget cut that named the Notes edit (D-046) was followed by a read and
+then the checkpoint, so the edit never came. Six writes and edits came before the first build, which
+failed on `fs.Func`'s argument order; the agent concluded that `fs.Func` doesn't exist and wrote a
+`flag.Value`. `make score` ran four times at the end (three to read its table through `grep`),
+probably leaving four rows for `22d0ec5`. The last checkpoint said "Git is ahead of your Next
+step" with "26 minutes" in a 37-minute session, although the Notes named `22d0ec5`; the harness
+log will show why. Good: unit tests for both new files, `make check` before each commit, files
+under 300 lines (`apply.go` about 230), a wrong test name in `STATUS.md` caught and fixed before
+the commit, nothing of S7b's done.
+
+The S7b card names where each site's handler comes from (INT-034): `scan.Candidate` carries it
+only as text, a file and a line, and a rule by `Via` (`GateFunc` for `HandleFunc`, `Gate` for the
+rest) passes every golden file while breaking 6.5's table for function-typed registrar parameters
+and table fields.
