@@ -17,7 +17,7 @@ func TestToggleNames(t *testing.T) {
 	}{
 		{nil, ""},
 		{[]string{"env:FEATURE_ADMIN_ENABLED"}, "FEATURE_ADMIN_ENABLED"},
-		{[]string{"flag:verbose", "env:DEBUG"}, "verbose, DEBUG"},
+		{[]string{"flag:verbose", "env:DEBUG"}, "verbose DEBUG"},
 	}
 	for _, tt := range tests {
 		if got := toggleNames(tt.ids); got != tt.want {
@@ -117,6 +117,50 @@ func TestRunApplyFeatureShape(t *testing.T) {
 		want := "note: admin also has toggles; run flagwire adopt --key admin ADMIN_ON"
 		if !strings.Contains(string(out), want) {
 			t.Fatalf("stdout %q, want it to contain %q", out, want)
+		}
+	})
+}
+
+// writeRouteModule writes a minimal Go module in dir with one GET route, so
+// a fresh scan reports the candidate "route:GET /x".
+func writeRouteModule(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/t\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := "package main\n\nimport \"net/http\"\n\nfunc beta(w http.ResponseWriter, r *http.Request) {}\n\nfunc main() {\n\thttp.HandleFunc(\"GET /x\", beta)\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRunApplyKeyForm: the --key form's key is looked up among the proposals
+// (spec 6.5), so a toggles-only feature is refused with the adopt error even
+// in this form, while a key that names no proposal is allowed through
+// (spec 6.5: the --key form gates chosen candidates under one key).
+func TestRunApplyKeyForm(t *testing.T) {
+	togglesOnly := `{"features": [{"key": "recs", "toggles": ["env:FEATURE_RECS_ENABLED"], "candidates": []}]}`
+
+	t.Run("toggles-only key is refused", func(t *testing.T) {
+		dir := t.TempDir()
+		writeRouteModule(t, dir)
+		writeProposals(t, dir, togglesOnly)
+		fs, opts := applyFS(t, dir, []string{"--key", "recs", "--candidate", "route:GET /x"})
+		if code := runApply(fs, fs.Args(), opts); code != ExitUsage {
+			t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+		}
+	})
+
+	t.Run("key naming no proposal passes the shape checks", func(t *testing.T) {
+		dir := t.TempDir()
+		writeRouteModule(t, dir)
+		writeProposals(t, dir, togglesOnly)
+		fs, opts := applyFS(t, dir, []string{"--key", "fresh", "--candidate", "route:GET /x"})
+		opts.allowDirty = true
+		// "fresh" is not a proposal key; it must not be refused as unknown,
+		// and there is no feature to note. It reaches the not-implemented stop.
+		if code := runApply(fs, fs.Args(), opts); code != ExitFail {
+			t.Fatalf("exit code = %d, want %d", code, ExitFail)
 		}
 	})
 }

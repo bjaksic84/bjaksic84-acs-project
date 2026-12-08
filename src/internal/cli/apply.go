@@ -86,8 +86,9 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		}
 	}
 
-	// 2. Every KEY is in the proposals (spec 6.5). In the --key form the key
-	// is new, so the check only applies to positional keys.
+	// 2. Every positional KEY is in the proposals (spec 6.5). The --key form's
+	// key may be new; when it names an existing feature the feature-shape
+	// checks below still apply to it.
 	feats, err := loadProposals(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
@@ -122,9 +123,13 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// 2. Feature shape checks (spec 6.5): toggles-only features must go
-	// through adopt; features with both are gated, with a note.
+	// through adopt; features with both are gated, with a note. These apply to
+	// every key that names an existing feature, including the --key form's.
 	for _, key := range keys {
-		f := featureByKey[key]
+		f, ok := featureByKey[key]
+		if !ok {
+			continue
+		}
 		if len(f.Toggles) > 0 && len(f.Candidates) == 0 {
 			return failf(ExitUsage, "feature %q has toggles but no candidates; run flagwire adopt --key %q %s",
 				key, key, toggleNames(f.Toggles))
@@ -198,13 +203,14 @@ func freshScan(dir string) (scan.ScanDoc, error) {
 }
 
 // toggleNames renders a list of toggle ids as their names, in the given
-// order, without the env:/flag: prefix.
+// order, without the env:/flag: prefix, joined with single spaces so they
+// read as separate arguments to flagwire adopt (spec 6.5).
 func toggleNames(ids []string) string {
 	names := make([]string, 0, len(ids))
 	for _, id := range ids {
 		names = append(names, strings.TrimPrefix(strings.TrimPrefix(id, "env:"), "flag:"))
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(names, " ")
 }
 
 // checkCleanTree reports the spec 6.5 precondition: outside a git repository
