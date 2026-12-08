@@ -324,6 +324,9 @@ func routes(mux *http.ServeMux) {
 				t.Fatalf("got %d candidates (%#v), want %d (%#v)", len(got), got, len(tc.want), tc.want)
 			}
 			for i := range got {
+				// The S7b fields (offsets, TakesFunc) are checked by the
+				// rewrite tests against golden files, not here.
+				got[i].HandlerOff, got[i].HandlerEnd, got[i].TakesFunc = 0, 0, false
 				if got[i] != tc.want[i] {
 					t.Errorf("candidate %d = %+v, want %+v", i, got[i], tc.want[i])
 				}

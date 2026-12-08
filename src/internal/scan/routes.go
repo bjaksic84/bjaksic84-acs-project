@@ -66,31 +66,38 @@ func numberCandidates(raw []Candidate) []Candidate {
 
 // candidateFor builds a Candidate from a constant pattern and its handler
 // argument expression, at node (a call or a table entry). The line is the
-// line of the call, or of the entry's opening brace (spec 6.3.2).
-func candidateFor(f *load.File, pattern string, handler ast.Expr, via string, node ast.Node) Candidate {
+// line of the call, or of the entry's opening brace (spec 6.3.2). takesFunc
+// reports that the handler is a function, not an http.Handler (S7b).
+func candidateFor(f *load.File, pattern string, handler ast.Expr, via string, node ast.Node, takesFunc bool) Candidate {
 	method, path := "", pattern
 	if m := methodRe.FindStringSubmatch(pattern); m != nil {
 		method = m[1]
 		path = pattern[len(m[1])+1:]
 	}
 	h := ""
+	off, end := 0, 0
 	if handler != nil {
 		h = types.ExprString(handler)
+		off = int(f.Fset.Position(handler.Pos()).Offset)
+		end = int(f.Fset.Position(handler.End()).Offset)
 	}
 	line := f.Fset.Position(node.Pos()).Line
 	if lit, ok := node.(*ast.CompositeLit); ok {
 		line = f.Fset.Position(lit.Lbrace).Line
 	}
 	return Candidate{
-		Kind:    "route",
-		Pattern: pattern,
-		Method:  method,
-		Path:    path,
-		Handler: h,
-		Via:     via,
-		File:    f.RelPath,
-		Line:    line,
-		Fn:      fnLabel(f, node),
+		Kind:       "route",
+		Pattern:    pattern,
+		Method:     method,
+		Path:       path,
+		Handler:    h,
+		Via:        via,
+		File:       f.RelPath,
+		Line:       line,
+		Fn:         fnLabel(f, node),
+		HandlerOff: off,
+		HandlerEnd: end,
+		TakesFunc:  takesFunc,
 	}
 }
 
@@ -114,7 +121,9 @@ func findTypedRoutes(f *load.File, out *[]Candidate) {
 			if !ok || !patternRe.MatchString(pattern) {
 				return true
 			}
-			*out = append(*out, candidateFor(f, pattern, node.Args[1], via, node))
+			sig := fn.Type().(*types.Signature) // viaForFunc checked it
+			*out = append(*out, candidateFor(f, pattern, node.Args[1], via, node,
+				isFuncType(sig.Params().At(1).Type())))
 		case *ast.CompositeLit:
 			c := routeTableEntry(f, node)
 			if c != nil {
@@ -167,7 +176,8 @@ func findSyntaxRoutes(f *load.File, out *[]Candidate) {
 		if !ok || !patternRe.MatchString(pattern) {
 			return true
 		}
-		*out = append(*out, candidateFor(f, pattern, call.Args[1], via, call))
+		*out = append(*out, candidateFor(f, pattern, call.Args[1], via, call,
+			sel.Sel.Name == "HandleFunc"))
 		return true
 	})
 }
@@ -256,6 +266,12 @@ func isHandlerType(t types.Type) bool {
 	return false
 }
 
+// isFuncType reports whether t's underlying type is a function.
+func isFuncType(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Signature)
+	return ok
+}
+
 // routeTableEntry reports a composite literal that is a route-table entry
 // (spec 6.3.2): a struct literal with exactly one field holding a
 // pattern-shaped constant string and at least one handler-typed field, the
@@ -306,6 +322,7 @@ func routeTableEntry(f *load.File, lit *ast.CompositeLit) *Candidate {
 	var pattern string
 	patterns := 0
 	var handler ast.Expr
+	var handlerFunc bool
 	for i := 0; i < n; i++ {
 		v := valueFor(i)
 		if v == nil {
@@ -317,12 +334,13 @@ func routeTableEntry(f *load.File, lit *ast.CompositeLit) *Candidate {
 		}
 		if handler == nil && isHandlerType(st.Field(i).Type()) {
 			handler = v
+			handlerFunc = isFuncType(st.Field(i).Type())
 		}
 	}
 	if patterns != 1 || handler == nil {
 		return nil
 	}
-	c := candidateFor(f, pattern, handler, "route-table", lit)
+	c := candidateFor(f, pattern, handler, "route-table", lit, handlerFunc)
 	return &c
 }
 

@@ -41,6 +41,13 @@ type Candidate struct {
 	File    string `json:"file"`    // module-relative path
 	Line    int    `json:"line"`    // 1-based line of the call, or of a table entry's opening brace
 	Fn      string `json:"func"`    // "<pkg>.<Func>" or "<pkg>.<RecvType>.<Method>"
+
+	// Not serialized: byte offsets of the handler expression in the file,
+	// and whether the handler is a function (GateFunc) rather than a
+	// http.Handler (Gate). Used by internal/rewrite (S7b).
+	HandlerOff int  `json:"-"`
+	HandlerEnd int  `json:"-"`
+	TakesFunc  bool `json:"-"`
 }
 
 // FlagUse is one flag in use in the module (spec 6.3.3): the flag's id,
