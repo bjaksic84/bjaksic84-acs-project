@@ -211,8 +211,13 @@ put code where spec 9.1 says.
 - **Spec:** 6.5 (steps 6 and 7, "Output"), 6.6 (the commands and the `verified:` line; a failing
   command and the rollback are S8's).
 - **Tests:** `apply/standard-manual-candidates`.
-- **Notes:** needs the network (`go get`). Step 5's note (no `main` imports the gated code) comes
-  from S7d's choice of mains.
+- **Notes:** needs the network (`go get`). S7d already prints the `gated`, `generated` and
+  `added flags.Setup()` lines, or step 5's note, in 6.5's order, and then stops with `apply is not
+  implemented yet`; S7e runs steps 6 and 7 where that stop is and prints `verified:` (or the
+  `--no-verify` warning) after S7d's lines. S7d's unit tests (`src/internal/cli`,
+  `apply_gate_test.go` and `apply_bootstrap_test.go`) expect that stop and run offline: keep them
+  offline, for example with a variable only tests set that stops `apply` after step 5, rather
+  than letting them run `go get`.
 
 ### S7f apply's commit
 - **Goal:** without `--no-commit`, `apply` commits on a branch: the current one if it starts with

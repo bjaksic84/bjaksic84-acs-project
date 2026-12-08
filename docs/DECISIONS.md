@@ -901,3 +901,51 @@ and S7g, so the dirty-check fixes INT-035 put on "S7e" are on S7f's card now. Th
 letter after the slice number, so the letters move rather than adding a number. D-050's full review
 now comes after S7g, and it works from the sanitized exports in `docs/sessions/exports/` and the
 harness logs: the owner dropped the private unsanitized export and `.txt` command list after S7a.
+
+## D-053 S7d was too big; the reviewing model finishes it (2026-12-08)
+
+D-052's split misjudged the size. It weighed the new S7d against the old one, not against what a
+session here gets through: S7b took 83 minutes for one rewrite function, and the new S7d held 6.5's
+steps 1 to 5 and four carried items, each to be committed with a unit test before `apply.go`
+grew. From the owner's copy of the chat, the session's thinking alone adds up to about three hours
+(399 thoughts), with 18 checkpoints (S7c: three), 13 of them with "Git is ahead of your Next step".
+It ended mid-step, before the Result section, with step 4 uncommitted and step 5 not started.
+At the owner's request the reviewing model wrote the rest, instead of a second S7d session that
+would have restarted from Notes built around a problem that wasn't there (below). From here, a card
+carries at most two defects from earlier slices; more make a slice of their own.
+
+Checked on the pushed commits, with Go 1.24.7 and the stand-in for `load.Load` (D-051). Right, each
+with a unit test and a commit: flags kept as raw JSON (`9de19e3`); "taken" across the package's
+files and for a bare import's declared name, through a `rewrite.Pkg` the caller fills in
+(`76afb4e`); the `--key` form's key through the shape checks and the toggle names as separate
+arguments (`391b99e`); steps 1 and 2 (`50d6dbb`) and 3 (`21458e9`, `d2a078d`), one file each. Not
+done: the choice of mains, which the card put first, was left for step 5. Wrong:
+
+- Step 4, uncommitted (the owner committed it as `34df13f`), took bare-import names from a second
+  `packages.Load` of every imported path, not from `internal/load` as the card said.
+- `9de19e3` keeps a string flag in `flags.json`, but step 3 decoded every flag into the boolean
+  shape, so `apply` still exited 1 on one: S7a's defect, moved from `Load` to step 3. A test at
+  `apply`'s level found it.
+- The agent's own file comparison in its step 4 test ran gofmt only, not `cmpgo`'s single sorted
+  import block, though `internal/rewrite`'s tests already had a copy of it. Its test then failed
+  on import grouping that the locked tests ignore. The agent took that for a fault in the committed
+  import splice and tried `astutil.AddNamedImport` (9.3's way). That failed six rewrite tests, only
+  because the re-parse dropped comments, and was reverted. Its last Next step was to rewrite a
+  splice that is right.
+- `21458e9` also committed the owner's S7c score row and the session file. `git stash -u` ran four
+  times (a fifth was refused) with the owner's untracked S7c export in the tree; each pop restored
+  it. One also stashed the session file while the harness asked for a Notes edit, and the edit
+  failed on the committed copy.
+
+What the reviewing model wrote (INT-040, `1af5cf4`): step 4's import names from `internal/load` (the
+module's package clauses and the importing files' type information); step 5 in
+`apply_bootstrap.go`, choosing the mains through the module's import graph, with the note when none
+is reached; step 3 reading only each flag's description (`manifest.Description`); and the card's
+test, `apply --no-commit` on shop as `apply admin` and as the `--key catalog` form, compared with
+the goldens as `cmpgo` does, with the exact output lines, beside unit tests for the choice of mains
+and for both "taken" cases at `apply`'s level. Each of these tests fails without its fix. The locked
+scripts on binaries built from `d2a078d` and `1af5cf4`: the same 19 pass;
+`apply/standard-manual-candidates` and `apply/standard-route-tables` now print the right lines and
+stop at S7d's planned exit; a throwaway copy of `standard-route-tables` with `--no-commit` matched
+the lectures goldens through `cmpgo`. The real `load.Load` isn't run here; the owner's `make check`
+is that check.

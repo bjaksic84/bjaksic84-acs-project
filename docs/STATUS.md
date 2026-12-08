@@ -1,21 +1,17 @@
 # Status
 
-Updated 2026-12-08 (after S7c).
+Updated 2026-12-08 (after S7d).
 
 ## Current slice
 
-**S7d apply: steps 1 to 5** (`docs/PLAN.md`; the old S7d was split in two after S7c's
-check, D-052). S7c done
-(`docs/sessions/2026-12-08-S7c-1.md`): three fixes to `internal/rewrite` — `GateFile` takes
-each site with its key and edits the original bytes in one pass; "taken in the file"
-covers any declared `flags` identifier (local or package-level), not just imports; the
-generated package is always `package flags`, so a bare import of the flags path already in
-the file is named `flags` whatever the path's last element — plus `bootstrap.go`, which
-adds `flags.Setup()` as the first statement of `func main()` in the main file it is given,
-skipping a main that already calls it. Choosing which mains need it is not done yet; it is
-on S7d's card. Verified by unit tests in
-`src/internal/rewrite` against the goldens (gate tests now one pass, no rescan or stub,
-plus four bootstrap tests); no acceptance test. Score unchanged: 19 of 56.
+**S7e apply without a commit** (`docs/PLAN.md`). S7d done
+(`docs/sessions/2026-12-08-S7d-1.md`, finished by the reviewing model, INT-040): `apply`
+runs 6.5's steps 1 to 5, one file each beside `apply.go` (`apply_backup.go`,
+`apply_manifest.go`, `apply_gen.go`, `apply_gate.go`, `apply_bootstrap.go`), prints the
+`gated`, `generated` and `added flags.Setup()` lines (or step 5's note), then stops with
+`apply is not implemented yet`, exit 1. Verified by unit tests in `src/internal/cli` that
+run `apply --no-commit` on shop in both forms and compare with the goldens as `cmpgo` does.
+Score unchanged: 19 of 56.
 
 ## Score
 
@@ -117,10 +113,19 @@ plus four bootstrap tests); no acceptance test. Score unchanged: 19 of 56.
   `src/internal/rewrite` compare cmpgo-style against the goldens; no acceptance test of
   its own. Score unchanged: 19 of 56. Committed `8f452d0`, `fab859f`, `dd8a8a0`,
   `b1f7d56`.
+- 2026-12-08: S7d done (`docs/sessions/2026-12-08-S7d-1.md`). The agent committed the
+  carried fixes (flags of any type kept in `flags.json`, "taken" across the package's files
+  and for a bare import of a package named `flags`, the `--key` form's shape checks, toggle
+  names as separate arguments) and steps 1 to 3; the session ended with step 4 uncommitted
+  and step 5 not started. The reviewing model finished it (INT-040): step 4's import names
+  come from `internal/load`, step 5 chooses the mains through the module's import graph,
+  step 3 reads only each flag's description, and the card's test compares both forms on shop
+  with the goldens. Score unchanged: 19 of 56. Committed `9de19e3`, `76afb4e`, `391b99e`,
+  `50d6dbb`, `21458e9`, `d2a078d`, `34df13f` (step 4 as the agent left it), `1af5cf4`.
 
 ## Next
 
-S7d apply: steps 1 to 5 (`docs/PLAN.md`). Then S7e to S7g, one session each.
+S7e apply without a commit (`docs/PLAN.md`). Then S7f and S7g, one session each.
 
 ## Blocked
 

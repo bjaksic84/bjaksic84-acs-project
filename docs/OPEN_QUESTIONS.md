@@ -35,7 +35,7 @@ section 4; the messages are the agent's. `--key ""` counts as no `--key`, though
 --key <key> A B`, which 6.7 refuses (`--key` takes one name only); and the note goes to stdout,
 where `--json` allows nothing but the document (section 4). The reviewing model's lean: write the
 agent's messages into 6.5 as they are, print `note:` lines on stderr under `--json`, and settle the
-several-toggles note with 6.7 before S9. Blocks: S7d and S7e (the note), S7g (`--json`). Found 2026-12-08
+several-toggles note with 6.7 before S9. Blocks: S7e (the note), S7g (`--json`). Found 2026-12-08
 (D-050).
 
 ## Answered
