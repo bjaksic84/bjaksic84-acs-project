@@ -12,7 +12,7 @@ import (
 
 // flagImportName picks the name the flags package is imported under in f
 // (spec 6.5): the name already used for flagsPath, else "flags", else
-// "featureflags" if "flags" is taken by another import.
+// "featureflags" if "flags" is taken in the file.
 func flagImportName(f *ast.File, flagsPath string) string {
 	for _, imp := range f.Imports {
 		if unquote(imp.Path.Value) == flagsPath {
@@ -22,22 +22,77 @@ func flagImportName(f *ast.File, flagsPath string) string {
 			return baseName(flagsPath)
 		}
 	}
-	taken := func(name string) bool {
-		for _, imp := range f.Imports {
-			n := baseName(unquote(imp.Path.Value))
-			if imp.Name != nil {
-				n = imp.Name.Name
-			}
-			if n == name {
-				return true
-			}
-		}
-		return false
-	}
-	if !taken("flags") {
+	if !nameTakenInFile(f, "flags") {
 		return "flags"
 	}
 	return "featureflags"
+}
+
+// nameTakenInFile reports whether the package-level name name is taken in f:
+// by an import whose effective name is name, or by any declaration of the
+// name, at package level or in a function (spec 6.5 step 4, S7c fix 2): a
+// local at a gating site or a package-level declaration would shadow or
+// collide with the import, so the spliced code must use a different name.
+func nameTakenInFile(f *ast.File, name string) bool {
+	for _, imp := range f.Imports {
+		n := baseName(unquote(imp.Path.Value))
+		if imp.Name != nil {
+			n = imp.Name.Name
+		}
+		if n == name {
+			return true
+		}
+	}
+	found := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch d := n.(type) {
+		case *ast.ValueSpec:
+			for _, id := range d.Names {
+				if id.Name == name {
+					found = true
+				}
+			}
+		case *ast.TypeSpec:
+			if d.Name.Name == name {
+				found = true
+			}
+		case *ast.FuncDecl:
+			if d.Name.Name == name {
+				found = true
+			}
+			checkFields := func(fl *ast.FieldList) {
+				if fl == nil {
+					return
+				}
+				for _, p := range fl.List {
+					for _, id := range p.Names {
+						if id.Name == name {
+							found = true
+						}
+					}
+				}
+			}
+			checkFields(d.Recv)
+			checkFields(d.Type.Params)
+			checkFields(d.Type.Results)
+		case *ast.AssignStmt:
+			for _, l := range d.Lhs {
+				if id, ok := l.(*ast.Ident); ok && id.Name == name {
+					found = true
+				}
+			}
+		case *ast.RangeStmt:
+			checkIdent := func(e ast.Expr) {
+				if id, ok := e.(*ast.Ident); ok && id.Name == name {
+					found = true
+				}
+			}
+			checkIdent(d.Key)
+			checkIdent(d.Value)
+		}
+		return !found
+	})
+	return found
 }
 
 // hasImport reports whether f already imports path.

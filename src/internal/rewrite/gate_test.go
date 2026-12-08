@@ -314,3 +314,101 @@ func beta(w http.ResponseWriter, r *http.Request) {}
 		}
 	}
 }
+
+func writeModule(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for rel, content := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func gateMain(t *testing.T, root, key, flagsPath string) string {
+	t.Helper()
+	mod, err := load.Load(root)
+	if err != nil {
+		t.Fatalf("load.Load: %v", err)
+	}
+	doc, err := scan.BuildDoc(root, mod)
+	if err != nil {
+		t.Fatalf("scan.BuildDoc: %v", err)
+	}
+	var sites []Site
+	for _, c := range doc.Candidates {
+		if c.File == "main.go" {
+			sites = append(sites, Site{C: c, Key: key})
+		}
+	}
+	if len(sites) == 0 {
+		t.Fatalf("no candidates in main.go")
+	}
+	src := mustRead(t, filepath.Join(root, "main.go"))
+	got, err := GateFile(src, sites, flagsPath)
+	if err != nil {
+		t.Fatalf("GateFile: %v", err)
+	}
+	g, err := normalizeGo(got)
+	if err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	return g
+}
+
+// TestGateNameTaken covers the second half of spec 6.5 step 4: when the
+// name flags is already taken in the file - here a package-level var and a
+// local short declaration inside the gated function - the import is named
+// featureflags and the spliced code uses it (S7c fix 2).
+func TestGateNameTaken(t *testing.T) {
+	root := writeModule(t, map[string]string{
+		"go.mod": "module example.com/t\n\ngo 1.24\n",
+		"main.go": `package main
+
+import "net/http"
+
+// Route is a mux pattern and its handler function.
+type Route struct {
+	Pattern string
+	Handler http.HandlerFunc
+}
+
+var flags = map[string]bool{}
+
+var table = []Route{
+	{"GET /beta", beta},
+}
+
+func main() {
+	flags["started"] = true
+	register("GET /beta2", beta)
+}
+
+func register(pattern string, h http.HandlerFunc) {
+	_ = pattern
+	_ = h
+}
+
+func beta(w http.ResponseWriter, r *http.Request) {
+	flags["beta"] = true
+}
+`,
+	})
+	g := gateMain(t, root, "beta", "example.com/t/internal/flags")
+	if !strings.Contains(g, `featureflags "example.com/t/internal/flags"`) {
+		t.Errorf("flags import must be named featureflags:\n%s", g)
+	}
+	for _, line := range []string{
+		`{"GET /beta", featureflags.GateFunc(featureflags.Beta, beta)},`,
+		`register("GET /beta2", featureflags.GateFunc(featureflags.Beta, beta))`,
+	} {
+		if !strings.Contains(g, line) {
+			t.Errorf("gated file missing %q:\n%s", line, g)
+		}
+	}
+}
