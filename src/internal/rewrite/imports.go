@@ -11,11 +11,12 @@ import (
 )
 
 // flagImportName picks the name the flags package is imported under in f
-// (spec 6.5): the name already used for flagsPath, else "flags", else
-// "featureflags" if "flags" is taken in the file. A bare import of
-// flagsPath is named "flags", because the generated package is always
-// package flags, whatever the last element of its path.
-func flagImportName(f *ast.File, flagsPath string) string {
+// (spec 6.5 step 4): the name already used for flagsPath in f, else "flags",
+// else "featureflags" if "flags" is taken. A bare import of flagsPath is
+// named "flags", because the generated package is always package flags,
+// whatever the last element of its path. pkg is f's package, as the caller
+// knows it (PLAN S7d note 2).
+func flagImportName(f *ast.File, flagsPath string, pkg Pkg) string {
 	for _, imp := range f.Imports {
 		if unquote(imp.Path.Value) == flagsPath {
 			if imp.Name != nil {
@@ -24,10 +25,31 @@ func flagImportName(f *ast.File, flagsPath string) string {
 			return "flags"
 		}
 	}
-	if !nameTakenInFile(f, "flags") {
+	if !nameTaken(f, pkg, "flags") {
 		return "flags"
 	}
 	return "featureflags"
+}
+
+// nameTaken reports whether name is taken in the file being edited (f:
+// imports, package-level and local declarations) or at package level in
+// the rest of the package (PLAN S7d note 2): a package-level declaration in
+// another file has package scope, so it takes the name for the whole
+// package; an import in another file binds only in that file, so it takes
+// nothing from f.
+func nameTaken(f *ast.File, pkg Pkg, name string) bool {
+	if nameTakenInFile(f, pkg, name) {
+		return true
+	}
+	for _, g := range pkg.Files {
+		if g == f {
+			continue
+		}
+		if pkgLevelDecl(g, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // nameTakenInFile reports whether the package-level name name is taken in f:
@@ -35,13 +57,9 @@ func flagImportName(f *ast.File, flagsPath string) string {
 // name, at package level or in a function (spec 6.5 step 4, S7c fix 2): a
 // local at a gating site or a package-level declaration would shadow or
 // collide with the import, so the spliced code must use a different name.
-func nameTakenInFile(f *ast.File, name string) bool {
+func nameTakenInFile(f *ast.File, pkg Pkg, name string) bool {
 	for _, imp := range f.Imports {
-		n := baseName(unquote(imp.Path.Value))
-		if imp.Name != nil {
-			n = imp.Name.Name
-		}
-		if n == name {
+		if pkg.importName(f, imp) == name {
 			return true
 		}
 	}

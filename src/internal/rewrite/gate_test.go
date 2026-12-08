@@ -134,6 +134,25 @@ func copyDir(t *testing.T, srcDir, dstDir string) error {
 	})
 }
 
+// pkgOf returns the Pkg of the package containing the file at rel in mod:
+// the parsed files of that package, so the import name is taken if it is
+// declared at package level in any of them (PLAN S7d note 2).
+func pkgOf(mod *load.Module, rel string) Pkg {
+	var pkg Pkg
+	var path string
+	for _, f := range mod.Files {
+		if f.RelPath == rel {
+			path = f.PkgPath
+		}
+	}
+	for _, f := range mod.Files {
+		if f.PkgPath == path {
+			pkg.Files = append(pkg.Files, f.File)
+		}
+	}
+	return pkg
+}
+
 // gateFixture runs scan on the fixture module and gates the candidates of
 // one of its files, as apply will (PLAN S7b).
 func gateFixture(t *testing.T, fixture, file, key, flagsPath string, pick func(c scan.Candidate) bool) []byte {
@@ -157,7 +176,7 @@ func gateFixture(t *testing.T, fixture, file, key, flagsPath string, pick func(c
 		t.Fatalf("no candidates in %s for %s", file, key)
 	}
 	src := mustRead(t, filepath.Join(dir, file))
-	got, err := GateFile(src, sites, flagsPath)
+	got, err := GateFile(src, sites, flagsPath, pkgOf(mod, file))
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}
@@ -228,7 +247,8 @@ func TestGateLecturesAdminReports(t *testing.T) {
 		t.Fatalf("got %d candidates, want 4: %+v", len(sites), sites)
 	}
 	src := mustRead(t, filepath.Join(dir, "internal", "admin", "admin.go"))
-	got, err := GateFile(src, sites, "example.com/lectures/internal/flags")
+	got, err := GateFile(src, sites, "example.com/lectures/internal/flags",
+		pkgOf(mod, "internal/admin/admin.go"))
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}
@@ -297,7 +317,8 @@ func beta(w http.ResponseWriter, r *http.Request) {}
 		t.Fatalf("got %d candidates, want 2: %+v", len(sites), sites)
 	}
 	src := mustRead(t, filepath.Join(root, "main.go"))
-	got, err := GateFile(src, sites, "example.com/t/internal/flags")
+	got, err := GateFile(src, sites, "example.com/t/internal/flags",
+		pkgOf(mod, "main.go"))
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}
@@ -311,6 +332,117 @@ func beta(w http.ResponseWriter, r *http.Request) {}
 	} {
 		if !strings.Contains(g, line) {
 			t.Errorf("gated file missing %q:\n%s", line, g)
+		}
+	}
+}
+
+// betaSite builds a Site for the "beta" expression at the `, beta)` marker
+// in src, without scanning (PLAN S7d note 2): GateFile only needs
+// HandlerOff, HandlerEnd and TakesFunc.
+func betaSite(t *testing.T, src []byte) Site {
+	t.Helper()
+	idx := strings.Index(string(src), ", beta)")
+	if idx < 0 {
+		t.Fatalf("no `, beta)` in src:\n%s", src)
+	}
+	off := idx + 2
+	return Site{C: scan.Candidate{HandlerOff: off, HandlerEnd: off + len("beta")}, Key: "beta"}
+}
+
+// TestGateNameTakenInSiblingFile: a package-level "flags" declaration in
+// another file of the same package has package scope, so the flags
+// package must be imported as featureflags, even though the file under
+// edit alone would not take the name (PLAN S7d note 2a).
+func TestGateNameTakenInSiblingFile(t *testing.T) {
+	src := []byte(`package web
+
+import "net/http"
+
+func beta(w http.ResponseWriter, r *http.Request) {}
+
+func routes(mux *http.ServeMux) {
+	http.HandleFunc("GET /beta", beta)
+}
+`)
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "routes.go", src, 0)
+	if err != nil {
+		t.Fatalf("parse routes: %v", err)
+	}
+	g, err := parser.ParseFile(fset, "other.go", "package web\n\nvar flags = 3\n", 0)
+	if err != nil {
+		t.Fatalf("parse other: %v", err)
+	}
+	got, err := GateFile(src, []Site{betaSite(t, src)}, "example.com/t/internal/flags",
+		Pkg{Files: []*ast.File{f, g}})
+	if err != nil {
+		t.Fatalf("GateFile: %v", err)
+	}
+	gotS, err := normalizeGo(got)
+	if err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	for _, line := range []string{
+		`featureflags "example.com/t/internal/flags"`,
+		`http.HandleFunc("GET /beta", featureflags.Gate(featureflags.Beta, beta))`,
+	} {
+		if !strings.Contains(gotS, line) {
+			t.Errorf("gated file missing %q:\n%s", line, gotS)
+		}
+	}
+}
+
+// TestGateNameTakenByGoFlagsImport: a bare import of
+// github.com/jessevdk/go-flags binds the name "flags" (the package's
+// declared name, not the last element of its path), so the flags package
+// must be imported as featureflags. The AST alone cannot see the declared
+// name, so the caller supplies it through Pkg.ImportName (PLAN S7d
+// note 2b).
+func TestGateNameTakenByGoFlagsImport(t *testing.T) {
+	src := []byte(`package web
+
+import (
+	"net/http"
+
+	"github.com/jessevdk/go-flags"
+)
+
+var _ = flags.Parse
+
+func beta(w http.ResponseWriter, r *http.Request) {}
+
+func routes(mux *http.ServeMux) {
+	http.HandleFunc("GET /beta", beta)
+}
+`)
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "routes.go", src, 0)
+	if err != nil {
+		t.Fatalf("parse routes: %v", err)
+	}
+	pkg := Pkg{
+		Files: []*ast.File{f},
+		ImportName: func(fi *ast.File, imp *ast.ImportSpec) string {
+			if unquote(imp.Path.Value) == "github.com/jessevdk/go-flags" {
+				return "flags"
+			}
+			return ""
+		},
+	}
+	got, err := GateFile(src, []Site{betaSite(t, src)}, "example.com/t/internal/flags", pkg)
+	if err != nil {
+		t.Fatalf("GateFile: %v", err)
+	}
+	gotS, err := normalizeGo(got)
+	if err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	for _, line := range []string{
+		`featureflags "example.com/t/internal/flags"`,
+		`http.HandleFunc("GET /beta", featureflags.Gate(featureflags.Beta, beta))`,
+	} {
+		if !strings.Contains(gotS, line) {
+			t.Errorf("gated file missing %q:\n%s", line, gotS)
 		}
 	}
 }
@@ -350,7 +482,7 @@ func gateMain(t *testing.T, root, key, flagsPath string) string {
 		t.Fatalf("no candidates in main.go")
 	}
 	src := mustRead(t, filepath.Join(root, "main.go"))
-	got, err := GateFile(src, sites, flagsPath)
+	got, err := GateFile(src, sites, flagsPath, pkgOf(mod, "main.go"))
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}

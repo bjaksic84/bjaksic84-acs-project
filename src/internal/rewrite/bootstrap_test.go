@@ -14,7 +14,7 @@ import (
 func TestBootstrapShopAdmin(t *testing.T) {
 	src := mustRead(t, filepath.Join(repoRoot, "tests", "fixtures", "shop",
 		"cmd", "shop", "main.go"))
-	got, err := BootstrapMain(src, "example.com/shop/internal/flags")
+	got, err := BootstrapMain(src, "example.com/shop/internal/flags", Pkg{})
 	if err != nil {
 		t.Fatalf("BootstrapMain: %v", err)
 	}
@@ -29,7 +29,7 @@ func TestBootstrapShopAdmin(t *testing.T) {
 func TestBootstrapLecturesAdminReports(t *testing.T) {
 	src := mustRead(t, filepath.Join(repoRoot, "tests", "fixtures", "lectures",
 		"cmd", "lectures", "main.go"))
-	got, err := BootstrapMain(src, "example.com/lectures/internal/flags")
+	got, err := BootstrapMain(src, "example.com/lectures/internal/flags", Pkg{})
 	if err != nil {
 		t.Fatalf("BootstrapMain: %v", err)
 	}
@@ -60,11 +60,13 @@ func TestBootstrapLecturesLogin(t *testing.T) {
 		t.Fatalf("got %d login candidates in main.go, want 2: %+v", len(sites), sites)
 	}
 	src := mustRead(t, filepath.Join(dir, "cmd", "lectures", "main.go"))
-	gated, err := GateFile(src, sites, "example.com/lectures/internal/flags")
+	gated, err := GateFile(src, sites, "example.com/lectures/internal/flags",
+		pkgOf(mod, "cmd/lectures/main.go"))
 	if err != nil {
 		t.Fatalf("GateFile: %v", err)
 	}
-	got, err := BootstrapMain(gated, "example.com/lectures/internal/flags")
+	got, err := BootstrapMain(gated, "example.com/lectures/internal/flags",
+		pkgOf(mod, "cmd/lectures/main.go"))
 	if err != nil {
 		t.Fatalf("BootstrapMain: %v", err)
 	}
@@ -86,7 +88,7 @@ func main() {
 	flags.Setup()
 }
 `)
-	got, err := BootstrapMain(already, "example.com/t/internal/flags")
+	got, err := BootstrapMain(already, "example.com/t/internal/flags", Pkg{})
 	if err != nil {
 		t.Fatalf("BootstrapMain: %v", err)
 	}
@@ -95,7 +97,7 @@ func main() {
 	}
 
 	noMain := []byte("package lib\n\nfunc Run() {}\n")
-	got, err = BootstrapMain(noMain, "example.com/t/internal/flags")
+	got, err = BootstrapMain(noMain, "example.com/t/internal/flags", Pkg{})
 	if err != nil {
 		t.Fatalf("BootstrapMain: %v", err)
 	}

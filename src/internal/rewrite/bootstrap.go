@@ -10,9 +10,12 @@ import (
 // BootstrapMain splices flags.Setup() in as the first statement of the
 // file's func main() (spec 6.5 step 5) and makes sure the file imports the
 // flags package under the name the spliced call uses (spec 6.5 step 4).
-// src is returned unchanged when the file has no func main, or when main
-// already calls name.Setup() (spec 6.5 step 5, idempotence).
-func BootstrapMain(src []byte, flagsPath string) ([]byte, error) {
+// pkg is that file's package, as the caller knows it (internal/load,
+// PLAN S7d note 2): the import name is taken if it is used in the file or
+// at package level in the package, not only in src. src is returned
+// unchanged when the file has no func main, or when main already calls
+// name.Setup() (spec 6.5 step 5, idempotence).
+func BootstrapMain(src []byte, flagsPath string, pkg Pkg) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, 0)
 	if err != nil {
@@ -22,7 +25,7 @@ func BootstrapMain(src []byte, flagsPath string) ([]byte, error) {
 	if main == nil {
 		return src, nil
 	}
-	name := flagImportName(f, flagsPath)
+	name := flagImportName(f, flagsPath, pkg)
 	if callsSetup(main.Body, name) {
 		return src, nil
 	}

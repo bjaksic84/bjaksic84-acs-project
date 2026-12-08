@@ -20,19 +20,22 @@ type Site struct {
 // GateFile wraps the handler expression of every site in sites with
 // flags.Gate or flags.GateFunc (spec 6.5) and makes sure the file imports
 // the flags package. sites must all refer to the single file whose bytes
-// are src. The sites of all keys are spliced in one pass over the original
-// bytes, back to front, so every offset stays valid without rescanning
-// (spec 9.3). A site already wrapped for the same key is left alone
-// (spec 6.5, Idempotence). The import name is chosen from the pre-edit parse,
-// because the spliced text itself introduces the identifier (spec 9.3: the
+// are src. pkg is that file's package, as the caller knows it
+// (internal/load, PLAN S7d note 2): the import name is taken if it is used
+// in the file or at package level in the package, not only in src. The
+// sites of all keys are spliced in one pass over the original bytes, back
+// to front, so every offset stays valid without rescanning (spec 9.3). A
+// site already wrapped for the same key is left alone (spec 6.5,
+// Idempotence). The import name is chosen from the pre-edit parse, because
+// the spliced text itself introduces the identifier (spec 9.3: the
 // rewritten tree is never printed; the import line is spliced by position).
-func GateFile(src []byte, sites []Site, flagsPath string) ([]byte, error) {
+func GateFile(src []byte, sites []Site, flagsPath string, pkg Pkg) ([]byte, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, 0)
 	if err != nil {
 		return nil, fmt.Errorf("parse: %w", err)
 	}
-	name := flagImportName(f, flagsPath)
+	name := flagImportName(f, flagsPath, pkg)
 
 	var edits []Edit
 	for _, s := range sites {
