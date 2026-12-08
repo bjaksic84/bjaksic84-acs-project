@@ -161,11 +161,20 @@ put code where spec 9.1 says.
   `func main()`, with the import, in every `main` package that has a gated site or imports a
   package with one, directly or through other packages of the module, unless it already calls it.
   Sites in package `main` itself (`lectures`' wrapper registrar) are gated as in S7b.
-- **Spec:** 6.5 (step 5), 9.3.
+- **Spec:** 6.5 (steps 4 and 5), 9.3.
 - **Tests:** none of its own; "the test" is a unit test in `src/internal/rewrite` against
   `tests/golden/shop-admin/cmd/shop/main.go`, `lectures-admin-reports/cmd/lectures/main.go` and
   `lectures-login/cmd/lectures/main.go`, compared as in S7b.
-- **Notes:** the module's import graph comes from `internal/load`.
+- **Notes:** the module's import graph comes from `internal/load`. First, S7b left three things in
+  `internal/rewrite`; fix each with a unit test and commit before `bootstrap.go`. (1) `GateFile`
+  takes one key, and S7b's test rescans between keys; `apply admin reports` can't: until step 6's
+  `go get` the generated package doesn't type-check, and an untyped file loses its route tables.
+  Let it take each site with its key and edit the original bytes in one pass (9.3), so the lectures
+  test calls it once, without the rescan or the stub. (2) Step 4's "taken in the file" covers any
+  `flags` the spliced code would meet, not only an import: with a local `flags` at a site, or a
+  package-level `flags` in the package, S7b's output doesn't compile. (3) The generated package is
+  always `package flags`: the import is bare only under the name `flags`, and a bare import of the
+  flags path already there is named `flags`, whatever the path's last element.
 
 ### S7d apply without a commit
 - **Goal:** after the preconditions, `apply` runs 6.5's steps 1 to 7: back up, add the keys to

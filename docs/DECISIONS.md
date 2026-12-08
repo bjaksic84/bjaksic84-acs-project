@@ -806,3 +806,48 @@ The S7b card names where each site's handler comes from (INT-034): `scan.Candida
 only as text, a file and a line, and a rule by `Via` (`GateFunc` for `HandleFunc`, `Gate` for the
 rest) passes every golden file while breaking 6.5's table for function-typed registrar parameters
 and table fields.
+
+## D-051 What S7b's check found; the harness reads plain Notes labels (2026-12-08)
+
+S7b's check, as D-050 says. Its commits (`652e138`, `edb925d`) weren't on GitHub yet, so the files
+were rebuilt from the owner's copy of the chat on `a2c421e` and built with Go 1.24.7 and the
+stand-in for `load.Load` (which now resolves the module's own packages). The agent's four unit
+tests pass; so do the 16 ratcheted `scan`, `propose`, `init` and `apply` scripts this setup runs,
+so `scan.json` is unchanged. Right: INT-034's note was followed as written (`HandlerOff`,
+`HandlerEnd`, `TakesFunc` on `scan.Candidate`, out of the JSON; `Gate` or `GateFunc` by the
+parameter's or field's type, by the method's name on the untyped path); edits spliced back to front
+with an overlap check; `featureflags` when an import already takes `flags` (the result compiles); a
+file without imports; comments kept; a site already gated for the same key left alone (gating twice
+changes nothing); a site gated for another key wrapped again (it compiles; 6.5 asks only about the
+same key); no fixture name in `src/`; nothing of S7c's.
+
+Three defects no locked test reaches, carried to the S7c card by INT-037, each found by gating a
+small module and building it against a stand-in of the generated package: two keys in one file
+from one scan (`apply admin reports`) give a parse error, since `GateFile` takes one key and the
+offsets go stale, and the agent's answer, a rescan between keys (written into its test, its
+session file and `STATUS.md` as what apply will do), can't work in apply before step 6's `go get`;
+a local `flags` at a site, or a package-level `flags`, gives code that doesn't compile, since only
+imports count as taking the name; and with `--flags-package pkg/featureflags` and `flags` taken,
+the import is bare and binds `flags`, so `featureflags.Gate` is undefined. A smaller deviation,
+not carried: the import is added by a hand-written line insertion, not `astutil.AddNamedImport` as
+9.3 says (the agent read "never print a whole file from a rewritten tree" as ruling it out); it
+fails on an unformatted `import ("net/http")`, a form gofmt never writes.
+
+For the full review, from the chat: 1 h 23 min and five checkpoints (S7a: three in 37 minutes).
+The reasoning budget cut in four times; three were followed by the Notes edit and one by a write
+(in S7a, by a read). Design stayed in reasoning: eight thoughts over two minutes, the longest
+4 min 3 s, `gate.go` drafted there three times. One 711-line commit, 80 minutes in (`AGENTS.md`:
+about 300 lines, as soon as tests pass); `splice.go` had no test of its own, and its two inverted
+conditions surfaced 40 minutes later through the golden tests. The tests first gated every route
+in a file, then the key's own. `cat -A` (the Mac's `cat` has none) again, as in S7a, and two `make
+score` runs again (two rows for `652e138`). After a cut, the agent renamed its Notes headings, and
+the harness said there were no Notes until it put them back.
+
+The harness: `nextStep()` and `doneItem()` knew only a `- Next step:` bullet or a `### Next step`
+heading, and both agents wrote the template's items as plain lines (`Next step:`). So the Next step
+read as empty: "Git is ahead of your Next step" fired at every checkpoint, timed from the session
+file's creation (S7a's "26 minutes" in a 37-minute session, S7b's "23" and "39"; "4" and "1" once
+the S7b agent switched to bullets), and the 6,000-character cut couldn't keep "Done and committed"
+and "Next step" (S7b's third checkpoint lost the end of its Next step). INT-036 lets both read a
+plain line at column 0 that ends in a colon; checked on the three shapes the sessions used and on
+the S7a session file, which before gave nothing for either.

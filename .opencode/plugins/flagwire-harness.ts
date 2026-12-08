@@ -158,33 +158,38 @@ function lastSrcChange(root: string): number {
   return time
 }
 
-// The "Next step" part of the Notes: under a "### Next step" heading or after a "- Next step:" line, up
-// to the next heading or the next of the template's own items. Only compared with itself, never parsed.
-function nextStep(notes: string): string {
+// Whether line starts one of the Notes' items named by words (a regex alternation): a "### Next step"
+// heading, a "- Next step:" bullet, or a plain "Next step:" line at column 0 that ends in a colon, the
+// way S7a's and S7b's agents wrote them (the plain form wasn't recognised before, D-051).
+function itemStart(line: string, words: string): boolean {
+  return (
+    new RegExp(`^\\s*(#{2,4}\\s*|[-*]\\s*)(\\*\\*)?(${words})\\b`, "i").test(line) ||
+    new RegExp(`^(\\*\\*)?(${words})\\b.*:(\\*\\*)?\\s*$`, "i").test(line)
+  )
+}
+
+// The part of the Notes that the item named by words starts, up to the next heading or the next of
+// the template's own items.
+function noteItem(notes: string, words: string, others: string): string {
   const lines = notes.split("\n")
-  const label = /^\s*(#{2,4}\s*|[-*]\s*)(\*\*)?next step\b/i
-  const start = lines.findIndex((line) => label.test(line))
+  const start = lines.findIndex((line) => itemStart(line, words))
   if (start < 0) return ""
   const out = [lines[start]]
   for (const line of lines.slice(start + 1)) {
-    if (/^#{2,4}\s/.test(line) || /^[-*]\s*(\*\*)?(facts|settled|decisions|done and committed)\b/i.test(line)) break
+    if (/^#{2,4}\s/.test(line) || itemStart(line, others)) break
     out.push(line)
   }
   return out.join("\n").trim()
 }
 
+// The "Next step" part of the Notes. Only compared with itself, never parsed.
+function nextStep(notes: string): string {
+  return noteItem(notes, "next step", "facts|settled|decisions|done and committed")
+}
+
 // The "Done and committed" part of the Notes, found the way nextStep finds its part.
 function doneItem(notes: string): string {
-  const lines = notes.split("\n")
-  const label = /^\s*(#{2,4}\s*|[-*]\s*)(\*\*)?done and committed\b/i
-  const start = lines.findIndex((line) => label.test(line))
-  if (start < 0) return ""
-  const out = [lines[start]]
-  for (const line of lines.slice(start + 1)) {
-    if (/^#{2,4}\s/.test(line) || /^[-*]\s*(\*\*)?(facts|settled|decisions|next step)\b/i.test(line)) break
-    out.push(line)
-  }
-  return out.join("\n").trim()
+  return noteItem(notes, "done and committed", "facts|settled|decisions|next step")
 }
 
 // Notes as a checkpoint carries them: at most MAX_NOTES_CHARS, and "Done and committed" and "Next step"
