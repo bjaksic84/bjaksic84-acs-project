@@ -1,16 +1,17 @@
 # Status
 
-Updated 2026-12-07 (after S7-1).
+Updated 2026-12-08 (after S7a).
 
 ## Current slice
 
-**S7a apply: preconditions** (`docs/PLAN.md`). Tests: `apply/advanced-preconditions`. S7 is
-now six slices, S7a to S7f (D-047): S7-1 committed the four items it carried and was stopped
-in the `apply` work, which didn't fit in the model's context as one piece.
+**S7b apply: gating sites** (`docs/PLAN.md`). S7a done (`docs/sessions/2026-12-08-S7a-1.md`):
+`apply`'s two argument forms and its preconditions in 6.5's order now run before any change,
+and past them `apply` still stops as before. S7b's check is unit tests in
+`src/internal/rewrite` against the golden rewrites, not an acceptance test.
 
 ## Score
 
-18 of 56 locked tests pass (tier 1: 18/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+19 of 56 locked tests pass (tier 1: 19/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -75,14 +76,22 @@ in the `apply` work, which didn't fit in the model's context as one piece.
   keys left out), `79131bc` (section 8's key check; line breaks in descriptions become spaces).
   The uncommitted `apply.go` draft never built and was discarded. S7 is split into S7a to S7f
   (D-047). Score unchanged: 18 of 56.
+- 2026-12-08: S7a done (`docs/sessions/2026-12-08-S7a-1.md`). `apply`'s two argument forms
+  and its preconditions in 6.5's order run before any change: unknown feature (exit 2),
+  unknown candidate id from a fresh scan (exit 2), a toggles-only feature names `adopt`
+  (exit 2), both gates and prints the `note:` line, the manifest's keys pass the section 8
+  check (exit 2 on failure), and the working tree must be clean outside `.flagwire/`
+  (exit 1, `--allow-dirty`; outside a git repo `--no-commit` is needed). New packages
+  `internal/manifest` (reads `flags.json`) and the `apply` dispatch in `internal/cli`
+  (`apply.go`), with unit tests for both. `apply/advanced-preconditions` passes; score is
+  19 of 56. Committed `22d0ec5`.
 
 ## Next
 
-S7a apply: preconditions (`docs/PLAN.md`): `apply`'s two argument forms and its
-preconditions in 6.5's order, with their exit codes and messages, before any change; past
-them `apply` still stops as now. Spec: 6.5 (synopsis, "Preconditions"), 6.4 rule 5,
-section 8's key check. Tests: `apply/advanced-preconditions`. Then S7b to S7f, one session
-each.
+S7b apply: gating sites (`docs/PLAN.md`): `internal/rewrite` gates the sites in one Go file —
+`flags.Gate`/`flags.GateFunc` wrapping spliced back to front, the flags import added, gofmt
+(9.3) — verified by unit tests in `src/internal/rewrite` against the golden rewrites, not an
+acceptance test. Then S7c to S7f, one session each.
 
 ## Blocked
 
