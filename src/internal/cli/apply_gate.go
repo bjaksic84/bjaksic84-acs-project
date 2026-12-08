@@ -4,11 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"go/ast"
+	"go/types"
 	"os"
 	"path/filepath"
 	"sort"
-
-	"golang.org/x/tools/go/packages"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/rewrite"
@@ -28,8 +27,9 @@ type gateReport struct {
 // in candIDs[key] are sites; all the sites of one file are gated in one
 // rewrite.GateFile call. It returns the `gated` lines (one per key, in key
 // order, with one line per site beneath) and the set of packages with a
-// gated site.
-func applyGate(dir string, b *backup, mod *load.Module, doc *scan.ScanDoc, keys []string, candIDs map[string][]string) (*gateReport, error) {
+// gated site. flagsPath is the flags package's import path and names the
+// import names internal/load knows (importNames).
+func applyGate(dir string, b *backup, mod *load.Module, doc *scan.ScanDoc, keys []string, candIDs map[string][]string, flagsPath string, names map[string]string) (*gateReport, error) {
 	byID := map[string]scan.Candidate{}
 	for _, c := range doc.Candidates {
 		byID[c.ID] = c
@@ -61,36 +61,6 @@ func applyGate(dir string, b *backup, mod *load.Module, doc *scan.ScanDoc, keys 
 	}
 	sort.Strings(files)
 
-	// The name an unnamed import binds is the declared name of the
-	// imported package (PLAN S7d note 2); load them all at once.
-	imports := map[string]bool{}
-	for _, f := range mod.Files {
-		for _, imp := range f.File.Imports {
-			imports[importPath(imp)] = true
-		}
-	}
-	paths := make([]string, 0, len(imports))
-	for p := range imports {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	declared, err := importNames(dir, paths)
-	if err != nil {
-		return nil, err
-	}
-	importName := func(f *ast.File, imp *ast.ImportSpec) string {
-		if imp.Name != nil {
-			return imp.Name.Name
-		}
-		return declared[importPath(imp)]
-	}
-
-	flagsDir, err := flagsPackageDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	flagsPath := mod.Path + "/" + flagsDir
-
 	report := &gateReport{gatedPkgs: map[string]bool{}}
 	for _, rel := range files {
 		lf, ok := moduleFile(mod, rel)
@@ -98,12 +68,7 @@ func applyGate(dir string, b *backup, mod *load.Module, doc *scan.ScanDoc, keys 
 			return nil, fmt.Errorf("scan candidate in %s is not a module file", rel)
 		}
 		report.gatedPkgs[lf.PkgPath] = true
-		pkg := rewrite.Pkg{ImportName: importName}
-		for _, f := range mod.Files {
-			if f.PkgPath == lf.PkgPath {
-				pkg.Files = append(pkg.Files, f.File)
-			}
-		}
+		pkg := pkgOf(mod, lf.PkgPath, names)
 		path := filepath.Join(dir, rel)
 		src, err := os.ReadFile(path)
 		if err != nil {
@@ -166,32 +131,46 @@ func importPath(imp *ast.ImportSpec) string {
 	return p[1 : len(p)-1]
 }
 
-// importNames maps each import path in paths to the name the imported
-// package declares (PLAN S7d note 2): one packages.Load with NeedName over
-// the paths. A path that does not load is missing from the map, and the
-// caller falls back to the last element of the path (rewrite.Pkg).
-func importNames(dir string, paths []string) (map[string]string, error) {
-	if len(paths) == 0 {
-		return map[string]string{}, nil
-	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, fmt.Errorf("resolve %s: %w", dir, err)
-	}
-	cfg := &packages.Config{
-		Mode:       packages.NeedName,
-		Dir:        abs,
-		BuildFlags: []string{"-mod=readonly"},
-	}
-	pkgs, err := packages.Load(cfg, paths...)
-	if err != nil {
-		return nil, fmt.Errorf("load import names: %w", err)
-	}
+// importNames maps import paths to the name each imported package declares,
+// which a bare import binds (PLAN S7d note 2: github.com/jessevdk/go-flags is
+// package flags). Both sources are internal/load's: the module's own packages
+// by their files' package clause, and every other import by the type
+// information of the files that import it. A path neither knows is missing,
+// and rewrite.Pkg falls back to the path's last element.
+func importNames(mod *load.Module) map[string]string {
 	names := map[string]string{}
-	for _, p := range pkgs {
-		if p.PkgPath != "" && p.Name != "" {
-			names[p.PkgPath] = p.Name
+	for _, f := range mod.Files {
+		if f.File.Name.Name != "main" {
+			names[f.PkgPath] = f.File.Name.Name
 		}
 	}
-	return names, nil
+	for _, f := range mod.Files {
+		if f.Info == nil {
+			continue
+		}
+		for _, imp := range f.File.Imports {
+			p := importPath(imp)
+			if _, ok := names[p]; ok {
+				continue
+			}
+			if pn, ok := f.Info.Implicits[imp].(*types.PkgName); ok && pn.Imported() != nil {
+				names[p] = pn.Imported().Name()
+			}
+		}
+	}
+	return names
+}
+
+// pkgOf is the package at pkgPath as rewrite needs it: its files, and the
+// name a bare import binds there (importNames).
+func pkgOf(mod *load.Module, pkgPath string, names map[string]string) rewrite.Pkg {
+	pkg := rewrite.Pkg{ImportName: func(_ *ast.File, imp *ast.ImportSpec) string {
+		return names[importPath(imp)]
+	}}
+	for _, f := range mod.Files {
+		if f.PkgPath == pkgPath {
+			pkg.Files = append(pkg.Files, f.File)
+		}
+	}
+	return pkg
 }

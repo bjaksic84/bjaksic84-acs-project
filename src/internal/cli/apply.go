@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -64,7 +65,7 @@ func (l *stringList) Set(v string) error {
 }
 
 // runApply checks apply's preconditions (spec 6.5) in order and, once they
-// all pass, stops: the changes themselves come in a later slice.
+// all pass, runs steps 1 to 5; steps 6 to 8 come in later slices.
 func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	dir := fs.Lookup("dir").Value.String()
 
@@ -221,16 +222,35 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 			candIDs[key] = featureByKey[key].Candidates
 		}
 	}
-	report, err := applyGate(dir, b, mod, doc, keys, candIDs)
+	flagsDir, err := flagsPackageDir(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
+	flagsPath := path.Join(mod.Path, filepath.ToSlash(flagsDir))
+	names := importNames(mod)
+	report, err := applyGate(dir, b, mod, doc, keys, candIDs, flagsPath, names)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	// Step 5 (spec 6.5): flags.Setup() first in every main that reaches a
+	// gated site, or the note when none does.
+	setupLines, err := applyBootstrap(dir, b, mod, report.gatedPkgs, flagsPath, names)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	// Output so far, in spec 6.5's order: the gated lines, the generated
+	// line, then the added lines (or step 5's note).
 	for _, line := range report.lines {
 		fmt.Println(line)
 	}
-	fmt.Printf("%s\n", genLine)
+	fmt.Println(genLine)
+	for _, line := range setupLines {
+		fmt.Println(line)
+	}
 
-	// Step 5 and beyond come in a later slice.
+	// Steps 6 to 8 come in S7e and S7f.
 	return failf(ExitFail, "apply is not implemented yet")
 }
 

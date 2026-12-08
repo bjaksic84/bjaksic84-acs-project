@@ -2,13 +2,21 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
+
+const repoRoot = "../../.."
 
 // copyTree recursively copies src into dst, which must not exist yet.
 func copyTree(t *testing.T, src, dst string) {
@@ -36,16 +44,14 @@ func copyTree(t *testing.T, src, dst string) {
 	}
 }
 
-// shopModule copies the shop fixture into a fresh directory and runs init
-// and propose --no-llm on it, so apply has proposals to work from.
-func shopModule(t *testing.T) string {
+// shopCopy copies the shop fixture into a fresh directory, outside any git
+// repository, and runs each of the given commands on it.
+func shopCopy(t *testing.T, cmds ...[]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	copyTree(t, "../../../tests/fixtures/shop", dir)
-	for _, args := range [][]string{
-		{"init", "--dir", dir},
-		{"propose", "--dir", dir, "--no-llm"},
-	} {
+	copyTree(t, filepath.Join(repoRoot, "tests", "fixtures", "shop"), dir)
+	for _, args := range cmds {
+		args = append([]string{args[0], "--dir", dir}, args[1:]...)
 		code, out, errOut := capture(t, args)
 		if code != ExitOK {
 			t.Fatalf("%s: code = %d, stdout %q, stderr %q", args[0], code, out, errOut)
@@ -54,62 +60,181 @@ func shopModule(t *testing.T) string {
 	return dir
 }
 
-// cmpGofmt reports whether the two files hold the same Go source, compared
-// after gofmt so whitespace differences do not matter.
-func cmpGofmt(a, b string) error {
-	da, err := os.ReadFile(a)
-	if err != nil {
-		return err
-	}
-	db, err := os.ReadFile(b)
-	if err != nil {
-		return err
-	}
-	fa, err := format.Source(da)
-	if err != nil {
-		return fmt.Errorf("format %s: %w", a, err)
-	}
-	fb, err := format.Source(db)
-	if err != nil {
-		return fmt.Errorf("format %s: %w", b, err)
-	}
-	if !bytes.Equal(fa, fb) {
-		return fmt.Errorf("%s and %s differ:\n--- got ---\n%s\n--- want ---\n%s", a, b, fa, fb)
-	}
-	return nil
+// shopModule is the shop after init and propose --no-llm, so apply has
+// proposals to work from.
+func shopModule(t *testing.T) string {
+	t.Helper()
+	return shopCopy(t, []string{"init"}, []string{"propose", "--no-llm"})
 }
 
-// TestApplyGateStep4: apply admin gates the two /admin routes of the shop
-// (step 4 of spec 6.5) and still stops before step 5, so main.go is
-// untouched.
-func TestApplyGateStep4(t *testing.T) {
-	dir := shopModule(t)
-	code, out, errOut := capture(t, []string{"apply", "--dir", dir, "--no-commit", "admin"})
-	if code != ExitFail {
-		t.Fatalf("code = %d, want %d (stdout %q, stderr %q)", code, ExitFail, out, errOut)
+// normalizeGo mirrors the cmpgo comparison (tests/README.md): gofmt, with
+// every import in a single sorted block, so import grouping doesn't matter.
+// It is a local copy of tests/internal/script's NormalizeGo, which lives in
+// its own module.
+func normalizeGo(src []byte) (string, error) {
+	formatted, err := format.Source(src)
+	if err != nil {
+		return "", err
 	}
-	if !strings.Contains(errOut, "apply is not implemented yet") {
-		t.Fatalf("stderr = %q, want the not-implemented stop", errOut)
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "", formatted, parser.ParseComments)
+	if err != nil {
+		return "", err
 	}
-	gated := strings.Index(out, "gated admin: 2 routes")
-	gen := strings.Index(out, "generated internal/flags (flags.go, setup.go)")
-	if gated < 0 || gen < 0 || gated > gen {
-		t.Fatalf("stdout = %q, want the gated line before the generated line", out)
-	}
-	for _, line := range []string{
-		"  internal/web/routes.go:12  GET /admin/orders",
-		"  internal/web/routes.go:13  POST /admin/orders/{id}/refund",
-	} {
-		if !strings.Contains(out, line) {
-			t.Errorf("stdout = %q, want it to contain %q", out, line)
+	var specs []string
+	start, end := -1, -1
+	for _, d := range f.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok || gd.Tok != token.IMPORT {
+			continue
+		}
+		if start < 0 {
+			start = fset.Position(gd.Pos()).Offset
+		}
+		end = fset.Position(gd.End()).Offset
+		for _, s := range gd.Specs {
+			is := s.(*ast.ImportSpec)
+			line := is.Path.Value
+			if is.Name != nil {
+				line = is.Name.Name + " " + line
+			}
+			specs = append(specs, line)
 		}
 	}
-	if err := cmpGofmt(filepath.Join(dir, "internal/web/routes.go"),
-		"../../../tests/golden/shop-admin/internal/web/routes.go"); err != nil {
+	if start < 0 {
+		return string(formatted), nil
+	}
+	specPath := func(spec string) string { return spec[strings.IndexByte(spec, '"'):] }
+	sort.Slice(specs, func(i, j int) bool {
+		pi, pj := specPath(specs[i]), specPath(specs[j])
+		if pi != pj {
+			return pi < pj
+		}
+		return specs[i] < specs[j]
+	})
+	var b bytes.Buffer
+	b.Write(formatted[:start])
+	b.WriteString("import (\n")
+	for _, s := range specs {
+		b.WriteString("\t" + s + "\n")
+	}
+	b.WriteString(")")
+	b.Write(formatted[end:])
+	out, err := format.Source(b.Bytes())
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+// cmpGo compares the Go file at got with the one at want as cmpgo does.
+func cmpGo(t *testing.T, got, want string) {
+	t.Helper()
+	var norm [2]string
+	for i, p := range []string{got, want} {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if norm[i], err = normalizeGo(data); err != nil {
+			t.Fatalf("normalize %s: %v", p, err)
+		}
+	}
+	if norm[0] != norm[1] {
+		t.Errorf("%s differs from %s:\n--- got ---\n%s\n--- want ---\n%s", got, want, norm[0], norm[1])
+	}
+}
+
+// checkManifest compares flags.json's flags with want, a flags object.
+func checkManifest(t *testing.T, dir, want string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "flags.json"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cmpGofmt(filepath.Join(dir, "cmd/shop/main.go"),
-		"../../../tests/fixtures/shop/cmd/shop/main.go"); err != nil {
-		t.Fatalf("main.go changed though step 5 is not in yet: %v", err)
+	var got, w struct {
+		Flags map[string]any `json:"flags"`
 	}
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("flags.json: %v", err)
+	}
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Flags, w.Flags) {
+		t.Errorf("flags.json flags = %v, want %v", got.Flags, w.Flags)
+	}
+}
+
+// runToStep5 runs apply with args on dir and checks that it ran steps 1 to
+// 5, printed exactly wantOut, and stopped before step 6 (PLAN S7d).
+func runToStep5(t *testing.T, dir string, args []string, wantOut string) {
+	t.Helper()
+	code, out, errOut := capture(t, append([]string{"apply", "--dir", dir}, args...))
+	if code != ExitFail || !strings.Contains(errOut, "apply is not implemented yet") {
+		t.Fatalf("code = %d, stderr %q; want %d and the not-implemented stop (stdout %q)", code, errOut, ExitFail, out)
+	}
+	if out != wantOut {
+		t.Errorf("stdout:\n%s\nwant:\n%s", out, wantOut)
+	}
+}
+
+// TestApplyShopAdmin is apply/basic-shop-admin up to step 5, offline: init,
+// propose --no-llm, then apply admin gates the two /admin routes, generates
+// the flags package, adds flags.Setup() to the shop's main and writes the key
+// to flags.json, each as the goldens have it.
+func TestApplyShopAdmin(t *testing.T) {
+	dir := shopModule(t)
+	runToStep5(t, dir, []string{"--no-commit", "admin"}, `gated admin: 2 routes
+  internal/web/routes.go:12  GET /admin/orders
+  internal/web/routes.go:13  POST /admin/orders/{id}/refund
+generated internal/flags (flags.go, setup.go)
+added flags.Setup() to cmd/shop/main.go
+`)
+	golden := filepath.Join(repoRoot, "tests", "golden")
+	cmpGo(t, filepath.Join(dir, "internal/web/routes.go"), filepath.Join(golden, "shop-admin/internal/web/routes.go"))
+	cmpGo(t, filepath.Join(dir, "cmd/shop/main.go"), filepath.Join(golden, "shop-admin/cmd/shop/main.go"))
+	cmpGo(t, filepath.Join(dir, "internal/flags/flags.go"), filepath.Join(golden, "flags/admin/flags.go"))
+	cmpGo(t, filepath.Join(dir, "internal/flags/setup.go"), filepath.Join(golden, "flags/admin/setup.go"))
+	if _, err := os.Stat(filepath.Join(dir, "internal/flags/setup_ofrep.go")); err == nil {
+		t.Error("setup_ofrep.go was generated, though ofrep is not a provider")
+	}
+	checkManifest(t, dir, `{"flags": {"admin": {"flagType": "boolean", "defaultValue": true, "description": "Routes under /admin (2 routes)"}}}`)
+}
+
+// TestApplyShopCatalogKeyForm is apply/standard-manual-candidates up to step
+// 5, offline: the --key form, after init only, gates the two routes it is
+// given under a new key whose description is built as in 6.4 rule 5.
+func TestApplyShopCatalogKeyForm(t *testing.T) {
+	dir := shopCopy(t, []string{"init"})
+	runToStep5(t, dir, []string{"--no-commit", "--key", "catalog",
+		"--candidate", "route:GET /products", "--candidate", "route:GET /products/{id}"}, `gated catalog: 2 routes
+  internal/web/routes.go:9  GET /products
+  internal/web/routes.go:10  GET /products/{id}
+generated internal/flags (flags.go, setup.go)
+added flags.Setup() to cmd/shop/main.go
+`)
+	golden := filepath.Join(repoRoot, "tests", "golden")
+	cmpGo(t, filepath.Join(dir, "internal/web/routes.go"), filepath.Join(golden, "shop-catalog/internal/web/routes.go"))
+	cmpGo(t, filepath.Join(dir, "internal/flags/flags.go"), filepath.Join(golden, "flags/catalog/flags.go"))
+	cmpGo(t, filepath.Join(dir, "internal/flags/setup.go"), filepath.Join(golden, "flags/catalog/setup.go"))
+	// The shop's main reaches the gated package, so it gets flags.Setup()
+	// as in the admin golden.
+	cmpGo(t, filepath.Join(dir, "cmd/shop/main.go"), filepath.Join(golden, "shop-admin/cmd/shop/main.go"))
+	checkManifest(t, dir, `{"flags": {"catalog": {"flagType": "boolean", "defaultValue": true, "description": "Routes under /products (2 routes)"}}}`)
+}
+
+// TestApplyKeepsOtherFlags: a flag apply didn't create stays in flags.json
+// as it was, whatever its flagType and fields (5.2, PLAN S7d note 3).
+func TestApplyKeepsOtherFlags(t *testing.T) {
+	dir := shopModule(t)
+	other := `{"flagType": "string", "defaultValue": "blue", "description": "Theme", "variants": {"blue": "blue"}}`
+	if err := os.WriteFile(filepath.Join(dir, "flags.json"), []byte(`{"flags": {"theme": `+other+`}}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := capture(t, []string{"apply", "--dir", dir, "--no-commit", "admin"})
+	if code != ExitFail || !strings.Contains(errOut, "apply is not implemented yet") {
+		t.Fatalf("code = %d, stderr %q, stdout %q", code, errOut, out)
+	}
+	checkManifest(t, dir, fmt.Sprintf(`{"flags": {"theme": %s, "admin": {"flagType": "boolean", "defaultValue": true, "description": "Routes under /admin (2 routes)"}}}`, other))
 }

@@ -90,11 +90,7 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, error) {
 
 	flags := make([]gen.Flag, 0, len(m.Flags))
 	for _, key := range m.Keys() {
-		f, err := m.FlagOf(key)
-		if err != nil {
-			return "", err
-		}
-		flags = append(flags, gen.Flag{Key: key, Description: f.Description})
+		flags = append(flags, gen.Flag{Key: key, Description: m.Description(key)})
 	}
 	files := []struct {
 		name string

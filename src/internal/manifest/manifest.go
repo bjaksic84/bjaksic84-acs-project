@@ -90,6 +90,19 @@ func (m *Manifest) FlagOf(key string) (Flag, error) {
 	return f, nil
 }
 
+// Description returns the description of the flag at key, whatever its
+// flagType and other fields, which is all the generated package needs of
+// it (spec 8.1): "" when the flag has none, or no string one. A flag apply
+// didn't create may be of any type (spec 5.2), so FlagOf's boolean shape
+// can't be asked of it.
+func (m *Manifest) Description(key string) string {
+	var f struct {
+		Description string `json:"description"`
+	}
+	_ = json.Unmarshal(m.Flags[key], &f)
+	return f.Description
+}
+
 // Write writes the manifest with two-space indentation, keys sorted and a
 // final newline (spec 5.2). Every flag it did not create is kept as is.
 func (m *Manifest) Write(dir string) error {

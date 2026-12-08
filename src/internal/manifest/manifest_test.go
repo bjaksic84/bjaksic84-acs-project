@@ -209,3 +209,18 @@ func TestWriteEmptyFlags(t *testing.T) {
 		t.Fatalf("written bytes:\n%s\nwant:\n%s", data, want)
 	}
 }
+
+// TestDescriptionAnyFlagType: Description reads a flag of any type, which
+// FlagOf can't (spec 5.2: flags apply didn't create stay as they are).
+func TestDescriptionAnyFlagType(t *testing.T) {
+	m := &Manifest{Flags: map[string]json.RawMessage{
+		"theme":  json.RawMessage(`{"flagType": "string", "defaultValue": "blue", "description": "Theme", "variants": {"blue": "blue"}}`),
+		"limit":  json.RawMessage(`{"flagType": "integer", "defaultValue": 5}`),
+		"broken": json.RawMessage(`{"description": 7}`),
+	}}
+	for key, want := range map[string]string{"theme": "Theme", "limit": "", "broken": "", "missing": ""} {
+		if got := m.Description(key); got != want {
+			t.Errorf("Description(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
