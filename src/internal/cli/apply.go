@@ -245,6 +245,13 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		return failf(ExitFail, "%v", err)
 	}
 
+	// Idempotence (spec 6.5): when the steps changed nothing, print the
+	// message and exit 0 without steps 6-8 or a commit.
+	if len(b.originals) == 0 && len(b.created) == 0 {
+		fmt.Printf("nothing to apply: %s already gated\n", strings.Join(keys, ", "))
+		return ExitOK
+	}
+
 	// Output so far, in spec 6.5's order: the gated lines, the generated
 	// line, then the added lines (or step 5's note).
 	for _, line := range report.lines {

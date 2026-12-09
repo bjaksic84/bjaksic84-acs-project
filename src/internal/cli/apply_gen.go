@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -147,11 +148,19 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, error) {
 			return "", fmt.Errorf("render %s: %w", f.name, err)
 		}
 		path := filepath.Join(pkgDir, f.name)
-		if err := b.record(path); err != nil {
-			return "", err
+		old, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			return "", fmt.Errorf("read %s: %w", path, err)
 		}
-		if err := os.WriteFile(path, data, 0o644); err != nil {
-			return "", fmt.Errorf("write %s: %w", path, err)
+		// An unchanged file is not remembered, so a rerun of apply that
+		// changes nothing leaves an empty backup (spec 6.5 Idempotence).
+		if !bytes.Equal(old, data) {
+			if err := b.record(path); err != nil {
+				return "", err
+			}
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				return "", fmt.Errorf("write %s: %w", path, err)
+			}
 		}
 		names = append(names, f.name)
 	}

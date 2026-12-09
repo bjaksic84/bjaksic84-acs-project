@@ -191,3 +191,26 @@ func TestApplyGenRemembersCreatedDir(t *testing.T) {
 		t.Fatalf("created dir %s not removed", pkgDir)
 	}
 }
+
+// A rerun of applyGen over an unchanged package changes nothing and leaves
+// the backup empty (spec 6.5 Idempotence).
+func TestApplyGenUnchangedRecordsNothing(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"), []byte(""), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applyGen(dir, newBackup(), testManifest(t)); err != nil {
+		t.Fatal(err)
+	}
+	b := newBackup()
+	line, err := applyGen(dir, b, testManifest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(line, "generated ") {
+		t.Fatalf("line %q", line)
+	}
+	if len(b.originals) != 0 || len(b.created) != 0 {
+		t.Fatalf("unchanged gen touched the backup: %d originals, %v created", len(b.originals), b.created)
+	}
+}
