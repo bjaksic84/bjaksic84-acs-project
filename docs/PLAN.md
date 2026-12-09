@@ -246,7 +246,17 @@ put code where spec 9.1 says.
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.
 - **Spec:** 6.6.
 - **Tests:** `apply-verify` (3).
-- **Notes:** back up before the first write; restore `go.mod` and `go.sum` too.
+- **Notes:** back up before the first write; restore `go.mod` and `go.sum` too. A failure in 6.5
+  step 6 (`go get`, `go mod tidy`) rolls back the same way and exits 1. Two defects from S7e, each
+  with a unit test, before the rest (D-055): `flagwire.toml` is read in `internal/config` (9.1)
+  with `github.com/BurntSushi/toml` (9.2; record it in `docs/LICENSES.md` first), and `apply`,
+  `propose` (`[llm]`) and `scan` (`flags_package`) all read it there, instead of three line scans.
+  `apply`'s scan ignores a multi-line array, a comment after the value, `key=value` without spaces
+  and single-quoted strings, and drops a command with a comma in it (`go vet -tags=a,b ./...`), so
+  it runs the template's commands, or fewer, and says nothing. Second, an empty or blank entry in
+  `verify.commands` is refused before any change with exit 1 and
+  `flagwire: verify.commands has an empty entry`, instead of a panic. Q18 (an explicit
+  `commands = []`) is settled with the owner before this slice starts.
 
 ### S9 adopt
 - **Goal:** turn boolean env toggles into flags with the old expression as fallback.

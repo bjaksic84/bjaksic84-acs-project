@@ -35,8 +35,16 @@ section 4; the messages are the agent's. `--key ""` counts as no `--key`, though
 --key <key> A B`, which 6.7 refuses (`--key` takes one name only); and the note goes to stdout,
 where `--json` allows nothing but the document (section 4). The reviewing model's lean: write the
 agent's messages into 6.5 as they are, print `note:` lines on stderr under `--json`, and settle the
-several-toggles note with 6.7 before S9. Blocks: S7e (the note), S7g (`--json`). Found 2026-12-08
-(D-050).
+several-toggles note with 6.7 before S9. Blocks: S7g (`--json`), S9 (the several-toggles note).
+Found 2026-12-08 (D-050).
+
+**Q18. What does an explicit `commands = []` under `[verify]` mean?** (owner and the reviewing
+model) 5.1 gives the template's three commands and says how each runs; it doesn't say what an
+empty list does, or a missing `[verify]`. S7e runs the template's three in both cases, so a user
+who empties the list to turn verification off gets all three, and `verified:` lists commands they
+removed. The reviewing model's lean: a missing key keeps the template's three (as now); an
+explicit empty list verifies nothing and prints `flagwire: warning: verification skipped`, as
+`--no-verify` does. Blocks: S8. Found 2026-12-09 (D-055).
 
 ## Answered
 

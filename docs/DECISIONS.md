@@ -959,3 +959,41 @@ two fixes move to S7g, with the dirty check's move into `internal/gitx`; S7f kee
 card now carries at most two earlier defects (D-053), and S7f none. Q17 blocks S7g's `--json`, so it
 is settled with the owner before S7g starts rather than left for the agent to meet. The owner
 agreed to the move.
+
+## D-055 What S7e's check found; two defects carried to S8 (2026-12-09)
+
+S7e's check, as D-050 says, on the commits as pushed (`27c1de7`, `e1ea659`, `de12e3e`), with Go
+1.24.7 and the stand-in for `load.Load` (D-051). From the owner's copy of the chat: about 21
+minutes of thinking over 75 thoughts, two checkpoints, the reasoning budget cut in once; one shell
+call was refused (a `git add` and `git commit -m` chained), and the agent committed with
+`git commit -F` from a file it wrote in `.git/` and then removed. Score 19 to 20 of 56
+(`apply/standard-manual-candidates`).
+
+Right: steps 6 and 7 where S7d stopped, in `apply_verify.go` beside `apply.go`; the dependencies
+and versions 6.5 names, `go mod tidy` after them; the commands run in order at the module root,
+split on spaces without a shell, with flagwire's environment; the `verified:` line after S7d's
+lines, the commands joined by ` && `; `--no-verify` prints the warning on stderr (section 4);
+`--no-commit` exits 0 and the other path still stops before the commit, as the card says; a
+failure exits 1 (step 6) or 3 with 6.6's message and the last 30 lines (step 7), the rollback left
+to S8. S7d's unit tests stay offline through `stopAfterStep5`, set in the three places that run
+`apply` and reset by `t.Cleanup`. The code commit passes `gofmt`, `go vet` and the unit tests
+alone; no assertion was removed (one `!=` became `reflect.DeepEqual`, since the struct gained a
+slice). The step 6 path isn't run here (no module proxy); the owner's acceptance run covers it.
+
+Wrong, both from probes on the real code:
+
+- `verify.commands` is read by `tomlStringList`, a line scan beside S7d's `tomlValue` in
+  `cli/apply_gen.go`. A multi-line array, a comment after the value, `commands=[...]` without
+  spaces and single-quoted strings each leave the list unread, so the template's three run; a
+  comma inside a command (`go vet -tags=a,b ./...`) drops that command. Nothing is printed either
+  way, and `verified:` names what ran, not what the file says. 9.1 puts `flagwire.toml` in
+  `internal/config`, and 9.2 allows `github.com/BurntSushi/toml`; `propose`'s `[llm]` reader and
+  `scan`'s `flags_package` reader are line scans of their own.
+- An empty or blank entry (`commands = ["go build ./...", ""]`) panics in `runCommand`
+  (`args[0]` of nothing).
+
+A gap rather than a defect: an explicit `commands = []` runs the template's three, the agent's
+reading, with no question written; Q18 asks it. Both defects go to S8, the slice that owns
+`verify.commands`, which carried nothing; S7f stays free of carried items (D-054). The message for
+an empty entry is the reviewing model's, to keep S8 from meeting another gap like Q17. If S8 runs
+long, the move into `internal/config` is the part to split off.
