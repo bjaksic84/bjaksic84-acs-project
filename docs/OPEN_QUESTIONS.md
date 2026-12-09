@@ -16,37 +16,57 @@ a fake GitHub, so this blocks only the real UX test (U11) and the demo.
 **Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
 images by digest. Blocks: the Glas deploy (S19).
 
-**Q13. Should route-table entries be limited to struct types declared in the module?** (owner and
-the reviewing model) Spec 6.3.2 counts any struct literal with one pattern-shaped constant string
-and a handler-typed field, so `&http.Server{Addr: "/run/app.sock", Handler: mux}` is a route
-`/run/app.sock` (the S3 review's probe), and `apply` would gate the whole server. Every table in the
-suite and in Glas is a type of the app's own. Limiting it to the module's own struct types would fix
-this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
-real apps. Found 2026-12-05.
-
-**Q17. What does `apply` print in the cases 6.5 leaves open?** (owner and the reviewing model) The
-S7a agent filled them in without writing a question (`AGENTS.md` asks for one when a test needs
-what the spec doesn't say, and no test reaches these): both argument forms at once, `--candidate`
-without `--key`, `--key` without `--candidate` and no arguments exit 2 with messages of its own
-(section 4: wrong arguments); outside a git repository without `--no-commit`, exit 1 with
-`flagwire: outside a git repository; pass --no-commit` (a refused precondition). The codes follow
-section 4; the messages are the agent's. `--key ""` counts as no `--key`, though section 8 names
-`""` as a key it refuses. Two more gaps: with several toggles the note suggests `flagwire adopt
---key <key> A B`, which 6.7 refuses (`--key` takes one name only); and the note goes to stdout,
-where `--json` allows nothing but the document (section 4). The reviewing model's lean: write the
-agent's messages into 6.5 as they are, print `note:` lines on stderr under `--json`, and settle the
-several-toggles note with 6.7 before S9. Blocks: S7g (`--json`), S9 (the several-toggles note).
-Found 2026-12-08 (D-050).
-
-**Q18. What does an explicit `commands = []` under `[verify]` mean?** (owner and the reviewing
-model) 5.1 gives the template's three commands and says how each runs; it doesn't say what an
-empty list does, or a missing `[verify]`. S7e runs the template's three in both cases, so a user
-who empties the list to turn verification off gets all three, and `verified:` lists commands they
-removed. The reviewing model's lean: a missing key keeps the template's three (as now); an
-explicit empty list verifies nothing and prints `flagwire: warning: verification skipped`, as
-`--no-verify` does. Blocks: S8. Found 2026-12-09 (D-055).
-
 ## Answered
+
+**Q18. What does an explicit `commands = []` under `[verify]` mean?** It verifies nothing, and
+`apply` and `adopt` print `flagwire: warning: verification skipped`, as `--no-verify` does; without
+`[verify]` or its `commands`, the template's three run (2026-12-09, the owner's choice, the
+reviewing model's lean). 5.1 says so now, with the refusal of an empty entry (D-055). S8's card
+carries it. D-056, INT-044. The question's history:
+
+> **Q18. What does an explicit `commands = []` under `[verify]` mean?** (owner and the reviewing
+> model) 5.1 gives the template's three commands and says how each runs; it doesn't say what an
+> empty list does, or a missing `[verify]`. S7e runs the template's three in both cases, so a user
+> who empties the list to turn verification off gets all three, and `verified:` lists commands they
+> removed. The reviewing model's lean: a missing key keeps the template's three (as now); an
+> explicit empty list verifies nothing and prints `flagwire: warning: verification skipped`, as
+> `--no-verify` does. Blocks: S8. Found 2026-12-09 (D-055).
+
+**Q17. What does `apply` print in the cases 6.5 leaves open?** (2026-12-09, the owner's choices,
+each the reviewing model's lean) The S7a agent's messages for the argument forms and for running
+outside git are in 6.5 as they were written. `--key ""` is a key like any other, so section 8
+refuses it. Under `--json`, `note:` lines go to stderr (section 4). The toggles error and note name
+`adopt --key <key> <NAME>` for one toggle and the names alone for several, since 6.7's `--key` takes
+one name. S7g's card carries the `--json` rule, S9's the toggles messages and `--key ""`. D-056,
+INT-044. The question's history:
+
+> **Q17. What does `apply` print in the cases 6.5 leaves open?** (owner and the reviewing model) The
+> S7a agent filled them in without writing a question (`AGENTS.md` asks for one when a test needs
+> what the spec doesn't say, and no test reaches these): both argument forms at once, `--candidate`
+> without `--key`, `--key` without `--candidate` and no arguments exit 2 with messages of its own
+> (section 4: wrong arguments); outside a git repository without `--no-commit`, exit 1 with
+> `flagwire: outside a git repository; pass --no-commit` (a refused precondition). The codes follow
+> section 4; the messages are the agent's. `--key ""` counts as no `--key`, though section 8 names
+> `""` as a key it refuses. Two more gaps: with several toggles the note suggests `flagwire adopt
+> --key <key> A B`, which 6.7 refuses (`--key` takes one name only); and the note goes to stdout,
+> where `--json` allows nothing but the document (section 4). The reviewing model's lean: write the
+> agent's messages into 6.5 as they are, print `note:` lines on stderr under `--json`, and settle the
+> several-toggles note with 6.7 before S9. Blocks: S7g (`--json`), S9 (the several-toggles note).
+> Found 2026-12-08 (D-050).
+
+**Q13. Should route-table entries be limited to struct types declared in the module?** Yes
+(2026-12-09, the owner's choice, the reviewing model's lean): only the module's own struct types
+count, a named type declared in it or a `struct{...}` written out in its code, so
+`&http.Server{Addr: "/run/app.sock", Handler: mux}` is no longer a route. 6.3.2 says so now; no
+locked test changes. S10's card carries the code. D-056, INT-044. The question's history:
+
+> **Q13. Should route-table entries be limited to struct types declared in the module?** (owner and
+> the reviewing model) Spec 6.3.2 counts any struct literal with one pattern-shaped constant string
+> and a handler-typed field, so `&http.Server{Addr: "/run/app.sock", Handler: mux}` is a route
+> `/run/app.sock` (the S3 review's probe), and `apply` would gate the whole server. Every table in the
+> suite and in Glas is a type of the app's own. Limiting it to the module's own struct types would fix
+> this without changing a test. Blocks nothing in tier 1; worth deciding before S7 (apply) runs on
+> real apps. Found 2026-12-05.
 
 **Q16. What does the heuristic do with a key that slugs to nothing?** It leaves the feature out
 (2026-12-07, after S6, the owner's choice): 6.4 rule 4 says so now. The S6 review widened it to

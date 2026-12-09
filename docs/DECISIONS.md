@@ -997,3 +997,24 @@ reading, with no question written; Q18 asks it. Both defects go to S8, the slice
 `verify.commands`, which carried nothing; S7f stays free of carried items (D-054). The message for
 an empty entry is the reviewing model's, to keep S8 from meeting another gap like Q17. If S8 runs
 long, the move into `internal/config` is the part to split off.
+
+## D-056 Q13, Q17 and Q18 answered; the spec says so; S9 and S10 carry the code (2026-12-09)
+
+The owner settled the three questions that blocked S7 to S10, each as the reviewing model leaned.
+Q17: the S7a agent's messages for the argument forms and for running outside git go into 6.5 as
+written; `--key ""` is a key like any other, which section 8 refuses; under `--json`, `note:` lines
+go to stderr (section 4, for every command); the toggles error and note give
+`adopt --key <key> <NAME>` for one toggle and the names alone for several, since 6.5's
+`adopt --key <key> <NAME>...` contradicted 6.7's one name. Q18: an explicit `commands = []`
+verifies nothing, with the `--no-verify` warning; without `[verify]` or `commands`, the template's
+three run; 5.1 also takes the empty-entry refusal D-055 put on S8's card, so its message is the
+spec's rather than the card's. Q13: route-table entries count only for the module's own struct
+types, a named type declared in it or a `struct{...}` written in its code; the second part keeps
+an anonymous table counting, since Glas, which the repository doesn't hold, can't be checked here.
+
+No locked test changes: the toggles error is checked only for `flagwire adopt` on stderr, no
+script runs `adopt --key` with several names or `commands = []`, and every route table in the
+fixtures is a type of the app's own. Where the code goes, under D-053's limit of two carried items
+a card: the `--json` rule is S7g's own work; Q18's empty list is S8's, beside its two from D-055;
+S9 (`adopt`, which carried nothing) takes the toggles messages and `--key ""`; S10 takes Q13 as its
+second `scan` fix. S7f stays without carried items (D-054). Q1, Q4 and Q5 wait for S14 and S19.

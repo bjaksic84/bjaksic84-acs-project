@@ -239,8 +239,8 @@ put code where spec 9.1 says.
 - **Notes:** the two fixes, each with a unit test, before the rest: untracked files count
   whatever the user's git config says (`git status --porcelain --untracked-files=normal`; with
   `status.showUntrackedFiles=no` S7a's check sees none), and outside a git repository `apply`
-  needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too). Q17 (where
-  `note:` lines go under `--json`) is settled with the owner before this slice starts.
+  needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too). Under `--json`,
+  `note:` lines go to stderr (section 4, Q17).
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.
@@ -254,18 +254,21 @@ put code where spec 9.1 says.
   `apply`'s scan ignores a multi-line array, a comment after the value, `key=value` without spaces
   and single-quoted strings, and drops a command with a comma in it (`go vet -tags=a,b ./...`), so
   it runs the template's commands, or fewer, and says nothing. Second, an empty or blank entry in
-  `verify.commands` is refused before any change with exit 1 and
-  `flagwire: verify.commands has an empty entry`, instead of a panic. Q18 (an explicit
-  `commands = []`) is settled with the owner before this slice starts.
+  `verify.commands` is refused as 5.1 says, instead of a panic. Beyond the fixes, 5.1 now says what
+  an explicit `commands = []` does (no verification, with the warning; Q18).
 
 ### S9 adopt
 - **Goal:** turn boolean env toggles into flags with the old expression as fallback.
-- **Spec:** 6.7.
+- **Spec:** 6.7; 6.5's preconditions for the fixes below.
 - **Tests:** `adopt` (3).
+- **Notes:** two fixes to `apply` from Q17, each with a unit test, before the rest (D-056): the
+  toggles error and note name `adopt --key <key> <NAME>` for one toggle and the names alone for
+  several (S7a's code puts `--key` before every name, which 6.7 refuses); and `--key ""` is refused
+  by section 8's rule (exit 2) instead of counting as no `--key`.
 
 ### S10 status
 - **Goal:** compare the manifest with the flags the code checks.
-- **Spec:** 6.8; 6.3.3 for the fix below.
+- **Spec:** 6.8; 6.3.3 and 6.3.2 for the fixes below.
 - **Tests:** `status` (2).
 - **First, a fix carried over from S4:** `scan` takes a file as importing a vendor SDK when any of
   its import paths contains `openfeature`, `launchdarkly` or `unleash` (`fileImports` and the
@@ -274,6 +277,11 @@ put code where spec 9.1 says.
   flags. Before the `status` scripts, "the test" in `AGENTS.md`'s steps is a table-driven unit
   test in `src/`: for each SDK, a path from 6.3.3 is detected and a path that only contains the
   name (the examples in 6.3.3) isn't; commit the fix with it.
+- **Second fix, from Q13:** a route-table entry counts only for the module's own struct types
+  (6.3.2: a named type declared in the module, or a `struct{...}` written out in its code), in
+  `routeTableEntry` (`src/internal/scan/routes.go`). A unit test: `&http.Server{Addr:
+  "/run/app.sock", Handler: mux}` is not a route, and a module's own table type and an anonymous
+  `[]struct{...}` table still are; then `scan-routes/advanced-route-tables` still passes.
 
 ## Tier 2 slices
 

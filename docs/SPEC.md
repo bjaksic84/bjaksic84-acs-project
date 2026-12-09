@@ -72,7 +72,8 @@ other deployment platforms, a dashboard, a hosted service. They are the plan aft
 - Output goes to stdout; errors and warnings go to stderr as `flagwire: <message>` and
   `flagwire: warning: <message>`. Output never contains colour codes when stdout is not a terminal,
   or when `NO_COLOR` is set.
-- `--json` (where listed) prints one JSON document to stdout and nothing else there.
+- `--json` (where listed) prints one JSON document to stdout and nothing else there; the `note:`
+  lines a command would print go to stderr instead.
 - flagwire never writes outside the module, except its credentials (section 7.4) and the temporary
   directory.
 - flagwire never prints or logs a token or API key.
@@ -112,7 +113,10 @@ commands = ["go build ./...", "go vet ./...", "go test ./..."]
   `init --flags-package PATH` overrides it.
 - `providers`: `env` always; `provider add ofrep` appends `ofrep`.
 - `verify.commands`: run in order from the module root. Each is split on spaces into a program and
-  its arguments (no shell).
+  its arguments (no shell). Without `[verify]` or its `commands`, the template's three run. An empty
+  list, `commands = []`, verifies nothing: `apply` and `adopt` print
+  `flagwire: warning: verification skipped`, as with `--no-verify`. An empty or blank entry is
+  refused before any change (exit 1: `flagwire: verify.commands has an empty entry`).
 - `[llm]`: commented out by `init`. A model is configured when `[llm]` is present or
   `FLAGWIRE_LLM_BASE_URL` is set; then `propose` uses it (section 7.3). `FLAGWIRE_LLM_BASE_URL`,
   `FLAGWIRE_LLM_MODEL` and `FLAGWIRE_LLM_API_KEY` override the file; the key is never stored in
@@ -252,9 +256,12 @@ A route is registered through:
   string and whose second parameter's type is `http.Handler`, `http.HandlerFunc`, or
   `func(http.ResponseWriter, *http.Request)` (via `registrar`). Wrappers like Glas's `srv.Handle`
   are registrars; `http.StripPrefix`, which returns a handler, is not;
-- a **route table** entry: a composite literal of a struct type with exactly one field holding a
-  pattern-shaped constant string and at least one field whose type is one of the three handler types
-  above, keyed or not (via `route-table`). The handler is the first such field.
+- a **route table** entry: a composite literal of one of the module's own struct types (a named type
+  declared in the module, or a `struct{...}` written out in its code) with exactly one field holding
+  a pattern-shaped constant string and at least one field whose type is one of the three handler
+  types above, keyed or not (via `route-table`). The handler is the first such field. Types from
+  outside the module don't count, so `&http.Server{Addr: "/run/app.sock", Handler: mux}` is not a
+  route.
 
 In every case the pattern must be a constant string shaped like
 `^((GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE) )?/\S*$`; anything else is skipped.
@@ -402,21 +409,30 @@ Features are sorted by key; `candidates` and `toggles` by id. `source` is `heuri
 
 Gates candidates behind flags. The first form takes features from `.flagwire/proposals.json`; the
 second gates the given candidate ids (from a fresh scan) under one key, with the description built
-as in 6.4 rule 5.
+as in 6.4 rule 5. Anything else is a usage error (exit 2): both forms at once
+(`flagwire: apply takes either KEY arguments or --key, not both`), `--key` without `--candidate`
+(`flagwire: apply --key requires at least one --candidate`), `--candidate` without `--key`
+(`flagwire: apply --candidate requires --key`), and neither
+(`flagwire: apply requires at least one KEY, or --key with --candidate`). `--key ""` is a key like
+any other, so section 8 refuses it.
 
 **Preconditions**, checked before any change:
 
 1. `init` done (else exit 4).
 2. Every `KEY` is in the proposals (else exit 2: `flagwire: unknown feature "<key>"; run flagwire propose`).
    Every `--candidate` id is in a fresh scan (else exit 2: `flagwire: unknown candidate "<id>"`).
-   A feature with toggles but no candidates is an error (exit 2) that names the `adopt` command to
-   use instead. For a feature with both, apply gates the candidates and prints
-   `note: <key> also has toggles; run flagwire adopt --key <key> <NAME>...`.
+   A feature with toggles but no candidates is an error (exit 2:
+   `flagwire: feature "<key>" has toggles but no candidates; run flagwire adopt <ARGS>`). For a
+   feature with both, apply gates the candidates and prints
+   `note: <key> also has toggles; run flagwire adopt <ARGS>`. `<ARGS>` is `--key <key> <NAME>` for
+   one toggle, and the names alone, `<NAME> <NAME>...`, for several, since `adopt --key` takes one
+   name (6.7).
    Every key of the manifest as apply will leave it names a Go constant (section 8; else exit 2
    with its message).
 3. A git work tree with no uncommitted changes, untracked files included, outside `.flagwire/` (else exit 1:
    `flagwire: working tree has uncommitted changes; commit or stash them, or pass --allow-dirty`).
-   Outside a git repository, apply needs `--no-commit`.
+   Outside a git repository, apply needs `--no-commit` (else exit 1:
+   `flagwire: outside a git repository; pass --no-commit`).
 
 **Steps.**
 
