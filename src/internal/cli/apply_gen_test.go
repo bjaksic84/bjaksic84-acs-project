@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -37,6 +38,11 @@ func TestApplyConfigOf(t *testing.T) {
 			toml: "flags_package = internal/flags\nenv_prefix = FLAG_\n",
 			want: applyConfig{flagsPackage: "internal/flags", envPrefix: "FLAG_"},
 		},
+		{
+			name: "verify commands",
+			toml: "providers = [\"env\"]\n\n[verify]\ncommands = [\"go build ./...\", \"go vet ./...\"]\n",
+			want: applyConfig{verifyCommands: []string{"go build ./...", "go vet ./..."}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -48,7 +54,7 @@ func TestApplyConfigOf(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("got %+v, want %+v", got, tt.want)
 			}
 		})

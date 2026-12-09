@@ -170,6 +170,8 @@ func checkManifest(t *testing.T, dir, want string) {
 // 5, printed exactly wantOut, and stopped before step 6 (PLAN S7d).
 func runToStep5(t *testing.T, dir string, args []string, wantOut string) {
 	t.Helper()
+	stopAfterStep5 = true // keep the test offline (PLAN S7e)
+	t.Cleanup(func() { stopAfterStep5 = false })
 	code, out, errOut := capture(t, append([]string{"apply", "--dir", dir}, args...))
 	if code != ExitFail || !strings.Contains(errOut, "apply is not implemented yet") {
 		t.Fatalf("code = %d, stderr %q; want %d and the not-implemented stop (stdout %q)", code, errOut, ExitFail, out)
@@ -227,6 +229,8 @@ added flags.Setup() to cmd/shop/main.go
 // TestApplyKeepsOtherFlags: a flag apply didn't create stays in flags.json
 // as it was, whatever its flagType and fields (5.2, PLAN S7d note 3).
 func TestApplyKeepsOtherFlags(t *testing.T) {
+	stopAfterStep5 = true // keep the test offline (PLAN S7e)
+	t.Cleanup(func() { stopAfterStep5 = false })
 	dir := shopModule(t)
 	other := `{"flagType": "string", "defaultValue": "blue", "description": "Theme", "variants": {"blue": "blue"}}`
 	if err := os.WriteFile(filepath.Join(dir, "flags.json"), []byte(`{"flags": {"theme": `+other+`}}`+"\n"), 0o644); err != nil {

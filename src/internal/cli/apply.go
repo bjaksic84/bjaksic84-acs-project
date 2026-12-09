@@ -32,6 +32,12 @@ func applyCommand() command {
 	}
 }
 
+// stopAfterStep5, when set by a unit test, makes apply stop after step 5's
+// output lines with the not-implemented message, before step 6's go get.
+// It keeps the offline unit tests offline (PLAN S7e); production leaves it
+// false.
+var stopAfterStep5 bool
+
 // applyOptions holds apply's flag values (spec 6.5).
 type applyOptions struct {
 	json       bool
@@ -250,8 +256,37 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		fmt.Println(line)
 	}
 
-	// Steps 6 to 8 come in S7e and S7f.
-	return failf(ExitFail, "apply is not implemented yet")
+	// Unit tests keep steps 1-5 offline (PLAN S7e): when they set
+	// stopAfterStep5, apply stops here with the not-implemented message.
+	if stopAfterStep5 {
+		return failf(ExitFail, "apply is not implemented yet")
+	}
+
+	// Step 6 (spec 6.5): add the dependencies the generated code needs.
+	cfg, err := applyConfigOf(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	if err := applyStep6(dir, cfg.ofrep); err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+
+	// Step 7 (spec 6.5): verify unless --no-verify, which warns instead.
+	if opts.noVerify {
+		warnf("verification skipped")
+	} else {
+		line, err := applyStep7(dir, verifyCommandsOf(cfg))
+		if err != nil {
+			return failf(ExitVerify, "%v", err)
+		}
+		fmt.Println(line)
+	}
+
+	// Step 8 (spec 6.5), the commit, comes in S7f.
+	if !opts.noCommit {
+		return failf(ExitFail, "apply is not implemented yet")
+	}
+	return ExitOK
 }
 
 // loadProposals reads .flagwire/proposals.json (spec 6.4). A missing file is

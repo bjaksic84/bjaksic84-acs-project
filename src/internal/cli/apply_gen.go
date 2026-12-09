@@ -12,9 +12,10 @@ import (
 
 // applyConfig is the part of flagwire.toml apply needs (spec 5.1).
 type applyConfig struct {
-	flagsPackage string
-	envPrefix    string
-	ofrep        bool
+	flagsPackage   string
+	envPrefix      string
+	ofrep          bool
+	verifyCommands []string
 }
 
 // applyConfigOf reads flags_package, env_prefix and providers from
@@ -36,9 +37,30 @@ func applyConfigOf(dir string) (applyConfig, error) {
 			cfg.envPrefix = v
 		} else if v, ok := tomlValue(line, "providers"); ok && strings.Contains(v, "ofrep") {
 			cfg.ofrep = true
+		} else if v, ok := tomlStringList(line, "commands"); ok {
+			// The only `commands` key is [verify]'s (spec 5.1).
+			cfg.verifyCommands = v
 		}
 	}
 	return cfg, nil
+}
+
+// tomlStringList returns the value of a `key = ["a", "b"]` line of
+// flagwire.toml as a []string, unquoted.
+func tomlStringList(line, key string) ([]string, bool) {
+	prefix := key + " = ["
+	if !strings.HasPrefix(line, prefix) {
+		return nil, false
+	}
+	rest := strings.TrimSuffix(strings.TrimPrefix(line, prefix), "]")
+	var out []string
+	for _, part := range strings.Split(rest, ",") {
+		part = strings.TrimSpace(part)
+		if len(part) >= 2 && strings.HasPrefix(part, "\"") && strings.HasSuffix(part, "\"") {
+			out = append(out, part[1:len(part)-1])
+		}
+	}
+	return out, true
 }
 
 // tomlValue returns the value of key on a top-level `key = value` line of

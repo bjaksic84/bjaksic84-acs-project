@@ -123,6 +123,11 @@ func failf(code int, format string, args ...any) int {
 	return code
 }
 
+// warnf prints `flagwire: warning: <message>` to stderr (spec 4).
+func warnf(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "flagwire: warning: "+format+"\n", args...)
+}
+
 func usageText() string {
 	var b strings.Builder
 	b.WriteString("flagwire adds OpenFeature feature flags to Go codebases.\n\n")

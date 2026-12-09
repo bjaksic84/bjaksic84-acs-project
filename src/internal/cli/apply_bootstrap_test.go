@@ -171,6 +171,8 @@ func TestApplyBootstrap(t *testing.T) {
 // the name the gated file imports the flags package under.
 func flagsImportName(t *testing.T, files map[string]string) string {
 	t.Helper()
+	stopAfterStep5 = true // keep the test offline (PLAN S7e)
+	t.Cleanup(func() { stopAfterStep5 = false })
 	dir := writeModule(t, files)
 	if code, out, errOut := capture(t, []string{"init", "--dir", dir}); code != ExitOK {
 		t.Fatalf("init: code %d, stdout %q, stderr %q", code, out, errOut)
