@@ -1018,3 +1018,47 @@ fixtures is a type of the app's own. Where the code goes, under D-053's limit of
 a card: the `--json` rule is S7g's own work; Q18's empty list is S8's, beside its two from D-055;
 S9 (`adopt`, which carried nothing) takes the toggles messages and `--key ""`; S10 takes Q13 as its
 second `scan` fix. S7f stays without carried items (D-054). Q1, Q4 and Q5 wait for S14 and S19.
+
+## D-057 What S7f's check found; the reviewing model fixes the commit; one score run (2026-12-09)
+
+S7f's check, as D-050 says, on the commits as pushed (`3cf354f`, `41ca556`, `a15e755`,
+`71a7925`), with Go 1.24.7 and the stand-in for `load.Load` (D-051). From the owner's copy of the
+chat: 43 min 20 s at 27.9 tok/s, about 35 minutes of thinking over 99 thoughts, three
+checkpoints, the reasoning budget cut in once. Score 20 to 23 of 56: `apply/basic-shop-admin`,
+`apply/standard-route-tables`, and `apply-verify/advanced-no-verify`, which needed only a commit
+after `--no-verify` (the agent couldn't place the third and didn't guess).
+
+Right: step 8 in `apply_commit.go` beside `apply.go`, and git through the `git` command in
+`internal/gitx` (9.1); the branch rules (a current `flagwire/` branch kept, else
+`flagwire/<keys>` in argument order with `-2`, `-3`), checked by unit tests in a temporary
+repository; the message and trailers, singular and plural; the files staged from the backup's
+lists. The agent found its own defect and fixed it in `41ca556`: `go.mod` and `go.sum` were
+recorded in step 8, after step 6 had changed them, which would have given S8's rollback the
+wrong originals. Each code commit passes `gofmt`, `go vet` and the unit tests alone; no existing
+assertion was removed. A detached HEAD gets a new branch, as it should.
+
+Wrong, from probes on the real code: `gitx.Commit` ran `git commit` on the whole index, so with
+`--allow-dirty` a change the user had staged went into apply's commit, though 6.5 stages only
+apply's files; a file recorded as created that never appeared made `git add` fail after
+verification (no flow reaches it today: step 6 always creates `go.sum`); and a file apply created
+under a `.gitignore`d path made `git add` fail, leaving gated code that imports a package the
+commit can't hold. Every later card already carried two earlier fixes (D-053's limit), so at the
+owner's request the reviewing model wrote the fix (INT-045, `4c4b1fd`): `Commit` takes the
+files and commits only them (`git commit --only`), `Stage` adds them with `-f`, `changedFiles`
+skips a missing file and sorts. Each has a unit test that fails without it; the agent's
+`TestChangedFiles` recorded a created file without writing it, a state apply never leaves, and
+now writes it.
+
+Two smaller things. The agent's Notes record that Go 1.27.3 rejects
+`run(dir, "add", "--", files...)` as new toolchain behaviour; it is the Go spec since 1.0 (an
+argument with `...` must be the only one for the variadic parameter). The workaround it wrote is
+the right code; the detour cost 14 thoughts, about three minutes. And `make score` ran four times
+at `a15e755`, three of them to read another part of its table and one after a checkpoint whose
+Notes were behind the uncommitted `STATUS.md`, so `score.csv` holds four identical rows, as in
+S7a (D-050). The rows stay, since they are real runs. `AGENTS.md` step 9 now has the agent run
+`make score SUMMARY=.score/score.md` once and read the table there (INT-046).
+
+The S7e check and the answers to Q13, Q17 and Q18 (`63fe2b4`, `beaf901`) weren't on `main` when
+S7f ran: the owner's S7e export commit went onto `de12e3e` without them. They touch none of
+S7f's files and S7f needed none of them; this review re-applies them unchanged as `c05ac44` and
+`3d3500d`, before the fix.

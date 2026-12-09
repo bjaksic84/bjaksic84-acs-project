@@ -10,7 +10,9 @@ step 8 — it commits on the current branch when it starts with `flagwire/`, els
 `flagwire/<keys>` branch (keys in argument order, `-2`, `-3`... appended when taken),
 staging only the files apply changed or created (go.mod and go.sum recorded before step
 6), with 6.5's message and trailers, and prints the exact `committed on branch <name>`
-line. Git goes through the `git` command in new package `internal/gitx` (9.1).
+line. Git goes through the `git` command in new package `internal/gitx` (9.1). After the S7f check,
+`gitx.Commit` takes the files and commits only them, and `gitx.Stage` adds them with `-f`
+(INT-045, D-057).
 `apply/basic-shop-admin` and `apply/standard-route-tables` pass; score is 23 of 56.
 
 ## Score
