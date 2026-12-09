@@ -9,18 +9,10 @@ import (
 )
 
 // applyStep8 runs step 8 of spec 6.5: commit the changes on a flagwire/
-// branch. It records go.mod and go.sum (step 6 changes them), stages only
-// the files apply changed or created, commits with 6.5's message, and
+// branch. It stages only the files apply changed or created (go.mod and
+// go.sum were recorded before step 6), commits with 6.5's message, and
 // returns the exact output line `committed on branch <name>`.
 func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool) (string, error) {
-	// go.mod and go.sum are changed by step 6's go get / go mod tidy;
-	// record them before staging so they are in the changed list (and in
-	// S8's rollback list).
-	for _, name := range []string{"go.mod", "go.sum"} {
-		if err := b.record(filepath.Join(dir, name)); err != nil {
-			return "", err
-		}
-	}
 	files := changedFiles(b, dir)
 	current, err := gitx.Current(dir)
 	if err != nil {

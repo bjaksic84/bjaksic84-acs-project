@@ -262,6 +262,14 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		return failf(ExitFail, "apply is not implemented yet")
 	}
 
+	// Record go.mod and go.sum before step 6 changes them: they are in the
+	// changed list (step 8 stages them) and in S8's rollback list.
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if err := b.record(filepath.Join(dir, name)); err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+	}
+
 	// Step 6 (spec 6.5): add the dependencies the generated code needs.
 	cfg, err := applyConfigOf(dir)
 	if err != nil {
