@@ -239,3 +239,52 @@ func TestCommitNoFiles(t *testing.T) {
 		t.Fatal("Commit with no files succeeded")
 	}
 }
+
+// TestCheckApplyPreconditions covers the spec 6.5 git preconditions:
+// outside a git repository apply needs --no-commit, even with
+// --allow-dirty; inside a repository without --allow-dirty the tree must
+// be clean outside .flagwire/, and untracked files count whatever the
+// user's git config says.
+func TestCheckApplyPreconditions(t *testing.T) {
+	plain := t.TempDir()
+	if err := CheckApplyPreconditions(plain, false, false); err == nil || !strings.Contains(err.Error(), "outside a git repository") {
+		t.Fatalf("no repo, no --no-commit: %v", err)
+	}
+	if err := CheckApplyPreconditions(plain, false, true); err != nil {
+		t.Fatalf("no repo with --no-commit: %v", err)
+	}
+	// --allow-dirty does not lift the outside-repo rule.
+	if err := CheckApplyPreconditions(plain, true, false); err == nil || !strings.Contains(err.Error(), "outside a git repository") {
+		t.Fatalf("no repo with --allow-dirty: %v", err)
+	}
+
+	repo := newRepo(t)
+	if err := CheckApplyPreconditions(repo, false, false); err != nil {
+		t.Fatalf("clean repo: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".flagwire"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".flagwire", "scan.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckApplyPreconditions(repo, false, false); err != nil {
+		t.Fatalf(".flagwire/ is ignored: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "extra.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckApplyPreconditions(repo, false, false); err == nil || !strings.Contains(err.Error(), "working tree has uncommitted changes") {
+		t.Fatalf("untracked file: %v", err)
+	}
+	if err := CheckApplyPreconditions(repo, true, false); err != nil {
+		t.Fatalf("--allow-dirty skips the clean-tree check: %v", err)
+	}
+	// The untracked file still counts when the user's git config hides it.
+	if out, err := run(repo, "config", "status.showUntrackedFiles", "no"); err != nil {
+		t.Fatalf("git config: %v\n%s", err, out)
+	}
+	if err := CheckApplyPreconditions(repo, false, false); err == nil || !strings.Contains(err.Error(), "working tree has uncommitted changes") {
+		t.Fatalf("untracked file hidden by user config must still count: %v", err)
+	}
+}

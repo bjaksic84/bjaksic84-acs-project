@@ -4,7 +4,6 @@ import (
 	"flag"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -187,41 +186,5 @@ func TestRunApplyUnknownCandidateID(t *testing.T) {
 	fs, opts := applyFS(t, dir, []string{"--key", "fresh", "--candidate", "route:GET /gone"})
 	if code := runApply(fs, fs.Args(), opts); code != ExitUsage {
 		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
-	}
-}
-
-func TestCheckCleanTree(t *testing.T) {
-	plain := t.TempDir()
-	if err := checkCleanTree(plain, false); err == nil || !strings.Contains(err.Error(), "outside a git repository") {
-		t.Fatalf("no repo without --no-commit: %v", err)
-	}
-	if err := checkCleanTree(plain, true); err != nil {
-		t.Fatalf("no repo with --no-commit: %v", err)
-	}
-
-	repo := t.TempDir()
-	if err := exec.Command("git", "init", "-q", repo).Run(); err != nil {
-		t.Skipf("git init failed: %v", err)
-	}
-	if err := checkCleanTree(repo, false); err != nil {
-		t.Fatalf("clean repo: %v", err)
-	}
-	if err := os.MkdirAll(filepath.Join(repo, ".flagwire"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(repo, ".flagwire", "scan.json"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkCleanTree(repo, false); err != nil {
-		t.Fatalf(".flagwire/ is ignored: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(repo, "extra.go"), []byte("package main"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkCleanTree(repo, false); err == nil || !strings.Contains(err.Error(), "working tree has uncommitted changes") {
-		t.Fatalf("untracked file: %v", err)
-	}
-	if err := checkCleanTree(repo, true); err == nil {
-		t.Fatal("untracked file with noCommit: expected the same error")
 	}
 }

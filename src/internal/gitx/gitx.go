@@ -24,6 +24,39 @@ func tailLines(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// CheckApplyPreconditions checks apply's git preconditions (spec 6.5).
+// Outside a git repository apply needs --no-commit, even with
+// --allow-dirty. Inside a repository, without --allow-dirty, the working
+// tree must be clean outside .flagwire/ (spec 5.3); untracked files count
+// whatever the user's git config says (--untracked-files=normal).
+func CheckApplyPreconditions(dir string, allowDirty, noCommit bool) error {
+	out, err := run(dir, "rev-parse", "--is-inside-work-tree")
+	if err != nil || strings.TrimSpace(out) != "true" {
+		if noCommit {
+			return nil
+		}
+		return fmt.Errorf("outside a git repository; pass --no-commit")
+	}
+	if allowDirty {
+		return nil
+	}
+	out, err = run(dir, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return fmt.Errorf("check working tree: %w\n%s", err, tailLines(out, 30))
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if len(line) < 4 {
+			continue
+		}
+		p := line[3:]
+		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
+			continue
+		}
+		return fmt.Errorf("working tree has uncommitted changes; commit or stash them, or pass --allow-dirty")
+	}
+	return nil
+}
+
 // Current returns the current branch name, or "" when HEAD is detached.
 func Current(dir string) (string, error) {
 	out, err := run(dir, "branch", "--show-current")

@@ -5,12 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/manifest"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
@@ -177,12 +177,11 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		return failf(ExitUsage, "%v", err)
 	}
 
-	// 3. The git work tree is clean outside .flagwire/, or --allow-dirty;
-	// outside a repository apply needs --no-commit (spec 6.5).
-	if !opts.allowDirty {
-		if err := checkCleanTree(dir, opts.noCommit); err != nil {
-			return failf(ExitFail, "%v", err)
-		}
+	// 3. Git preconditions (spec 6.5): outside a repository apply needs
+	// --no-commit, even with --allow-dirty; inside one, without
+	// --allow-dirty, the tree must be clean outside .flagwire/.
+	if err := gitx.CheckApplyPreconditions(dir, opts.allowDirty, opts.noCommit); err != nil {
+		return failf(ExitFail, "%v", err)
 	}
 
 	// Steps 1-2 (spec 6.5): back up the files apply will change, and add each
@@ -343,32 +342,4 @@ func toggleNames(ids []string) string {
 		names = append(names, strings.TrimPrefix(strings.TrimPrefix(id, "env:"), "flag:"))
 	}
 	return strings.Join(names, " ")
-}
-
-// checkCleanTree reports the spec 6.5 precondition: outside a git repository
-// apply needs --no-commit; inside one the tree must be clean, untracked
-// files included, outside .flagwire/ (spec 5.3).
-func checkCleanTree(dir string, noCommit bool) error {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--is-inside-work-tree").Output()
-	if err != nil || strings.TrimSpace(string(out)) != "true" {
-		if noCommit {
-			return nil
-		}
-		return fmt.Errorf("outside a git repository; pass --no-commit")
-	}
-	out, err = exec.Command("git", "-C", dir, "status", "--porcelain").Output()
-	if err != nil {
-		return fmt.Errorf("check working tree: %w", err)
-	}
-	for _, line := range strings.Split(string(out), "\n") {
-		if len(line) < 4 {
-			continue
-		}
-		p := line[3:]
-		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
-			continue
-		}
-		return fmt.Errorf("working tree has uncommitted changes; commit or stash them, or pass --allow-dirty")
-	}
-	return nil
 }
