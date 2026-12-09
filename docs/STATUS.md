@@ -1,21 +1,24 @@
 # Status
 
-Updated 2026-12-08 (after S7d).
+Updated 2026-12-09 (after S7e).
 
 ## Current slice
 
-**S7e apply without a commit** (`docs/PLAN.md`). S7d done
-(`docs/sessions/2026-12-08-S7d-1.md`, finished by the reviewing model, INT-040): `apply`
-runs 6.5's steps 1 to 5, one file each beside `apply.go` (`apply_backup.go`,
-`apply_manifest.go`, `apply_gen.go`, `apply_gate.go`, `apply_bootstrap.go`), prints the
-`gated`, `generated` and `added flags.Setup()` lines (or step 5's note), then stops with
-`apply is not implemented yet`, exit 1. Verified by unit tests in `src/internal/cli` that
-run `apply --no-commit` on shop in both forms and compare with the goldens as `cmpgo` does.
-Score unchanged: 19 of 56.
+**S7f apply's commit** (`docs/PLAN.md`). S7e done
+(`docs/sessions/2026-12-09-S7e-1.md`): `apply` now runs 6.5's steps 6 and 7 — step 6 adds
+`github.com/open-feature/go-sdk@v1.20.0` (and the OFREP provider when configured) then
+`go mod tidy` (failure exits 1; the rollback comes in S8), step 7 runs `verify.commands`
+in order (the init template's three when none are set) and prints the exact
+`verified:` line, or `flagwire: warning: verification skipped` with `--no-verify`
+(first failure exits 3 with the 6.6 message plus the command's last 30 lines).
+`--no-commit` exits 0; without it `apply` still stops before step 8's commit with
+`apply is not implemented yet`, exit 1. The offline unit tests keep steps 1–5 offline via
+the test-only `stopAfterStep5` hook. `apply/standard-manual-candidates` passes.
+Score: 20 of 56.
 
 ## Score
 
-19 of 56 locked tests pass (tier 1: 19/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+20 of 56 locked tests pass (tier 1: 20/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -122,10 +125,21 @@ Score unchanged: 19 of 56.
   step 3 reads only each flag's description, and the card's test compares both forms on shop
   with the goldens. Score unchanged: 19 of 56. Committed `9de19e3`, `76afb4e`, `391b99e`,
   `50d6dbb`, `21458e9`, `d2a078d`, `34df13f` (step 4 as the agent left it), `1af5cf4`.
+- 2026-12-09: S7e done (`docs/sessions/2026-12-09-S7e-1.md`). `apply` runs 6.5's steps 6 and 7
+  in new file `apply_verify.go` (plus `warnf` in `cli.go`, and `tomlStringList` reading
+  `verify.commands` in `apply_gen.go`): step 6 `go get`s the OpenFeature SDK (and the OFREP
+  provider when configured) then `go mod tidy` (failure exits 1; the rollback comes in S8),
+  step 7 runs `verify.commands` in order (the init template's three when none are set) and
+  prints the exact `verified:` line, or `flagwire: warning: verification skipped` with
+  `--no-verify` (first failure exits 3 with the 6.6 message plus the command's last 30 lines).
+  `--no-commit` now exits 0; without it `apply` still stops before step 8's commit with
+  `apply is not implemented yet`, exit 1. The offline unit tests keep steps 1–5 offline via
+  the test-only `stopAfterStep5` hook. `apply/standard-manual-candidates` passes; score is
+  20 of 56. Committed `27c1de7`.
 
 ## Next
 
-S7e apply without a commit (`docs/PLAN.md`). Then S7f and S7g, one session each.
+S7f apply's commit (`docs/PLAN.md`). Then S7g, one session each.
 
 ## Blocked
 
