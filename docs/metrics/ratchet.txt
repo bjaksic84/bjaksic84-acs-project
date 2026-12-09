@@ -1,6 +1,7 @@
 # Acceptance tests that have passed. make score keeps every one passing;
 # make score-update adds new ones. Removing a line needs a logged intervention.
 apply/advanced-preconditions
+apply/standard-manual-candidates
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
