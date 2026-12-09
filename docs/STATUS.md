@@ -1,23 +1,22 @@
 # Status
 
-Updated 2026-12-09 (after S7f).
+Updated 2026-12-09 (after S7g).
 
 ## Current slice
 
-**S7g apply: idempotence, `--json` and the dirty check** (`docs/PLAN.md`). S7f done
-(`docs/sessions/2026-12-09-S7f-1.md`): without `--no-commit`, `apply` now runs 6.5's
-step 8 — it commits on the current branch when it starts with `flagwire/`, else on a new
-`flagwire/<keys>` branch (keys in argument order, `-2`, `-3`... appended when taken),
-staging only the files apply changed or created (go.mod and go.sum recorded before step
-6), with 6.5's message and trailers, and prints the exact `committed on branch <name>`
-line. Git goes through the `git` command in new package `internal/gitx` (9.1). After the S7f check,
-`gitx.Commit` takes the files and commits only them, and `gitx.Stage` adds them with `-f`
-(INT-045, D-057).
-`apply/basic-shop-admin` and `apply/standard-route-tables` pass; score is 23 of 56.
+**S8 Verification and rollback** (`docs/PLAN.md`). S7g done
+(`docs/sessions/2026-12-09-S7g-1.md`): the dirty check moved into
+`gitx.CheckApplyPreconditions` with the two D-054 fixes (`--untracked-files=normal`, so
+untracked files count whatever the user's git config says, and outside a git repo
+`--no-commit` is required even with `--allow-dirty`); `apply` is idempotent — when nothing
+changes it prints `nothing to apply: <keys> already gated` and exits 0 without steps 6-8 or
+a commit; and `apply --json` prints the one `flagwire.apply/v1` document on stdout (site
+ids sorted by file then line, empty lists as `[]`), with the `note:` lines on stderr.
+`apply/advanced-registrar-idempotent` passes; score is 24 of 56.
 
 ## Score
 
-23 of 56 locked tests pass (tier 1: 23/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+24 of 56 locked tests pass (tier 1: 24/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -135,10 +134,18 @@ line. Git goes through the `git` command in new package `internal/gitx` (9.1). A
   `apply is not implemented yet`, exit 1. The offline unit tests keep steps 1–5 offline via
   the test-only `stopAfterStep5` hook. `apply/standard-manual-candidates` passes; score is
   20 of 56. Committed `27c1de7`.
+- 2026-12-09: S7g done (`docs/sessions/2026-12-09-S7g-1.md`). The dirty check moved into
+   `gitx.CheckApplyPreconditions` with the two D-054 fixes, each unit-tested; `apply` became
+   idempotent (nothing changed: `nothing to apply: <keys> already gated`, no steps 6-8, no
+   commit, exit 0); and `apply --json` prints the one `flagwire.apply/v1` document on stdout
+   (site ids sorted by file then line, empty lists as `[]`), `note:` lines on stderr, with
+   the generated paths, branch and short sha from steps 3-8 feeding the document.
+   `apply/advanced-registrar-idempotent` passes; apply is 5 of 5; score is 24 of 56.
+   Committed `66962f3`, `79c645f`, `9e1f956`, `c4f5509`.
 
 ## Next
 
-S7f apply's commit (`docs/PLAN.md`). Then S7g, one session each.
+S8 Verification and rollback (`docs/PLAN.md`).
 
 ## Blocked
 
