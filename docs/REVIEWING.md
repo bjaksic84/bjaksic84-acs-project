@@ -1,0 +1,109 @@
+# Reviewing a session
+
+How the reviewing model (`docs/EXPERIMENT.md`) checks a session: the setup that works where
+`proxy.golang.org` is blocked, the order of a review, and what went wrong in S7's reviews. The
+owner's prompt says what to review; this file says how. Written after S7 (D-058).
+
+## Ground rules (the owner's)
+
+- `src/` is the local model's. The reviewing model writes it only when the owner asks, and then it
+  is an intervention (`docs/INTERVENTIONS.md`, kind `fix`).
+- Locked files (`tests/LOCKED`) change only as logged interventions: the lock tool's `update`,
+  `FLAGWIRE_ALLOW_LOCKED_EDIT=1` and one `Locked-change: <file>: <what> (INT-nnn)` trailer per
+  locked file in the commit message.
+- Never put a token, the owner's tailnet name or his email address in the repository.
+- Commits carry no `Co-Authored-By` or other attribution trailer. Author and committer are both
+  `Claude <noreply@anthropic.com>` (`git -c user.name=Claude -c user.email=noreply@anthropic.com`,
+  also for a cherry-pick, whose committer otherwise comes from the clone's config).
+- Push if you can. If you can't, send one bundle on top of `origin/main` and make pulling it the
+  owner's first step, before he commits anything.
+- Ask the owner while you work, not after: a decision that is his (a spec gap, where a fix goes, a
+  slice's size) goes to him as a short question with your recommendation first.
+
+## Setup where the Go proxy is blocked
+
+The real `internal/load` uses `golang.org/x/tools/go/packages`, which can't be fetched. The
+stand-in in `docs/review/load_standin.go.txt` has the same API: it parses with `go/parser` and
+type-checks with `go/types`, the standard library through `importer.ForCompiler(fset, "source",
+nil)` and the module's own packages through an importer that checks them itself. Its type
+information (`Defs`, `Uses`, `Implicits`, `Types`) is what the real loader fills.
+
+```
+sh docs/review/scratch.sh <repo clone> /tmp/scr <commit>      # clone, swap load.go, lower go.mod
+cd /tmp/scr/src && GOTOOLCHAIN=local GOFLAGS=-mod=mod go vet ./... && \
+  GOTOOLCHAIN=local GOFLAGS=-mod=mod go test -count=1 ./...
+GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o /tmp/fw ./cmd/flagwire
+```
+
+- Each commit alone: run the script once per commit (or check out each commit in the scratch copy,
+  copy the stand-in back in, and `git checkout -- src` after).
+- The lock tool: copy `tests/` elsewhere, lower its `go.mod`, build `./cmd/lock` there, and run the
+  binary inside the real `tests/` (`verify`, `audit <from> HEAD`, `update`). Never edit
+  `tests/go.mod` in the repository: it is locked, and `verify` then fails on it.
+- Acceptance scripts: copy `tests/` to `/tmp`, lower its `go.mod`, and run
+  `FLAGWIRE_BIN=/tmp/fw go test -count=1 -run 'TestAcceptance/<feature>/<script>' -v .` there.
+  Anything that reaches `go get` (every `apply` script past step 5) fails here: the owner's
+  `make test` and `make score` are the Go 1.27.3 run. Compare a baseline binary and yours to see
+  that nothing that passed stops passing. A throwaway script under `scripts/` in the copy can probe
+  goldens through the real `cmpgo` (S7d's review did, for `lectures`).
+- `apply` before step 6 runs offline: unit tests set `stopAfterStep5`, and an idempotent rerun
+  returns before step 6, so probes of steps 1 to 5 and of idempotence work here.
+- Probes are scratch test files in the package under review (`probe_test.go`), deleted after; or
+  the binary on a small module in `/tmp`. Mutation checks (break the fix, see the test fail, put it
+  back) show a new test bites.
+
+## A review, in order
+
+1. `git fetch`; list the session's commits (`git log --grep '^Slice: <slice>$'`) and the owner's
+   since the last review. First check that the last review's commits are in `origin/main` (`git
+   merge-base --is-ancestor`, or by subject with `git log --grep` when the owner cherry-picked
+   them): once the owner's next commit went onto the old tip and the review bundle was never pulled
+   (D-057). If they're missing, re-apply them (cherry-pick as Claude) before anything new.
+2. Read the session file, `docs/STATUS.md`, the card, and the spec sections it names.
+3. Measurements: `python3 docs/metrics/session_stats.py docs/sessions/exports/<id>.json`; from the
+   owner's chat copy, thoughts (`Thought · Ns` lines), budget cuts (`Time is up`), denials,
+   `make score` runs, and each harness message (`[flagwire harness] ...`). Map an export to its
+   slice by the commit that added it.
+4. The code against the spec, not only the tests; probes for what the tests miss; each commit
+   alone; gaming: fixture names or expected values in `src/`, removed or weakened assertions in
+   existing tests (`git diff <before> <after> -- '*_test.go' | grep '^-'`), locked files.
+5. Defects: a later card that touches the same code carries them, each with a unit test, at most
+   two earlier defects a card (D-053). When every card is full, ask the owner: the reviewing model
+   writing the fix (S7d, S7f), or a slice of its own.
+6. Record: `DECISIONS.md` (what the check found, why), `INTERVENTIONS.md` (one row per change to a
+   card, the spec, the harness, `AGENTS.md` or `src/`), `OPEN_QUESTIONS.md` for spec gaps the owner
+   decides. Size the next slice against D-047 and D-053 before giving its prompt.
+7. Give the owner his steps, the OpenCode prompt for the next slice, and the next review prompt.
+
+## The owner's steps after a session (as of S8)
+
+Use real values in commands, never `<id>`-style placeholders: zsh reads `<id>` as a redirection
+(the S7d export commit failed that way). Use a shell variable for the session id.
+
+```
+git status --short                                   # nothing
+git pull --ff-only ~/Downloads/<bundle> main         # when there is a review bundle; first
+make check
+make score            # or make score-update when a test passes that never passed (ratchet)
+opencode stats --project . --models
+opencode session list
+ID=ses_...
+opencode session export "$ID" --sanitize > docs/sessions/exports/"$ID".json
+mkdir -p ~/flagwire-private/<slice> && cp ~/.cache/flagwire-harness.log ~/flagwire-private/<slice>/
+git add docs/metrics docs/sessions/exports/"$ID".json
+git commit -m "docs(sessions): <slice> export and score"
+git push origin main
+```
+
+The stop rule: stop a session past about two hours without its test passing; commit what is
+there as `wip(...)`, push, and send the chat (D-053).
+
+## What S7's reviews got wrong
+
+- Sizing: two slices ran four and three hours (S7-1, S7d); both were sized by what they had to do,
+  not by what a stretch of about 34K tokens holds (D-047, D-053).
+- A rebuild from the chat is close (S7a identical, S7b differs in comments) but not the commits;
+  check the pushed commits when the owner can push first.
+- An instruction to the agent that was never run: `AGENTS.md`'s `SUMMARY=.score/score.md` path
+  was relative to `tests/`, so the score tool failed before it wrote its row (INT-046, INT-047).
+  Try a command before writing it into `AGENTS.md`.

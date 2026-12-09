@@ -1,0 +1,228 @@
+// Package load loads a Go module's packages with type information, falling
+// back to syntax-only parsing when type-checking is not possible (spec 6.3).
+package load
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"go/importer"
+	"sort"
+)
+
+// File is one Go source file with its syntax tree and, when the package
+// type-checked, its type information.
+type File struct {
+	PkgPath string // import path of the containing package
+	RelPath string // module-relative path for reporting
+	Fset    *token.FileSet
+	File    *ast.File
+	Typed   bool // true when Types and Info are usable
+	Types   *types.Package
+	Info    *types.Info
+}
+
+// Module is a loaded Go module.
+type Module struct {
+	Path       string // module path from go.mod
+	Files      []File
+	IllTyped   int  // packages that did not type-check
+	SyntaxOnly bool // true when loading fell back to parsing without types
+}
+
+// Load loads every package in the module rooted at dir with full type
+// information. When `go list` cannot run at all, it falls back to parsing
+// each file on its own (SyntaxOnly).
+func Load(dir string) (*Module, error) {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s: %w", dir, err)
+	}
+	modPath, err := modulePath(filepath.Join(absDir, "go.mod"))
+	if err != nil {
+		return nil, fmt.Errorf("read go.mod: %w", err)
+	}
+	return standIn(absDir, modPath)
+}
+
+// syntaxLoad parses every non-test Go file under dir without type
+// information. It is used when `go list` cannot run at all.
+func syntaxLoad(dir, modPath string) (*Module, error) {
+	fset := token.NewFileSet()
+	mod := &Module{Path: modPath, SyntaxOnly: true}
+	dirs := map[string]bool{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != dir && (name == "vendor" || name == "testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			return fmt.Errorf("parse %s: %w", rel(dir, path), err)
+		}
+		dirs[filepath.Dir(path)] = true
+		mod.Files = append(mod.Files, File{
+			PkgPath: pkgPathFor(modPath, dir, filepath.Dir(path)),
+			RelPath: rel(dir, path),
+			Fset:    fset,
+			File:    f,
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan %s: %w", dir, err)
+	}
+	mod.IllTyped = len(dirs)
+	return mod, nil
+}
+
+// pkgPathFor guesses the import path of a directory in syntax-only mode.
+func pkgPathFor(modPath, root, dir string) string {
+	d := rel(root, dir)
+	if d == "." {
+		return modPath
+	}
+	return modPath + "/" + d
+}
+
+// modulePath reads the module line of a go.mod file.
+func modulePath(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if rest, ok := strings.CutPrefix(line, "module "); ok {
+			p := strings.Trim(strings.TrimSpace(rest), `"`)
+			if p != "" {
+				return p, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no module line in %s", filepath.Base(path))
+}
+
+// rel makes path root-relative for reporting.
+func rel(root, path string) string {
+	r, err := filepath.Rel(root, path)
+	if err != nil {
+		return path
+	}
+	return r
+}
+
+// standIn is the review's stand-in for go/packages: it parses each directory's
+// non-test files and type-checks them, resolving the module's own packages
+// itself and the standard library with the source importer.
+func standIn(dir, modPath string) (*Module, error) {
+	fset := token.NewFileSet()
+	byDir := map[string][]*ast.File{}
+	paths := map[*ast.File]string{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != dir && (name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		byDir[filepath.Dir(path)] = append(byDir[filepath.Dir(path)], f)
+		paths[f] = path
+		return nil
+	})
+	if err != nil {
+		return syntaxLoad(dir, modPath)
+	}
+	mi := &modImporter{fset: fset, std: importer.ForCompiler(fset, "source", nil).(types.ImporterFrom),
+		modPath: modPath, root: dir, byDir: byDir, done: map[string]*checked{}}
+	dirs := make([]string, 0, len(byDir))
+	for d := range byDir {
+		dirs = append(dirs, d)
+	}
+	sort.Strings(dirs)
+	mod := &Module{Path: modPath}
+	for _, d := range dirs {
+		c := mi.check(d)
+		if c.ill {
+			mod.IllTyped++
+		}
+		for _, f := range byDir[d] {
+			mod.Files = append(mod.Files, File{PkgPath: c.path, RelPath: rel(dir, paths[f]), Fset: fset, File: f, Typed: !c.ill, Types: c.pkg, Info: c.info})
+		}
+	}
+	return mod, nil
+}
+
+type checked struct {
+	path string
+	pkg  *types.Package
+	info *types.Info
+	ill  bool
+}
+
+type modImporter struct {
+	fset    *token.FileSet
+	std     types.ImporterFrom
+	modPath string
+	root    string
+	byDir   map[string][]*ast.File
+	done    map[string]*checked
+}
+
+func (m *modImporter) Import(path string) (*types.Package, error) {
+	return m.ImportFrom(path, m.root, 0)
+}
+
+func (m *modImporter) ImportFrom(path, srcDir string, mode types.ImportMode) (*types.Package, error) {
+	if path == m.modPath || strings.HasPrefix(path, m.modPath+"/") {
+		d := filepath.Join(m.root, strings.TrimPrefix(strings.TrimPrefix(path, m.modPath), "/"))
+		if _, ok := m.byDir[d]; !ok {
+			return nil, fmt.Errorf("no package %s", path)
+		}
+		c := m.check(d)
+		if c.ill {
+			return c.pkg, fmt.Errorf("package %s has type errors", path)
+		}
+		return c.pkg, nil
+	}
+	return m.std.ImportFrom(path, srcDir, mode)
+}
+
+func (m *modImporter) check(d string) *checked {
+	if c, ok := m.done[d]; ok {
+		return c
+	}
+	c := &checked{path: pkgPathFor(m.modPath, m.root, d)}
+	m.done[d] = c
+	c.info = &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}, Implicits: map[ast.Node]types.Object{}, Scopes: map[ast.Node]*types.Scope{}, Instances: map[*ast.Ident]types.Instance{}}
+	conf := types.Config{Importer: m, Error: func(error) { c.ill = true }}
+	c.pkg, _ = conf.Check(c.path, m.fset, m.byDir[d], c.info)
+	return c
+}

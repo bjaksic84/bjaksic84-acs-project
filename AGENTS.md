@@ -66,10 +66,10 @@ So:
    Commit every `src/` file that `make check` just checked (`git status --short` lists none
    afterwards), so each commit passes on its own; that matters more than the size.
 8. Then **standard** the same way: read its script, write, test, commit. Then **advanced**.
-9. At the end: run `make score SUMMARY=.score/score.md` once. It writes the table it prints to
-   `.score/score.md` (and each script's output to `.score/test.log`): read those, rather than run
-   it again for another part of the table, since every run adds a row to
-   `docs/metrics/score.csv`. Fill in "Result" in your session file and update `docs/STATUS.md`
+9. At the end: run `make score SUMMARY=../.score/score.md` once (the path is relative to `tests/`,
+   where the score tool runs). It writes the table it prints to `.score/score.md` (and each
+   script's output to `.score/test.log`): read those, rather than run it again for another part of
+   the table, since every run adds a row to `docs/metrics/score.csv`. Fill in "Result" in your session file and update `docs/STATUS.md`
    to match. Commit both.
 
 ## Notes

@@ -255,7 +255,9 @@ put code where spec 9.1 says.
   and single-quoted strings, and drops a command with a comma in it (`go vet -tags=a,b ./...`), so
   it runs the template's commands, or fewer, and says nothing. Second, an empty or blank entry in
   `verify.commands` is refused as 5.1 says, instead of a panic. Beyond the fixes, 5.1 now says what
-  an explicit `commands = []` does (no verification, with the warning; Q18).
+  an explicit `commands = []` does (no verification, with the warning; Q18). Unit tests of the
+  rollback stay offline: test the restore on a backup directly, as S7f tested `applyStep8`, not
+  through `runApply`, whose step 6 runs `go get` (D-058).
 
 ### S9 adopt
 - **Goal:** turn boolean env toggles into flags with the old expression as fallback.

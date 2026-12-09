@@ -1062,3 +1062,69 @@ The S7e check and the answers to Q13, Q17 and Q18 (`63fe2b4`, `beaf901`) weren't
 S7f ran: the owner's S7e export commit went onto `de12e3e` without them. They touch none of
 S7f's files and S7f needed none of them; this review re-applies them unchanged as `c05ac44` and
 `3d3500d`, before the fix.
+
+## D-058 S7g's check, and the review of S7 as a whole (2026-12-09)
+
+**S7g**, checked on the pushed commits (`66962f3`, `79c645f`, `9e1f956`, `c4f5509`, `824ccf2`) with
+Go 1.24.7 and the stand-in for `load.Load`. Each code commit passes `gofmt`, `go vet` and the unit
+tests alone. Right: the dirty check moved into `gitx.CheckApplyPreconditions` with S7a's two
+fixes, each tested (untracked files count under `status.showUntrackedFiles=no`; outside git needs
+`--no-commit` even with `--allow-dirty`), and `TestCheckCleanTree` went with it, every case kept;
+steps 2 to 5 record a file only when they change it, so a rerun is idempotent: probed offline, the
+second `apply admin` prints `nothing to apply: admin already gated`, exits 0 and reaches no
+`go get`; `--json` prints only 6.5's document on stdout, with the nothing-to-apply line and step
+5's note on stderr (section 4); `apply/advanced-registrar-idempotent` passes, 24 of 56. The four
+scripts still failing that the agent called pre-existing are S8's two `apply-verify` scripts and
+the two tier-2 `apply-jobs` ones: planned, not broken. Gaps rather than defects: a rerun that adds
+a key still prints `gated <key>: N routes` for a key whose sites were already gated, and
+`--json`'s `commit` is the short sha; 6.5 says neither way. Small things the reviewing model fixed
+(INT-047): `TestApplyBootstrap` discarded the error of its second call, and `runApply`'s comment
+still gave steps 6 to 8 to later slices. The agent made a scratch repository inside the working
+tree (`.tmp-uf/`) and removed it with `rm -r` after `rm -rf` was denied, as D-049 intends. Its one
+`make score` ran with `AGENTS.md`'s `SUMMARY=.score/score.md`, a path the score tool resolves
+from `tests/`, so the tool failed before appending its row: `score.csv` has none for S7g. The
+agent noticed and summarised the results again without a row. The fault was the reviewing
+model's (INT-046, untried); INT-047 makes it `../.score/score.md`.
+
+**S7 as a whole**, eight sessions from the exports, the owner's chat copies and the checks
+(D-047, D-050 to D-057); each session file now has its Measurements and Verdict:
+
+| | S7-1 | S7a | S7b | S7c | S7d | S7e | S7f | S7g |
+|---|---|---|---|---|---|---|---|---|
+| Minutes | 283 | 37 | 84 | 48 | 224 | 31 | 43 | 83 |
+| Ended | stopped | done | done | done | stopped | done | done | done |
+| Checkpoints | 24 | 3 | 5 | 3 | 18 | 2 | 3 | 7 |
+| Thinking (minutes, thoughts) | | 29, 92 | 70, 162 | 37, 93 | 182, 399 | 21, 75 | 35, 99 | 65, 190 |
+| Thoughts over 2 minutes | | 3 | 8 | 2 | 16 | 2 | 3 | 1 |
+| Budget cuts | 9 | 1 | 4 | 1 | 9 | 1 | 1 | 1 |
+| Reasoning share of generated | 67% | 64% | 69% | 60% | 70% | 59% | 61% | |
+| Tool calls (failed) | 427 (6) | 107 (2) | 197 (2) | 119 (4) | 501 (5) | 101 (2) | 107 (3) | |
+| Score after | 18 | 19 | 19 | 19 | 19 | 20 | 23 | 24 |
+| Defects the check found | | 5 | 3 | 3 | 2 | 2 | 3 | 0 |
+| Interventions (in, after) | 2, 3 | 0, 2 | 0, 2 | 0, 1 | 1, 3 | 0, 2 | 0, 2 | 0, 1 |
+
+What it shows:
+
+- **Size decided everything.** The two slices sized by what they had to do ran four and three
+  hours and were stopped: 507 of the 833 minutes (61%) went to S7-1 and S7d. The six sized to a
+  stretch took 31 to 84 minutes each and finished on their own. D-053's two-carried-defects limit
+  came out of S7d. The owner kept S8 as one slice against the reviewing model's advice to split it
+  (internal/config, then rollback); S8's review should say whether it fit.
+- **The checkpoints work.** Every session kept its prompt near 50K, none had a response cut off
+  or a wait over a minute, and generation stayed at 27.6 to 28.1 tok/s throughout. D-048's stall
+  message fired only in S7g (twice, and it split the step as asked); the build reminder never
+  fired. S7d was busy without progress, which neither rule sees.
+- **The agent's recurring failures** are about believing its own reading over a run: `fs.Func`
+  (S7a), a gofmt-only comparison that failed on import grouping the locked tests ignore (S7d),
+  Go's variadic rule taken for a toolchain bug (S7f). Drafting in reasoning fell from S7b's eight
+  long thoughts to one in S7g.
+- **The checks earned their keep.** 18 defects no locked test reaches, every one carried to a
+  later card or fixed (three times by the reviewing model, at the owner's request: INT-040, INT-045,
+  INT-047); no gaming in any slice; every agent commit passes alone.
+- **The reviewing model's own misses:** S7d's size, an untried `AGENTS.md` command, and a review
+  bundle the owner never pulled (D-057). `docs/REVIEWING.md` and `docs/review/` now hold the
+  method and the stand-in, for a reviewer starting in a fresh session.
+
+The one change for S8: its card tells the agent to test the rollback on a backup directly, not
+through `runApply`, so its unit tests stay offline (INT-048). S7d's and S7e's tests needed a stop
+variable for the same reason.
