@@ -1,7 +1,10 @@
 # Acceptance tests that have passed. make score keeps every one passing;
 # make score-update adds new ones. Removing a line needs a logged intervention.
+apply-verify/advanced-no-verify
 apply/advanced-preconditions
+apply/basic-shop-admin
 apply/standard-manual-candidates
+apply/standard-route-tables
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
