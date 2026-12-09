@@ -949,3 +949,13 @@ scripts on binaries built from `d2a078d` and `1af5cf4`: the same 19 pass;
 stop at S7d's planned exit; a throwaway copy of `standard-route-tables` with `--no-commit` matched
 the lectures goldens through `cmpgo`. The real `load.Load` isn't run here; the owner's `make check`
 is that check.
+
+## D-054 S7f's carried fixes move to S7g (2026-12-09)
+
+After S7d (D-053), S7f is the heaviest slice left: a new `internal/gitx`, the branch and its
+naming, staging only what `apply` touched, the message and trailers, and S7a's two dirty-check
+fixes, which INT-035 carried and INT-038 moved there. S7g held only idempotence and `--json`. The
+two fixes move to S7g, with the dirty check's move into `internal/gitx`; S7f keeps the commit. Each
+card now carries at most two earlier defects (D-053), and S7f none. Q17 blocks S7g's `--json`, so it
+is settled with the owner before S7g starts rather than left for the agent to meet. The owner
+agreed to the move.

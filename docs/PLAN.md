@@ -226,18 +226,21 @@ put code where spec 9.1 says.
   `committed on branch` line.
 - **Spec:** 6.5 ("Commit", "Output").
 - **Tests:** `apply/basic-shop-admin`, then `apply/standard-route-tables`.
-- **Notes:** git through the `git` command, in `internal/gitx` (9.1). S7a's dirty check moves
-  there with two fixes, each with a unit test: untracked files count whatever the user's git
-  config says (`git status --porcelain --untracked-files=normal`; with
-  `status.showUntrackedFiles=no` S7a's check sees none), and outside a git repository `apply`
-  needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too).
+- **Notes:** git through the `git` command, in `internal/gitx` (9.1): the branch, staging and
+  the commit. S7a's dirty check stays where it is until S7g, which moves it into `internal/gitx`
+  with its two fixes (D-054).
 
-### S7g apply: idempotence and `--json`
+### S7g apply: idempotence, `--json` and the dirty check
 - **Goal:** `apply` on what is already gated changes nothing, prints
   `nothing to apply: <keys> already gated`, commits nothing and exits 0; `--json` prints 6.5's
-  document.
-- **Spec:** 6.5 ("Idempotence", the `--json` shape).
+  document; S7a's dirty check moves into `internal/gitx` with two fixes.
+- **Spec:** 6.5 ("Idempotence", the `--json` shape, the preconditions on a clean tree).
 - **Tests:** `apply/advanced-registrar-idempotent`.
+- **Notes:** the two fixes, each with a unit test, before the rest: untracked files count
+  whatever the user's git config says (`git status --porcelain --untracked-files=normal`; with
+  `status.showUntrackedFiles=no` S7a's check sees none), and outside a git repository `apply`
+  needs `--no-commit` even with `--allow-dirty` (S7a's check skips that rule too). Q17 (where
+  `note:` lines go under `--json`) is settled with the owner before this slice starts.
 
 ### S8 Verification and rollback
 - **Goal:** run `verify.commands`; on failure restore every file, remove created ones, exit 3.
