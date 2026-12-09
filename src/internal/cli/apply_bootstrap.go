@@ -21,9 +21,11 @@ const noMainNote = "note: no main package imports the gated code; call flags.Set
 // packages of the module, gets flags.Setup() as the first statement of its
 // func main, unless main already calls it. It returns the output lines:
 // one `added flags.Setup() to <path>` per main file changed, in path order,
-// or the note when no main package reaches the gated code.
-func applyBootstrap(dir string, b *backup, mod *load.Module, gatedPkgs map[string]bool, flagsPath string, names map[string]string) ([]string, error) {
-	var lines []string
+// or the note when no main package reaches the gated code, and the module-
+// relative paths of the changed main files, in the same order (the
+// `bootstrap` member of apply's --json document).
+func applyBootstrap(dir string, b *backup, mod *load.Module, gatedPkgs map[string]bool, flagsPath string, names map[string]string) ([]string, []string, error) {
+	var changed []string
 	reached := false
 	for _, main := range mainsNeedingSetup(mod, gatedPkgs) {
 		reached = true
@@ -33,33 +35,37 @@ func applyBootstrap(dir string, b *backup, mod *load.Module, gatedPkgs map[strin
 			// Read from disk: step 4 may have gated this very file.
 			src, err := os.ReadFile(path)
 			if err != nil {
-				return nil, fmt.Errorf("read %s: %w", rel, err)
+				return nil, nil, fmt.Errorf("read %s: %w", rel, err)
 			}
 			edited, err := rewrite.BootstrapMain(src, flagsPath, pkg)
 			if err != nil {
-				return nil, fmt.Errorf("bootstrap %s: %w", rel, err)
+				return nil, nil, fmt.Errorf("bootstrap %s: %w", rel, err)
 			}
 			if bytes.Equal(src, edited) {
 				continue
 			}
 			if err := b.record(path); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			mode := b.modes[path]
 			if mode == 0 {
 				mode = 0o644
 			}
 			if err := os.WriteFile(path, edited, mode); err != nil {
-				return nil, fmt.Errorf("write %s: %w", rel, err)
+				return nil, nil, fmt.Errorf("write %s: %w", rel, err)
 			}
-			lines = append(lines, "added flags.Setup() to "+filepath.ToSlash(rel))
+			changed = append(changed, filepath.ToSlash(rel))
 		}
 	}
 	if !reached {
-		return []string{noMainNote}, nil
+		return []string{noMainNote}, nil, nil
 	}
-	sort.Strings(lines)
-	return lines, nil
+	sort.Strings(changed)
+	lines := make([]string, 0, len(changed))
+	for _, rel := range changed {
+		lines = append(lines, "added flags.Setup() to "+rel)
+	}
+	return lines, changed, nil
 }
 
 // mainsNeedingSetup returns, in import-path order, the main packages of the

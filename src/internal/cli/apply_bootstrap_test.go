@@ -137,12 +137,15 @@ func TestApplyBootstrap(t *testing.T) {
 	}
 	b := newBackup()
 	gated := map[string]bool{"example.com/m/internal/web": true}
-	lines, err := applyBootstrap(dir, b, mod, gated, "example.com/m/internal/flags", importNames(mod))
+	lines, paths, err := applyBootstrap(dir, b, mod, gated, "example.com/m/internal/flags", importNames(mod))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"added flags.Setup() to cmd/a/main.go"}; !reflect.DeepEqual(lines, want) {
 		t.Errorf("lines = %q, want %q", lines, want)
+	}
+	if want := []string{"cmd/a/main.go"}; !reflect.DeepEqual(paths, want) {
+		t.Errorf("paths = %q, want %q", paths, want)
 	}
 	a, _ := os.ReadFile(filepath.Join(dir, "cmd/a/main.go"))
 	if !strings.Contains(string(a), "func main() {\n\tflags.Setup()\n") || !strings.Contains(string(a), `"example.com/m/internal/flags"`) {
@@ -158,12 +161,16 @@ func TestApplyBootstrap(t *testing.T) {
 		t.Error("cmd/a/main.go was not backed up before it changed")
 	}
 
-	lines, err = applyBootstrap(dir, newBackup(), mod, map[string]bool{"example.com/m/internal/other": true}, "example.com/m/internal/flags", importNames(mod))
+	var notePaths []string
+	lines, notePaths, _ = applyBootstrap(dir, newBackup(), mod, map[string]bool{"example.com/m/internal/other": true}, "example.com/m/internal/flags", importNames(mod))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{noMainNote}; !reflect.DeepEqual(lines, want) {
 		t.Errorf("lines = %q, want %q", lines, want)
+	}
+	if len(notePaths) != 0 {
+		t.Errorf("paths = %q, want empty for the no-main note", notePaths)
 	}
 }
 

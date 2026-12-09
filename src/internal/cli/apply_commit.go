@@ -12,30 +12,32 @@ import (
 // applyStep8 runs step 8 of spec 6.5: commit the changes on a flagwire/
 // branch. It stages only the files apply changed or created (go.mod and
 // go.sum were recorded before step 6), commits with 6.5's message, and
-// returns the exact output line `committed on branch <name>`.
-func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool) (string, error) {
+// returns the exact output line `committed on branch <name>`, the branch's
+// name and the commit's short sha (apply's --json document, spec 6.5).
+func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool) (string, string, string, error) {
 	files := changedFiles(b, dir)
 	current, err := gitx.Current(dir)
 	if err != nil {
-		return "", err
+		return "", "", "", err
 	}
 	branch, err := gitx.ResolveCommitBranch(dir, current, keys)
 	if err != nil {
-		return "", err
+		return "", "", "", err
 	}
 	if branch != current {
 		// git checkout -b keeps the index, so the branch may come first.
 		if err := gitx.CheckoutBranch(dir, branch); err != nil {
-			return "", err
+			return "", "", "", err
 		}
 	}
 	if err := gitx.Stage(dir, files); err != nil {
-		return "", err
+		return "", "", "", err
 	}
-	if _, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified), files); err != nil {
-		return "", err
+	sha, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified), files)
+	if err != nil {
+		return "", "", "", err
 	}
-	return "committed on branch " + branch, nil
+	return "committed on branch " + branch, branch, sha, nil
 }
 
 // changedFiles returns the repo-relative paths of the files apply changed

@@ -125,7 +125,13 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 				key, key, toggleNames(f.Toggles))
 		}
 		if len(f.Toggles) > 0 && len(f.Candidates) > 0 {
-			fmt.Printf("note: %s also has toggles; run flagwire adopt --key %s %s\n",
+			// With --json stdout holds only the JSON document (spec 4), so
+			// the note goes to stderr instead.
+			w := os.Stdout
+			if opts.json {
+				w = os.Stderr
+			}
+			fmt.Fprintf(w, "note: %s also has toggles; run flagwire adopt --key %s %s\n",
 				key, key, toggleNames(f.Toggles))
 		}
 	}
@@ -211,7 +217,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 
 	// Step 3 (spec 6.5): regenerate the flags package from the manifest.
 	// Its line prints after the `gated` lines (spec 6.5 Output).
-	genLine, err := applyGen(dir, b, m)
+	genLine, genPaths, err := applyGen(dir, b, m)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
@@ -240,26 +246,48 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 
 	// Step 5 (spec 6.5): flags.Setup() first in every main that reaches a
 	// gated site, or the note when none does.
-	setupLines, err := applyBootstrap(dir, b, mod, report.gatedPkgs, flagsPath, names)
+	setupLines, bootstrapPaths, err := applyBootstrap(dir, b, mod, report.gatedPkgs, flagsPath, names)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
 
 	// Idempotence (spec 6.5): when the steps changed nothing, print the
-	// message and exit 0 without steps 6-8 or a commit.
+	// message and exit 0 without steps 6-8 or a commit. With --json the
+	// message goes to stderr and the document is printed in its place
+	// (spec 4: stdout holds only the JSON document).
 	if len(b.originals) == 0 && len(b.created) == 0 {
-		fmt.Printf("nothing to apply: %s already gated\n", strings.Join(keys, ", "))
+		msg := "nothing to apply: " + strings.Join(keys, ", ") + " already gated"
+		if opts.json {
+			data, err := buildApplyJSON(doc, keys, candIDs, genPaths, bootstrapPaths, false, "", "")
+			if err != nil {
+				return failf(ExitFail, "%v", err)
+			}
+			fmt.Fprintln(os.Stderr, msg)
+			fmt.Println(string(data))
+			return ExitOK
+		}
+		fmt.Println(msg)
 		return ExitOK
 	}
 
-	// Output so far, in spec 6.5's order: the gated lines, the generated
-	// line, then the added lines (or step 5's note).
-	for _, line := range report.lines {
-		fmt.Println(line)
-	}
-	fmt.Println(genLine)
-	for _, line := range setupLines {
-		fmt.Println(line)
+	if opts.json {
+		// With --json stdout holds only the JSON document (spec 4): the
+		// human lines go unprinted, and step 5's note goes to stderr.
+		for _, line := range setupLines {
+			if strings.HasPrefix(line, "note:") {
+				fmt.Fprintln(os.Stderr, line)
+			}
+		}
+	} else {
+		// Output so far, in spec 6.5's order: the gated lines, the
+		// generated line, then the added lines (or step 5's note).
+		for _, line := range report.lines {
+			fmt.Println(line)
+		}
+		fmt.Println(genLine)
+		for _, line := range setupLines {
+			fmt.Println(line)
+		}
 	}
 
 	// Unit tests keep steps 1-5 offline (PLAN S7e): when they set
@@ -296,16 +324,34 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 			return failf(ExitVerify, "%v", err)
 		}
 		verified = true
-		fmt.Println(line)
+		if !opts.json {
+			fmt.Println(line)
+		}
 	}
 
 	// Step 8 (spec 6.5): commit on the flagwire/ branch unless --no-commit.
+	// The branch and short sha feed the --json document.
+	branch := ""
+	commit := ""
 	if !opts.noCommit {
-		line, err := applyStep8(dir, b, keys, commands, verified)
+		line, br, sha, err := applyStep8(dir, b, keys, commands, verified)
 		if err != nil {
 			return failf(ExitFail, "%v", err)
 		}
-		fmt.Println(line)
+		branch, commit = br, sha
+		if !opts.json {
+			fmt.Println(line)
+		}
+	}
+
+	// With --json, the human lines above were suppressed (spec 4): print
+	// the one JSON document in their place.
+	if opts.json {
+		data, err := buildApplyJSON(doc, keys, candIDs, genPaths, bootstrapPaths, verified, branch, commit)
+		if err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+		fmt.Println(string(data))
 	}
 	return ExitOK
 }

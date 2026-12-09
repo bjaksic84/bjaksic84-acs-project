@@ -97,15 +97,16 @@ func flagsPackageDir(dir string) (string, error) {
 // applyGen performs step 3 of spec 6.5: regenerate the flags package at
 // flags_package from the manifest as apply leaves it (spec 8). It returns
 // the `generated` line, which apply prints after step 4's `gated` lines
-// (spec 6.5 Output).
-func applyGen(dir string, b *backup, m *manifest.Manifest) (string, error) {
+// (spec 6.5 Output), and the module-relative paths of the files it wrote,
+// in the same order (the `generated` member of apply's --json document).
+func applyGen(dir string, b *backup, m *manifest.Manifest) (string, []string, error) {
 	cfg, err := applyConfigOf(dir)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	flagsDir, err := flagsPackageDir(dir)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if cfg.envPrefix == "" {
 		cfg.envPrefix = "FLAG_"
@@ -135,34 +136,43 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, error) {
 		// (spec 6.6); its files are in created too, and restore skips the
 		// ones already gone with the directory.
 		if err := b.recordDir(pkgDir); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
-		return "", fmt.Errorf("create %s: %w", pkgDir, err)
+		return "", nil, fmt.Errorf("create %s: %w", pkgDir, err)
 	}
 	names := make([]string, 0, len(files))
+	var written []string
 	for _, f := range files {
 		data, err := f.gen()
 		if err != nil {
-			return "", fmt.Errorf("render %s: %w", f.name, err)
+			return "", nil, fmt.Errorf("render %s: %w", f.name, err)
 		}
 		path := filepath.Join(pkgDir, f.name)
 		old, err := os.ReadFile(path)
 		if err != nil && !os.IsNotExist(err) {
-			return "", fmt.Errorf("read %s: %w", path, err)
+			return "", nil, fmt.Errorf("read %s: %w", path, err)
 		}
 		// An unchanged file is not remembered, so a rerun of apply that
-		// changes nothing leaves an empty backup (spec 6.5 Idempotence).
+		// changes nothing leaves an empty backup (spec 6.5 Idempotence),
+		// and it is not in the --json document's generated list either.
 		if !bytes.Equal(old, data) {
 			if err := b.record(path); err != nil {
-				return "", err
+				return "", nil, err
 			}
 			if err := os.WriteFile(path, data, 0o644); err != nil {
-				return "", fmt.Errorf("write %s: %w", path, err)
+				return "", nil, fmt.Errorf("write %s: %w", path, err)
 			}
+			written = append(written, f.name)
 		}
+		// The `generated` line always names every file of the package.
 		names = append(names, f.name)
 	}
-	return fmt.Sprintf("generated %s (%s)", flagsDir, strings.Join(names, ", ")), nil
+	// The generated paths are module-relative with slashes, in write order.
+	paths := make([]string, 0, len(written))
+	for _, name := range written {
+		paths = append(paths, filepath.ToSlash(filepath.Join(flagsDir, name)))
+	}
+	return fmt.Sprintf("generated %s (%s)", flagsDir, strings.Join(names, ", ")), paths, nil
 }

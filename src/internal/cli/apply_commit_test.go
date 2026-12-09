@@ -174,7 +174,7 @@ func TestApplyStep8(t *testing.T) {
 	}
 
 	cmds := []string{"go build ./..."}
-	line, err := applyStep8(dir, b, []string{"admin"}, cmds, true)
+	line, _, _, err := applyStep8(dir, b, []string{"admin"}, cmds, true)
 	if err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestApplyStep8KeepsCurrentFlagwireBranch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	line, err := applyStep8(dir, b, []string{"reports"}, nil, false)
+	line, _, _, err := applyStep8(dir, b, []string{"reports"}, nil, false)
 	if err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestApplyStep8LeavesUserStaged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("apply's\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applyStep8(dir, b, []string{"admin"}, nil, false); err != nil {
+	if _, _, _, err := applyStep8(dir, b, []string{"admin"}, nil, false); err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
 	if got := commitFiles(t, dir); strings.Join(got, "|") != "a.txt" {
