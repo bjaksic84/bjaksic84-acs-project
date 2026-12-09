@@ -53,12 +53,14 @@ func CheckoutBranch(dir, name string) error {
 }
 
 // Stage adds files to the index. An empty list is a no-op: `git add --`
-// with no paths would stage everything.
+// with no paths would stage everything. The files are apply's own, so a
+// .gitignore entry doesn't keep one out: the gated code imports the
+// generated package, and a commit without it wouldn't build (-f).
 func Stage(dir string, files []string) error {
 	if len(files) == 0 {
 		return nil
 	}
-	args := append([]string{"add", "--"}, files...)
+	args := append([]string{"add", "-f", "--"}, files...)
 	out, err := run(dir, args...)
 	if err != nil {
 		return fmt.Errorf("git add: %w\n%s", err, tailLines(out, 30))
@@ -66,10 +68,17 @@ func Stage(dir string, files []string) error {
 	return nil
 }
 
-// Commit commits the staged changes with message and returns the short
-// sha of the new commit.
-func Commit(dir, message string) (string, error) {
-	out, err := run(dir, "commit", "-m", message)
+// Commit commits files, and only them, with message and returns the short
+// sha of the new commit. Anything else in the index, such as changes the
+// user staged before apply ran with --allow-dirty, stays staged and out of
+// the commit (git commit --only). The files must be in the index already
+// (Stage).
+func Commit(dir, message string, files []string) (string, error) {
+	if len(files) == 0 {
+		return "", fmt.Errorf("git commit: no files to commit")
+	}
+	args := append([]string{"commit", "-m", message, "--only", "--"}, files...)
+	out, err := run(dir, args...)
 	if err != nil {
 		return "", fmt.Errorf("git commit: %w\n%s", err, tailLines(out, 30))
 	}

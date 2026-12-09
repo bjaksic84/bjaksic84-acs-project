@@ -78,6 +78,11 @@ func TestChangedFiles(t *testing.T) {
 	if err := b.record(filepath.Join(dir, "internal", "web", "flags.go")); err != nil {
 		t.Fatal(err)
 	}
+	// apply writes a file once it is recorded; one that never appears is
+	// left out (TestChangedFilesSkipsMissingCreated).
+	if err := os.WriteFile(filepath.Join(dir, "internal", "web", "flags.go"), []byte("package web\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	got := changedFiles(b, dir)
 	sort.Strings(got)
 	want := []string{"a.txt", filepath.Join("internal", "web", "flags.go")}
@@ -239,5 +244,55 @@ func TestApplyStep8KeepsCurrentFlagwireBranch(t *testing.T) {
 	}
 	if !strings.Contains(string(msg), "Verified: skipped") {
 		t.Fatalf("commit message:\n%s", msg)
+	}
+}
+
+// TestChangedFilesSkipsMissingCreated: a file recorded as created that never
+// appeared is left out, since git add would fail on it.
+func TestChangedFilesSkipsMissingCreated(t *testing.T) {
+	dir := t.TempDir()
+	b := newBackup()
+	if err := b.record(filepath.Join(dir, "never.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if got := changedFiles(b, dir); len(got) != 0 {
+		t.Fatalf("changedFiles = %v, want none", got)
+	}
+}
+
+// TestApplyStep8LeavesUserStaged: with --allow-dirty the user may have
+// staged changes of their own; apply's commit holds only apply's files and
+// leaves theirs staged (spec 6.5 Commit).
+func TestApplyStep8LeavesUserStaged(t *testing.T) {
+	dir := commitRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("the user's\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "add", "b.txt")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git add: %v\n%s", err, out)
+	}
+	b := newBackup()
+	if err := b.record(filepath.Join(dir, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("apply's\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := applyStep8(dir, b, []string{"admin"}, nil, false); err != nil {
+		t.Fatalf("applyStep8: %v", err)
+	}
+	if got := commitFiles(t, dir); strings.Join(got, "|") != "a.txt" {
+		t.Fatalf("commit holds %v, want only a.txt", got)
+	}
+	cmd = exec.Command("git", "status", "--porcelain")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "M  b.txt") {
+		t.Fatalf("b.txt should still be staged: %q", out)
 	}
 }

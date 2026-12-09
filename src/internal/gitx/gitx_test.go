@@ -147,7 +147,7 @@ func TestCheckoutStageCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg := "feat(flags): gate admin behind a feature flag\n\nFlags: admin"
-	sha, err := Commit(dir, msg)
+	sha, err := Commit(dir, msg, []string{"a.txt"})
 	if err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
@@ -167,5 +167,75 @@ func TestCheckoutStageCommit(t *testing.T) {
 	}
 	if !strings.Contains(out, "?? untracked.txt") {
 		t.Fatalf("untracked file was staged: %q", out)
+	}
+}
+
+// TestCommitOnlyItsFiles: a change the user staged before apply (possible
+// with --allow-dirty) stays staged and out of apply's commit.
+func TestCommitOnlyItsFiles(t *testing.T) {
+	dir := newRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "user.txt"), []byte("the user's\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(dir, "add", "user.txt"); err != nil {
+		t.Fatalf("git add: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("apply's\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Stage(dir, []string{"a.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Commit(dir, "feat(flags): gate admin behind a feature flag", []string{"a.txt"}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	out, err := run(dir, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(out); got != "a.txt" {
+		t.Fatalf("commit holds %q, want only a.txt", got)
+	}
+	out, err = run(dir, "status", "--porcelain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "A  user.txt") {
+		t.Fatalf("user.txt should still be staged: %q", out)
+	}
+}
+
+// TestStageIgnoredFile: a file apply created under a .gitignore'd path is
+// still staged and committed, so the commit builds.
+func TestStageIgnoredFile(t *testing.T) {
+	dir := newRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("gen/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "gen"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gen", "flags.go"), []byte("package gen\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files := []string{".gitignore", filepath.Join("gen", "flags.go")}
+	if err := Stage(dir, files); err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	if _, err := Commit(dir, "feat(flags): gate gen behind a feature flag", files); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	out, err := run(dir, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "gen/flags.go") {
+		t.Fatalf("commit holds %q, want gen/flags.go in it", out)
+	}
+}
+
+func TestCommitNoFiles(t *testing.T) {
+	if _, err := Commit(newRepo(t), "nothing", nil); err == nil {
+		t.Fatal("Commit with no files succeeded")
 	}
 }

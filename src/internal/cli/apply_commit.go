@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
@@ -31,15 +32,17 @@ func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified b
 	if err := gitx.Stage(dir, files); err != nil {
 		return "", err
 	}
-	if _, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified)); err != nil {
+	if _, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified), files); err != nil {
 		return "", err
 	}
 	return "committed on branch " + branch, nil
 }
 
 // changedFiles returns the repo-relative paths of the files apply changed
-// or created (spec 6.5 Commit: stage only those). Created directories are
-// skipped: only the files in them are staged.
+// or created (spec 6.5 Commit: stage only those), sorted. Created
+// directories are skipped: only the files in them are staged. So is a file
+// recorded as created that never appeared (go.sum, say, if step 6 had
+// nothing to add): git add would fail on it.
 func changedFiles(b *backup, dir string) []string {
 	seen := map[string]bool{}
 	var files []string
@@ -58,11 +61,12 @@ func changedFiles(b *backup, dir string) []string {
 		add(p)
 	}
 	for _, p := range b.created {
-		if info, err := os.Stat(p); err == nil && info.IsDir() {
+		if info, err := os.Stat(p); err != nil || info.IsDir() {
 			continue
 		}
 		add(p)
 	}
+	sort.Strings(files)
 	return files
 }
 
