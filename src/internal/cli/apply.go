@@ -272,19 +272,26 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// Step 7 (spec 6.5): verify unless --no-verify, which warns instead.
+	verified := false
+	commands := verifyCommandsOf(cfg)
 	if opts.noVerify {
 		warnf("verification skipped")
 	} else {
-		line, err := applyStep7(dir, verifyCommandsOf(cfg))
+		line, err := applyStep7(dir, commands)
 		if err != nil {
 			return failf(ExitVerify, "%v", err)
 		}
+		verified = true
 		fmt.Println(line)
 	}
 
-	// Step 8 (spec 6.5), the commit, comes in S7f.
+	// Step 8 (spec 6.5): commit on the flagwire/ branch unless --no-commit.
 	if !opts.noCommit {
-		return failf(ExitFail, "apply is not implemented yet")
+		line, err := applyStep8(dir, b, keys, commands, verified)
+		if err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+		fmt.Println(line)
 	}
 	return ExitOK
 }

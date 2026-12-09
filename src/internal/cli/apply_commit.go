@@ -1,0 +1,98 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
+)
+
+// applyStep8 runs step 8 of spec 6.5: commit the changes on a flagwire/
+// branch. It records go.mod and go.sum (step 6 changes them), stages only
+// the files apply changed or created, commits with 6.5's message, and
+// returns the exact output line `committed on branch <name>`.
+func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool) (string, error) {
+	// go.mod and go.sum are changed by step 6's go get / go mod tidy;
+	// record them before staging so they are in the changed list (and in
+	// S8's rollback list).
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if err := b.record(filepath.Join(dir, name)); err != nil {
+			return "", err
+		}
+	}
+	files := changedFiles(b, dir)
+	current, err := gitx.Current(dir)
+	if err != nil {
+		return "", err
+	}
+	branch, err := gitx.ResolveCommitBranch(dir, current, keys)
+	if err != nil {
+		return "", err
+	}
+	if branch != current {
+		// git checkout -b keeps the index, so the branch may come first.
+		if err := gitx.CheckoutBranch(dir, branch); err != nil {
+			return "", err
+		}
+	}
+	if err := gitx.Stage(dir, files); err != nil {
+		return "", err
+	}
+	if _, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified)); err != nil {
+		return "", err
+	}
+	return "committed on branch " + branch, nil
+}
+
+// changedFiles returns the repo-relative paths of the files apply changed
+// or created (spec 6.5 Commit: stage only those). Created directories are
+// skipped: only the files in them are staged.
+func changedFiles(b *backup, dir string) []string {
+	seen := map[string]bool{}
+	var files []string
+	add := func(p string) {
+		if seen[p] {
+			return
+		}
+		seen[p] = true
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			rel = p
+		}
+		files = append(files, rel)
+	}
+	for p := range b.originals {
+		add(p)
+	}
+	for _, p := range b.created {
+		if info, err := os.Stat(p); err == nil && info.IsDir() {
+			continue
+		}
+		add(p)
+	}
+	return files
+}
+
+// commitMessage builds 6.5's commit message: the subject (singular for one
+// key, plural for several, keys joined by ", "), then the Flags, Verified
+// and Generated-by lines.
+func commitMessage(keys, verifyCommands []string, verified bool) string {
+	subject := "feat(flags): gate " + strings.Join(keys, ", ") + " behind "
+	if len(keys) == 1 {
+		subject += "a feature flag"
+	} else {
+		subject += "feature flags"
+	}
+	verifiedLine := "skipped"
+	if verified {
+		verifiedLine = strings.Join(verifyCommands, " && ")
+	}
+	return strings.Join([]string{
+		subject,
+		"",
+		"Flags: " + strings.Join(keys, ", "),
+		"Verified: " + verifiedLine,
+		"Generated-by: flagwire " + Version,
+	}, "\n")
+}
