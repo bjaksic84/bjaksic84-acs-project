@@ -2,6 +2,7 @@
 # make score-update adds new ones. Removing a line needs a logged intervention.
 apply-verify/advanced-no-verify
 apply/advanced-preconditions
+apply/advanced-registrar-idempotent
 apply/basic-shop-admin
 apply/standard-manual-candidates
 apply/standard-route-tables
