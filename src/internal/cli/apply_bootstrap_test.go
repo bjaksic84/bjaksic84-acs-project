@@ -162,7 +162,7 @@ func TestApplyBootstrap(t *testing.T) {
 	}
 
 	var notePaths []string
-	lines, notePaths, _ = applyBootstrap(dir, newBackup(), mod, map[string]bool{"example.com/m/internal/other": true}, "example.com/m/internal/flags", importNames(mod))
+	lines, notePaths, err = applyBootstrap(dir, newBackup(), mod, map[string]bool{"example.com/m/internal/other": true}, "example.com/m/internal/flags", importNames(mod))
 	if err != nil {
 		t.Fatal(err)
 	}

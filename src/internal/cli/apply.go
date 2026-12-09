@@ -71,7 +71,8 @@ func (l *stringList) Set(v string) error {
 }
 
 // runApply checks apply's preconditions (spec 6.5) in order and, once they
-// all pass, runs steps 1 to 5; steps 6 to 8 come in later slices.
+// all pass, runs steps 1 to 8: the edits, then go get, verification and the
+// commit, or the nothing-to-apply line when the edits change nothing.
 func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	dir := fs.Lookup("dir").Value.String()
 
