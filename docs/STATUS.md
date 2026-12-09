@@ -1,24 +1,21 @@
 # Status
 
-Updated 2026-12-09 (after S7e).
+Updated 2026-12-09 (after S7f).
 
 ## Current slice
 
-**S7f apply's commit** (`docs/PLAN.md`). S7e done
-(`docs/sessions/2026-12-09-S7e-1.md`): `apply` now runs 6.5's steps 6 and 7 — step 6 adds
-`github.com/open-feature/go-sdk@v1.20.0` (and the OFREP provider when configured) then
-`go mod tidy` (failure exits 1; the rollback comes in S8), step 7 runs `verify.commands`
-in order (the init template's three when none are set) and prints the exact
-`verified:` line, or `flagwire: warning: verification skipped` with `--no-verify`
-(first failure exits 3 with the 6.6 message plus the command's last 30 lines).
-`--no-commit` exits 0; without it `apply` still stops before step 8's commit with
-`apply is not implemented yet`, exit 1. The offline unit tests keep steps 1–5 offline via
-the test-only `stopAfterStep5` hook. `apply/standard-manual-candidates` passes.
-Score: 20 of 56.
+**S7g apply: idempotence, `--json` and the dirty check** (`docs/PLAN.md`). S7f done
+(`docs/sessions/2026-12-09-S7f-1.md`): without `--no-commit`, `apply` now runs 6.5's
+step 8 — it commits on the current branch when it starts with `flagwire/`, else on a new
+`flagwire/<keys>` branch (keys in argument order, `-2`, `-3`... appended when taken),
+staging only the files apply changed or created (go.mod and go.sum recorded before step
+6), with 6.5's message and trailers, and prints the exact `committed on branch <name>`
+line. Git goes through the `git` command in new package `internal/gitx` (9.1).
+`apply/basic-shop-admin` and `apply/standard-route-tables` pass; score is 23 of 56.
 
 ## Score
 
-20 of 56 locked tests pass (tier 1: 20/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+23 of 56 locked tests pass (tier 1: 23/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
