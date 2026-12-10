@@ -1,20 +1,19 @@
 # Status
 
-Updated 2026-12-10 (after S8 and its review).
+Updated 2026-12-10 (after S9a).
 
 ## Current slice
 
-**S9a adopt's rewrites** (`docs/PLAN.md`), then S9b, the `adopt` command: S9 is split in two
-(D-060). The S8 review (D-059) fixed two small rollback defects (`518b686`, INT-049); S9b carries
-a test of `apply`'s empty-entry refusal and Q19's rollback after a failed commit, S16 Q20. S8 done
-(`docs/sessions/2026-12-10-S8-1.md`): `flagwire.toml` is read in a new `internal/config`
-package on `github.com/BurntSushi/toml` (spec 9.1-9.2, pinned in `docs/LICENSES.md`) by
-`apply`, `propose` (`[llm]`) and `scan` (`flags_package`), replacing the three line
-scans; an empty `verify.commands` entry is refused before any change (exit 1, spec 5.1),
-an explicit `commands = []` skips verification with a warning; and a step 6 or 7 failure
-now rolls back — every backed-up file restored, every created file deleted — and exits 1
-or 3 with `flagwire: verification failed: <command>` plus the command's last 30 lines,
-no branch or commit (spec 6.6). All three `apply-verify` tests pass; score is 26 of 56.
+**S9b adopt** (`docs/PLAN.md`): the `flagwire adopt` command turns the named boolean env
+toggles, or `--all`, into flags through S9a's rewrites and `apply`'s steps; the card
+carries two apply fixes first (D-059: one function for the empty `verify.commands`
+refusal that `apply` and `adopt` both call, plus `runCommand`'s empty-command error;
+D-060: `apply` rolls back when step 8's commit fails — unstages, returns to the old
+branch, deletes the new one, exits 1 with git's error), each with a unit test. S9a done
+(`docs/sessions/2026-12-10-S9a-1.md`): `internal/rewrite.AdoptFile` rewrites a boolean
+env read into `flags.Enabled` with the old expression as fallback (spec 6.7 shapes A
+and B, the jobs context), reports unsupported shapes, and the two Q17 apply fixes
+(D-056) landed with it. Score unchanged: 26 of 56.
 
 ## Score
 
@@ -157,10 +156,23 @@ no branch or commit (spec 6.6). All three `apply-verify` tests pass; score is 26
   or commit (spec 6.6), leaving `git status --porcelain` clean outside `.flagwire/`.
   All three `apply-verify` tests pass; apply-verify is 3 of 3; score is 26 of 56.
   Committed `f4e183a`.
+- 2026-12-10: S9a done (`docs/sessions/2026-12-10-S9a-1.md`). `internal/rewrite.AdoptFile`
+  turns a boolean env read into a flag check with the old expression as its fallback
+  (spec 6.7): shape A wraps the whole comparison containing the read in
+  `flags.Enabled(C, flags.X, expr)`, shape B inserts `v = flags.Enabled(C, flags.X, v)`
+  after the assignment or after the following `if err != nil` without else, `C` chosen
+  as for jobs (`ctx`, `r.Context()`, else `context.Background()`), any other shape left
+  alone and reported as a skipped read; the flags import (named as step 4) and
+  `context` are added, edits spliced back to front, then gofmt (9.3). With it, the two
+  Q17 apply fixes (D-056): the toggles error and note name `adopt --key <key> <NAME>`
+  for one toggle and the names alone for several, and `--key ""` is refused by section
+  8 (exit 2). No acceptance test of its own — the `adopt` command is S9b's; the unit
+  tests (two goldens on the shop fixture, a table-driven shapes test) and `make check`
+  pass. Score unchanged: 26 of 56. Committed `d6b7d0b`, `dcdb2dc`, `097a803`.
 
 ## Next
 
-S9a adopt's rewrites, then S9b adopt (`docs/PLAN.md`).
+S9b adopt (`docs/PLAN.md`).
 
 ## Blocked
 
