@@ -65,11 +65,16 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, []string, er
 	}
 
 	pkgDir := filepath.Join(dir, flagsDir)
-	if _, err := os.Stat(pkgDir); err != nil && os.IsNotExist(err) {
-		// The directory is remembered as created so a rollback removes it
-		// (spec 6.6); its files are in created too, and restore skips the
-		// ones already gone with the directory.
-		if err := b.recordDir(pkgDir); err != nil {
+	// The outermost directory MkdirAll will create (pkgDir itself, or a
+	// parent of a nested flags_package) is remembered as created so a
+	// rollback removes it and all under it (spec 6.6); its files are in
+	// created too, and restore skips the ones already gone with it.
+	created, err := firstMissingDir(dir, pkgDir)
+	if err != nil {
+		return "", nil, err
+	}
+	if created != "" {
+		if err := b.recordDir(created); err != nil {
 			return "", nil, err
 		}
 	}

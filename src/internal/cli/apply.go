@@ -319,10 +319,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	// Step 6 (spec 6.5): add the dependencies the generated code needs.
 	// A failure rolls back and exits 1 (spec 6.5 step 6).
 	if err := applyStep6(dir, cfg.OFREP()); err != nil {
-		if rerr := b.restore(); rerr != nil {
-			return failf(ExitFail, "%v\nrollback failed: %v", err, rerr)
-		}
-		return failf(ExitFail, "%v", err)
+		return rollback(b, ExitFail, err)
 	}
 
 	// Step 7 (spec 6.5): verify unless --no-verify, or an explicit
@@ -334,10 +331,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	} else {
 		line, err := applyStep7(dir, commands)
 		if err != nil {
-			if rerr := b.restore(); rerr != nil {
-				return failf(ExitVerify, "%v\nrollback failed: %v", err, rerr)
-			}
-			return failf(ExitVerify, "%v", err)
+			return rollback(b, ExitVerify, err)
 		}
 		verified = true
 		if !opts.json {

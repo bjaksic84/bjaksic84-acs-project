@@ -46,8 +46,8 @@ func tailLines(s string, n int) string {
 }
 
 // applyStep6 runs step 6 of spec 6.5: add the OpenFeature Go SDK, and the
-// OFREP provider when ofrep is a provider, then `go mod tidy`. A failure
-// is a runtime failure (exit 1); its rollback comes in S8.
+// OFREP provider when ofrep is a provider, then `go mod tidy`. On a
+// failure apply rolls back and exits 1 (spec 6.5 step 6).
 func applyStep6(dir string, ofrep bool) error {
 	modules := []string{goSDKModule}
 	if ofrep {
@@ -79,8 +79,8 @@ func verifyCommandsOf(cfg config.Config) []string {
 
 // applyStep7 runs step 7 of spec 6.5: the verify commands, in order (6.6).
 // On the first failure it returns the error `verification failed:
-// <command>` plus the last 30 lines of that command's combined output;
-// the rollback of the failed apply comes in S8. On success it returns the
+// <command>` plus the last 30 lines of that command's combined output,
+// and apply rolls back and exits 3 (6.6). On success it returns the
 // exact output line (spec 6.5 Output): `verified:` the commands joined by
 // ` && `.
 func applyStep7(dir string, commands []string) (string, error) {
