@@ -1,6 +1,8 @@
 # Acceptance tests that have passed. make score keeps every one passing;
 # make score-update adds new ones. Removing a line needs a logged intervention.
 apply-verify/advanced-no-verify
+apply-verify/basic-failing-command
+apply-verify/standard-failing-test
 apply/advanced-preconditions
 apply/advanced-registrar-idempotent
 apply/basic-shop-admin
