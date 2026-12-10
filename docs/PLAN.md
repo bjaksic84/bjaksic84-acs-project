@@ -304,7 +304,13 @@ put code where spec 9.1 says.
   `adopt` reuses `apply`'s backup, steps 3 and 5 to 8 and `rollback()`; its own parts are the key
   (`--key` for one name, else 6.4 rule 3), the manifest entry (`defaultValue` false,
   `Adopted from NAME`), the branch `flagwire/adopt-<keys>`, the subject, the `adopted` and
-  `skipped` lines, and exit 1 when nothing is adopted. Basic first.
+  `skipped` lines, and exit 1 when nothing is adopted. The rewrite is S9a's, as the S9a check
+  left it (D-061): `rewrite.AdoptFile(src, reads, flagsPath, pkg)` takes all of one file's reads
+  at once, of every name (`rewrite.AdoptRead{Name, Key, Read}`), with the `rewrite.Pkg` that
+  `pkgOf` in `apply_gate.go` builds (it gives `C` from the types), and returns the reads it
+  skipped. So call it on every file first and drop each name with a skipped read (6.7), then
+  again on the same original bytes with the names kept, and write those results; one call per
+  name would look for the later names on lines an added import has moved. Basic first.
 
 ### S10 status
 - **Goal:** compare the manifest with the flags the code checks.

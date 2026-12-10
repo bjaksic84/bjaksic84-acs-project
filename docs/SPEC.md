@@ -544,6 +544,9 @@ Preconditions, backups, dependencies, verification, rollback (after a failed com
 - Shape B inserts the new statement after the assignment, or, when the next statement is
   `if err != nil { ... }` without `else` (using that assignment's error variable), after that `if`.
 - `C` is chosen as for jobs (section 6.5).
+- A read already adopted for its key is left alone: its comparison already the fallback of
+  `flags.Enabled(C, flags.X, ...)`, or `v = flags.Enabled(C, flags.X, v)` already where shape B
+  would put it.
 - Any other shape is left alone and reported on stdout as
   `skipped <NAME> at <file>:<line>: unsupported shape`, one line per read. A name with any
   skipped read is not adopted at all: it gets no manifest entry and is left out of the branch name

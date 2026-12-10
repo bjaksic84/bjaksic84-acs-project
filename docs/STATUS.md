@@ -1,19 +1,20 @@
 # Status
 
-Updated 2026-12-10 (after S9a).
+Updated 2026-12-10 (after S9a and its review).
 
 ## Current slice
 
 **S9b adopt** (`docs/PLAN.md`): the `flagwire adopt` command turns the named boolean env
-toggles, or `--all`, into flags through S9a's rewrites and `apply`'s steps; the card
-carries two apply fixes first (D-059: one function for the empty `verify.commands`
-refusal that `apply` and `adopt` both call, plus `runCommand`'s empty-command error;
-D-060: `apply` rolls back when step 8's commit fails — unstages, returns to the old
-branch, deletes the new one, exits 1 with git's error), each with a unit test. S9a done
-(`docs/sessions/2026-12-10-S9a-1.md`): `internal/rewrite.AdoptFile` rewrites a boolean
-env read into `flags.Enabled` with the old expression as fallback (spec 6.7 shapes A
-and B, the jobs context), reports unsupported shapes, and the two Q17 apply fixes
-(D-056) landed with it. Score unchanged: 26 of 56.
+toggles, or `--all`, into flags through S9a's rewrite and `apply`'s steps; the card carries
+two apply fixes first (one function for the empty `verify.commands` refusal that `apply` and
+`adopt` both call, plus `runCommand`'s empty-command error; `apply` rolls back when step 8's
+commit fails: unstages, returns to the old branch, deletes the new one, exits 1 with git's
+error), each with a unit test (D-059, D-060). The rewrite is
+`rewrite.AdoptFile(src, reads, flagsPath, pkg)`: all of a file's reads at once, of every name,
+with `pkgOf`'s `rewrite.Pkg`; it returns the skipped reads, so `adopt` calls it on every file
+first and again with the names it keeps (the card says how). The S9a check (D-061) found the
+rewrite right for its tests but not for 6.7 and 6.5, and the reviewing model reworked it
+(INT-053, `a941091`); 6.7 now leaves an adopted read alone (INT-054). Score: 26 of 56.
 
 ## Score
 
@@ -168,7 +169,10 @@ and B, the jobs context), reports unsupported shapes, and the two Q17 apply fixe
   for one toggle and the names alone for several, and `--key ""` is refused by section
   8 (exit 2). No acceptance test of its own — the `adopt` command is S9b's; the unit
   tests (two goldens on the shop fixture, a table-driven shapes test) and `make check`
-  pass. Score unchanged: 26 of 56. Committed `d6b7d0b`, `dcdb2dc`, `097a803`.
+  pass. Score unchanged: 26 of 56. Committed `d6b7d0b`, `dcdb2dc`, `097a803`. The check
+  (D-061): the `apply` fixes are right; the rewrite took one name per call, chose `C` from the
+  function's parameters only and missed several of 6.7's cases, and the reviewing model
+  reworked it (INT-053, `a941091`).
 
 ## Next
 

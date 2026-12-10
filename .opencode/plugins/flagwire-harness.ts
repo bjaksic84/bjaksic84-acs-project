@@ -159,12 +159,15 @@ function lastSrcChange(root: string): number {
 }
 
 // Whether line starts one of the Notes' items named by words (a regex alternation): a "### Next step"
-// heading, a "- Next step:" bullet, or a plain "Next step:" line at column 0 that ends in a colon, the
-// way S7a's and S7b's agents wrote them (the plain form wasn't recognised before, D-051).
+// heading, a "- Next step:" bullet, a plain "Next step:" line at column 0 that ends in a colon, the
+// way S7a's and S7b's agents wrote them (the plain form wasn't recognised before, D-051), or a plain
+// "Next step: <text>" line at column 0 with the item's text after the colon, the way S9a's agent wrote
+// it (D-061).
 function itemStart(line: string, words: string): boolean {
   return (
     new RegExp(`^\\s*(#{2,4}\\s*|[-*]\\s*)(\\*\\*)?(${words})\\b`, "i").test(line) ||
-    new RegExp(`^(\\*\\*)?(${words})\\b.*:(\\*\\*)?\\s*$`, "i").test(line)
+    new RegExp(`^(\\*\\*)?(${words})\\b.*:(\\*\\*)?\\s*$`, "i").test(line) ||
+    new RegExp(`^(\\*\\*)?(${words})(\\*\\*)?\\s*:`, "i").test(line)
   )
 }
 

@@ -16,6 +16,14 @@ a fake GitHub, so this blocks only the real UX test (U11) and the demo.
 **Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
 images by digest. Blocks: the Glas deploy (S19).
 
+**Q21. What does `adopt` print when every read of a name is adopted already?** (owner) 6.7 now
+leaves an adopted read alone (INT-054), so `adopt` run again on a name changes no file. 6.7 doesn't
+say what it prints or whether that is "adopted nothing" (exit 1) or, as `apply` does,
+`nothing to apply: <keys> already gated` (exit 0, no branch, no commit). No locked script reruns
+`adopt`. The reviewing model's lean: as `apply`, `nothing to adopt: <names> already adopted`, exit
+0, and a name whose reads are partly adopted adopts the rest. Found 2026-12-10 (D-061). Blocks
+nothing before S9b's scripts pass.
+
 ## Answered
 
 **Q20. What does a `flagwire.toml` that doesn't parse do?** Every command that reads it fails

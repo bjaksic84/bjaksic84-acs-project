@@ -83,7 +83,7 @@ go build -o /tmp/fw ./cmd/flagwire
    decides. Size the next slice against D-047 and D-053 before giving its prompt.
 7. Give the owner his steps, the OpenCode prompt for the next slice, and the next review prompt.
 
-## The owner's steps after a session (as of S9a)
+## The owner's steps after a session (as of S9b)
 
 Use real values in commands, never `<id>`-style placeholders: zsh reads `<id>` as a redirection
 (the S7d export commit failed that way). Use a shell variable for the session id.
@@ -115,3 +115,12 @@ there as `wip(...)`, push, and send the chat (D-053).
 - An instruction to the agent that was never run: `AGENTS.md`'s `SUMMARY=.score/score.md` path
   was relative to `tests/`, so the score tool failed before it wrote its row (INT-046, INT-047).
   Try a command before writing it into `AGENTS.md`.
+
+## What S9a's review found (D-061)
+
+- A card the reviewing model wrote asked for the API an earlier fix had taken out (one name per
+  `AdoptFile` call, as INT-037 had for `GateFile`). Before writing a function's signature into a
+  card, read the fixes already made to the package it extends.
+- The harness log's "git ahead of Next step" on every checkpoint, minutes counting from the
+  session file's creation, means the harness can't see the Next step: check the form the agent
+  wrote it in (INT-036, INT-055).

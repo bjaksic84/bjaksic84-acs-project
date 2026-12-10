@@ -1229,3 +1229,90 @@ that, since the tier-2 priority runs S11 last and may cut it. INT-050, INT-051.
 
 No workflow change for S9a, the owner's read: S8 finished on its own in 49 minutes, with no
 intervention and no stall.
+
+## D-061 S9a's check: the rewrite fit its tests, not 6.7; the reviewing model reworks it (2026-12-10)
+
+From the export (`c377a00`), the owner's copy of the chat and the harness log: 103 minutes
+(11:27:50 to 13:11:10), eight checkpoints, 195 thoughts (84 minutes, ten over two minutes, the
+longest 3 min 48 s), five budget cuts, 233 tool calls (six failed edits, no denial), 67% of the
+generated tokens reasoning. The two `apply` fixes were committed at 11:58 (`d6b7d0b`), the rewrite
+and its tests at 12:48 (`dcdb2dc`, `097a803`, split after a 588-line commit was reset). Then it ran
+`make score` twice, across a checkpoint, took the three failing `adopt` scripts for its own, and
+read them, 6.7, `commands.go` and `runApply` to write the command. At 12:53 the owner stopped it
+and wrote "check documentation, adopt is part of s9b, out of your scope" (INT-052); it closed out in
+17 minutes. Score 26 of 56, unchanged, as the card said. The card's work fit: 81 minutes.
+
+| | S8 | S9a |
+|---|---|---|
+| Minutes | 49 | 103 |
+| Checkpoints (false "Git is ahead") | 4 (0) | 8 (7) |
+| Thinking (minutes, thoughts) | 37, 117 | 84, 195 |
+| Thoughts over 2 minutes, budget cuts | 3, 1 | 10, 5 |
+| Reasoning share of generated | 58% | 67% |
+| Tool calls (failed) | 169 (3) | 233 (6) |
+| Score after | 26 | 26 |
+| Interventions (in, after) | 0, 3 | 1, 4 |
+
+Checked on the pushed commits with Go 1.24.7 and the stand-in for `load.Load`: each commit alone
+passes gofmt, vet and the unit tests; the lock tool verifies 150 files and audits the four
+commits; no fixture names or expected values in `src/`, no assertion removed. On the binary, the
+`apply` fixes are 6.5's: the toggles error and the note name `--key <key> <NAME>` for one toggle
+and the names alone for several (the note on stderr under `--json`), and `--key ""` or `--key=`
+with a candidate exits 2 with section 8's message. The tests bite: put `--key` back before every
+name, or read `--key ""` as no `--key`, and they fail; so do the rewrite's for `!=`, the `if err`,
+`ctx` and `r.Context()`.
+
+The rewrite passed the goldens and the card's table but not 6.7 and 6.5. Probes, as scratch tests
+on the scanned reads:
+
+- **One name per call.** On `adopt`'s advanced fixture (three names in one `main.go`), the first
+  call adds the flags import and the second name's read is no longer on the scan's line: skipped.
+  `adopt --all` couldn't pass. The card asked for this API (INT-051), the shape INT-037 had
+  already taken out of `GateFile`: the reviewing model's card repeated a fixed defect.
+- **`C`.** Only the enclosing `FuncDecl`'s parameters, by their printed type: a handler closure got
+  `context.Background()`, a local `ctx` was never used, and with `context` imported as `stdctx`
+  the output called `context.Background()` without an import and didn't compile. The agent's
+  decision D-a1 ("no type information reaches rewrite") came from the card's list of what the
+  function takes; `internal/load` has the types.
+- **Shapes.** A only with the read as a direct operand (6.7: the comparison "that contains the
+  read"); B only with `:=`, blind to an `if err` in a `case` clause (the flag went before the check,
+  so a parse error overrode the provider), and `_, err :=` became `_ = flags.Enabled(..., _)`.
+- **Reads.** Two reads of a name on one line made `AdoptFile` fail: every read found the line's
+  last call, and the two edits overlapped. An adopted read was wrapped again, and shape B's line
+  inserted twice; 6.7 said nothing (below).
+
+The owner's choices: the reviewing model fixes these now (INT-053) rather than carrying them, since
+S9b already carries two (D-053); 6.7 says an adopted read is left alone (INT-054); S9b stays whole,
+against the reviewing model's estimate. `rewrite.AdoptFile(src, reads, flagsPath, pkg)` now takes
+every read of a file, of any number of names, as `AdoptRead{Name, Key, Read}` and does them in one
+pass on the original bytes, matching a line's reads to its calls in order. `C` comes from types
+through a new `rewrite.Pkg.Context`, which `pkgOf` (in `cli` and in rewrite's tests) fills from
+`load.File.ContextAt`: `ctx` when the `ctx` in scope is a `context.Context`, else `r.Context()` when
+the `r` in scope is a `*http.Request` parameter, closures included; without types, the parameters
+of the functions around the read decide, innermost first, by the file's names for the imports; the
+fallback is `context.Background()` under the file's name for `context`. Shape A wraps the innermost
+comparison containing the read within its expression; shape B takes `=` too, `case` and `select`
+clauses, and skips `_`; an adopted read is left alone. Tests: `TestAdoptSeveralNames` runs the
+three names of the advanced script in one call and compares with its `want-main.go` (without
+step 5's `flags.Setup()`); `TestAdoptMore` has eighteen cases, each adopted file type-checked
+against a stub flags package; `TestContextAt` and `TestPkgOfContext`. Each fails when its fix is
+taken out (mutations). `apply`'s behaviour doesn't change; the locked scripts don't reach the
+rewrite before S9b.
+
+S9b's card now names the API and how `adopt` uses it: every file first, to learn the skipped reads,
+then again with the names kept (INT-056). Its size: by S9a's numbers (31 minutes for two small fixes,
+50 for the rewrite), two `apply` fixes, a command that has to take steps 3 and 5 to 8 out of a
+300-line `runApply`, and three scripts come to three or four hours, past D-053's two. The stop rule
+holds: about two hours without `adopt/basic-comparison` passing, or three if it committed in the
+last half hour (D-025).
+
+The harness, again: S9a's agent wrote `Next step: <text>` on one line, and INT-036's patterns take
+`- Next step:` or a plain line that ends in a colon. So the harness never saw a Next step: every
+checkpoint after the first said "Git is ahead of your Next step", timed from the session file's
+creation (11, 23, ... 84 minutes), listing commits the Notes named, and the agent reasoned about
+it each time. The harness now also takes the item's name and a colon at column 0 with text after
+it (INT-055); on S7b's, S7g's, S8's and S9a's session files, through the plugin's own functions
+under Node, it finds every Next step and "Done and committed".
+
+S8's export (`1f8c692`) fills its session file's rows: 09:55:56 to 10:45:21, 3.8M tokens in, 125
+steps, 169 tool calls (three failed), 58% of the generated tokens reasoning.
