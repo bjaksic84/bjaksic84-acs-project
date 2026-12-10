@@ -18,6 +18,33 @@ images by digest. Blocks: the Glas deploy (S19).
 
 ## Answered
 
+**Q20. What does a `flagwire.toml` that doesn't parse do?** Every command that reads it fails
+before any change, exit 1, `flagwire: flagwire.toml: <the parser's message>`; `init --force`
+rewrites it without reading it (2026-12-10, the owner's choice, the reviewing model's lean). 5.1
+says so now. S16 carries the code, the first card after S10 that works in `internal/config`.
+D-060, INT-050, INT-051. The question's history:
+
+> **Q20. What does a `flagwire.toml` that doesn't parse do?** (owner and the reviewing model) S8
+> read it with a TOML parser in `internal/config`. A typo anywhere in the file now stops `apply`
+> (exit 1, `parse flagwire.toml: ...`), while `scan` drops the error and stops seeing flagwire's
+> flags package, and `propose` drops it and ignores `[llm]`, both without a word; before S8 their
+> line scans read past it. 5.1 doesn't say. The reviewing model's lean: exit 1 in every command
+> that reads it (section 4: a file). Found 2026-12-10 (D-059).
+
+**Q19. What does `apply` do when its commit fails after verification passed?** It rolls back as
+in 6.6, unstages its files, switches back to the branch it started on, deletes the branch it
+created, prints git's error and exits 1; `--no-commit` leaves the commit to the user (2026-12-10,
+the owner's choice, the reviewing model's lean). 6.5 says so now, and 6.7 for `adopt`. S9b carries
+the code. D-060, INT-050, INT-051. The question's history:
+
+> **Q19. What does `apply` do when its commit fails after verification passed?** (owner and the
+> reviewing model) A pre-commit hook that fails, or a missing git identity, makes step 8's
+> `git commit` fail. S8's `apply` then exits 1 with git's message and leaves every change staged
+> on the new `flagwire/<keys>` branch it switched to; a rerun is refused as a dirty tree. 6.6 says
+> what a failed verification does and 6.5 what a failed step 6 does, not this. The reviewing
+> model's lean: roll back as for step 6, so `apply` either commits or changes nothing. Found
+> 2026-12-10 (D-059).
+
 **Q18. What does an explicit `commands = []` under `[verify]` mean?** It verifies nothing, and
 `apply` and `adopt` print `flagwire: warning: verification skipped`, as `--no-verify` does; without
 `[verify]` or its `commands`, the template's three run (2026-12-09, the owner's choice, the

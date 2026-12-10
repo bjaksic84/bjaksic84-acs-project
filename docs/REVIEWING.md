@@ -30,24 +30,32 @@ information (`Defs`, `Uses`, `Implicits`, `Types`) is what the real loader fills
 
 ```
 sh docs/review/scratch.sh <repo clone> /tmp/scr <commit>      # clone, swap load.go, lower go.mod
-cd /tmp/scr/src && GOTOOLCHAIN=local GOFLAGS=-mod=mod go vet ./... && \
-  GOTOOLCHAIN=local GOFLAGS=-mod=mod go test -count=1 ./...
-GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o /tmp/fw ./cmd/flagwire
+cd /tmp/scr/src && export GOPROXY=direct GOTOOLCHAIN=local GOFLAGS=-mod=mod
+go vet ./... && go test -count=1 ./...
+go build -o /tmp/fw ./cmd/flagwire
 ```
+
+- `github.com/BurntSushi/toml` (since S8) comes from GitHub with `GOPROXY=direct`; the checksum
+  database is blocked too, so `scratch.sh` keeps `go.sum`'s hashes (all but `golang.org/x/`'s) and
+  the download is checked against them.
 
 - Each commit alone: run the script once per commit (or check out each commit in the scratch copy,
   copy the stand-in back in, and `git checkout -- src` after).
 - The lock tool: copy `tests/` elsewhere, lower its `go.mod`, build `./cmd/lock` there, and run the
   binary inside the real `tests/` (`verify`, `audit <from> HEAD`, `update`). Never edit
   `tests/go.mod` in the repository: it is locked, and `verify` then fails on it.
-- Acceptance scripts: copy `tests/` to `/tmp`, lower its `go.mod`, and run
+- Acceptance scripts: copy `tests/` to `/tmp/tests` (the harness finds the fixtures through that
+  name), lower its `go.mod`, and run
   `FLAGWIRE_BIN=/tmp/fw go test -count=1 -run 'TestAcceptance/<feature>/<script>' -v .` there.
   Anything that reaches `go get` (every `apply` script past step 5) fails here: the owner's
   `make test` and `make score` are the Go 1.27.3 run. Compare a baseline binary and yours to see
   that nothing that passed stops passing. A throwaway script under `scripts/` in the copy can probe
   goldens through the real `cmpgo` (S7d's review did, for `lectures`).
 - `apply` before step 6 runs offline: unit tests set `stopAfterStep5`, and an idempotent rerun
-  returns before step 6, so probes of steps 1 to 5 and of idempotence work here.
+  returns before step 6, so probes of steps 1 to 5 and of idempotence work here. Steps 6 to 8 and
+  the rollback run offline with `docs/review/fakego.sh` installed as `go` first on `PATH`: it
+  stands in for `go get` and `go mod tidy` (each can be made to fail) and hands every other `go`
+  command to the real one (S8's check, D-059).
 - Probes are scratch test files in the package under review (`probe_test.go`), deleted after; or
   the binary on a small module in `/tmp`. Mutation checks (break the fix, see the test fail, put it
   back) show a new test bites.
@@ -75,7 +83,7 @@ GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o /tmp/fw ./cmd/flagwire
    decides. Size the next slice against D-047 and D-053 before giving its prompt.
 7. Give the owner his steps, the OpenCode prompt for the next slice, and the next review prompt.
 
-## The owner's steps after a session (as of S8)
+## The owner's steps after a session (as of S9a)
 
 Use real values in commands, never `<id>`-style placeholders: zsh reads `<id>` as a redirection
 (the S7d export commit failed that way). Use a shell variable for the session id.

@@ -1,10 +1,12 @@
 # Status
 
-Updated 2026-12-10 (after S8).
+Updated 2026-12-10 (after S8 and its review).
 
 ## Current slice
 
-**S9 adopt** (`docs/PLAN.md`). S8 done
+**S9a adopt's rewrites** (`docs/PLAN.md`), then S9b, the `adopt` command: S9 is split in two
+(D-060). The S8 review (D-059) fixed two small rollback defects (`518b686`, INT-049); S9b carries
+a test of `apply`'s empty-entry refusal and Q19's rollback after a failed commit, S16 Q20. S8 done
 (`docs/sessions/2026-12-10-S8-1.md`): `flagwire.toml` is read in a new `internal/config`
 package on `github.com/BurntSushi/toml` (spec 9.1-9.2, pinned in `docs/LICENSES.md`) by
 `apply`, `propose` (`[llm]`) and `scan` (`flags_package`), replacing the three line
@@ -158,7 +160,7 @@ no branch or commit (spec 6.6). All three `apply-verify` tests pass; score is 26
 
 ## Next
 
-S9 adopt (`docs/PLAN.md`).
+S9a adopt's rewrites, then S9b adopt (`docs/PLAN.md`).
 
 ## Blocked
 

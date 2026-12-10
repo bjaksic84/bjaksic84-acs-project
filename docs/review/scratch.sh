@@ -18,5 +18,10 @@ git checkout -q "$rev"
 cp "$here/load_standin.go.txt" src/internal/load/load.go
 gover=$(go env GOVERSION | sed 's/^go\([0-9]*\.[0-9]*\).*/\1/')
 sed -i.bak "s/^go 1\.[0-9.]*$/go $gover/; /golang.org\/x\/tools/d" src/go.mod
-rm -f src/go.mod.bak src/go.sum
-echo "scratch at $dst ($(git log --oneline -1)); in src/: GOTOOLCHAIN=local GOFLAGS=-mod=mod go test ./..."
+rm -f src/go.mod.bak
+# Keep go.sum's other hashes (BurntSushi/toml since S8): with GOPROXY=direct
+# the module comes from GitHub and is checked against them, since the
+# checksum database is blocked too.
+grep -v '^golang.org/x/' src/go.sum > src/go.sum.new || true
+mv src/go.sum.new src/go.sum
+echo "scratch at $dst ($(git log --oneline -1)); in src/: GOPROXY=direct GOTOOLCHAIN=local GOFLAGS=-mod=mod go test ./..."

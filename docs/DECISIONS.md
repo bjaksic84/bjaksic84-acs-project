@@ -1097,8 +1097,8 @@ model's (INT-046, untried); INT-047 makes it `../.score/score.md`.
 | Thinking (minutes, thoughts) | | 29, 92 | 70, 162 | 37, 93 | 182, 399 | 21, 75 | 35, 99 | 65, 190 |
 | Thoughts over 2 minutes | | 3 | 8 | 2 | 16 | 2 | 3 | 1 |
 | Budget cuts | 9 | 1 | 4 | 1 | 9 | 1 | 1 | 1 |
-| Reasoning share of generated | 67% | 64% | 69% | 60% | 70% | 59% | 61% | |
-| Tool calls (failed) | 427 (6) | 107 (2) | 197 (2) | 119 (4) | 501 (5) | 101 (2) | 107 (3) | |
+| Reasoning share of generated | 67% | 64% | 69% | 60% | 70% | 59% | 61% | 62% |
+| Tool calls (failed) | 427 (6) | 107 (2) | 197 (2) | 119 (4) | 501 (5) | 101 (2) | 107 (3) | 254 (12) |
 | Score after | 18 | 19 | 19 | 19 | 19 | 20 | 23 | 24 |
 | Defects the check found | | 5 | 3 | 3 | 2 | 2 | 3 | 0 |
 | Interventions (in, after) | 2, 3 | 0, 2 | 0, 2 | 0, 1 | 1, 3 | 0, 2 | 0, 2 | 0, 1 |
@@ -1128,3 +1128,104 @@ What it shows:
 The one change for S8: its card tells the agent to test the rollback on a backup directly, not
 through `runApply`, so its unit tests stay offline (INT-048). S7d's and S7e's tests needed a stop
 variable for the same reason.
+
+## D-059 S8's check: it fit; the rollback is right but for two small defects (2026-12-10)
+
+Checked on the pushed commits (`f4e183a`, code; `dfb093b`, `77b8ca4`, docs) with Go 1.24.7, the
+stand-in for `load.Load`, and `github.com/BurntSushi/toml` v1.6.0 fetched from GitHub and checked
+against `src/go.sum`'s hash, since the module proxy and the checksum database are blocked here.
+From the owner's copy of the chat: 49 min 24 s at 27.8 tok/s, four checkpoints (three with "Git
+is ahead of your Next step"), no stall message, 117 thoughts (about 37 minutes, three over two
+minutes), one budget cut. One code commit, then the session file and `STATUS.md`, then the score
+row. Score 24 to 26 of 56: `apply-verify/basic-failing-command` and `standard-failing-test`
+(`advanced-no-verify` passed since S7f). `make score` ran once, with `SUMMARY=../.score/score.md`.
+
+**Size.** The owner kept S8 whole against D-058's advice to split it, and it fit, in about S7f's
+time. The rollback was two calls: the backup had recorded every file since S7d, `go.mod` and
+`go.sum` since `41ca556`. `internal/config` is a 97-line file over a library. A card's item count
+overstated it; the new logic it needed was small. D-047 and D-053 still hold: size by what a
+stretch holds.
+
+**Right**, from probes on a scratch copy, with a fake `go` on `PATH` for `go get` and
+`go mod tidy` (it changes `go.mod` and `go.sum`, then succeeds or fails) and the real one for the
+rest, so steps 6 to 8 run offline (`docs/review/fakego.sh`):
+
+- A failing verify command restores every backed-up file byte for byte (a `go.sum` that was there
+  before and a 0755 mode included), deletes what apply created, prints
+  `flagwire: verification failed: <command>` and exactly the last 30 lines, exits 3, with no branch
+  or commit and `git status --porcelain` empty; also with `ofrep` as a provider.
+- A failing `go get` (after it changed `go.mod` and `go.sum`) and a failing `go mod tidy` roll back
+  the same way and exit 1 with step 6's message.
+- `commands = []`: the warning on stderr, `Verified: skipped` in the commit, `"verified": false`
+  under `--json`. An empty, blank or tab-only entry: exit 1 with 5.1's message before any change,
+  `.flagwire/` included, with or without `--no-verify`.
+- The forms the line scans missed (a multi-line array, a comment after the value, `key=value`
+  without spaces, single quotes, `echo -tags=a,b ./...`): `verified:` names exactly the file's
+  commands, and `flags_package` and `env_prefix` written that way reach the generated package.
+  `scan`'s `flags_package` and `propose`'s `[llm]` come from `internal/config` (probe tests: a
+  comment after `[llm]`, `[ llm ]` and `[llm.extra]` count, a commented `# [llm]` doesn't).
+- `docs/LICENSES.md` pins v1.6.0, MIT (`COPYING` at that version). The commit passes gofmt, vet
+  and the unit tests alone. Offline, the locked suite passes the same 19 scripts before and after
+  S8. No assertion weakened: `TestApplyConfigOf`'s two cases for text that isn't the spec's TOML
+  (`flags_package = internal/flags` unquoted, `providers = "ofrep"` as a string) went with the
+  line scan they tested. No fixture names or expected values in `src/`, no locked file touched,
+  nothing of S9's (`adopt`, the toggles messages, `--key ""`).
+
+**Wrong or missing:**
+
+- The rollback left the empty parents of a nested `flags_package` (`pkg/` and `pkg/a/` after
+  `pkg/a/flags`): step 3 recorded only the package's directory. `git status` doesn't list empty
+  directories, so no script sees it; 6.6 says every directory apply created.
+- A failed restore exited 3, which section 4 keeps for "every change was rolled back"; `restore`
+  also stopped at its first failure. Two comments still gave the rollback to S8.
+- No new rollback test. The restore's own tests (S7d, S7f) are offline, as INT-048 asked, but the
+  restore calls in `runApply` are reached only by the acceptance scripts, for step 7, and by
+  nothing for step 6. Mutations: removing the empty-entry refusal from `runApply`, or the
+  `len(commands) == 0` skip, fails no unit test, though the refusal comes before step 1 and could
+  have been tested through `runApply`; the card's "each with a unit test" got a test of
+  `EmptyVerifyEntry` only. `runCommand` still indexes `args[0]` of an empty command, now
+  unreachable.
+- Two gaps the spec left (Q19, Q20, D-060): a commit that fails after verification leaves every
+  change staged on the new branch; a `flagwire.toml` that doesn't parse stops `apply` but is
+  dropped without a word by `scan` and `propose`.
+
+Process: one 504-line commit for two logical changes (the config package, the rollback), against
+`AGENTS.md`'s "under about 300" and "one logical change"; the agent weighed it for about three
+minutes and chose its "commit every file `make check` checked; that matters more than the size",
+since `apply.go` held both. The config part could have gone in first, before the restore calls
+were written. Its longest thought (2 min 33 s) reconciled the failing scripts by hand against
+`score.md`'s "... and 5 more".
+
+At the owner's request the reviewing model fixed the first two items (INT-049, `518b686`): step 3
+records the outermost directory `MkdirAll` creates, `rollback()` exits 1 when the restore fails
+and `restore` goes on past a path it can't put back, and the comments; each with an offline unit
+test on a backup that fails without its fix. The third item goes to S9b (D-060). S7g's export
+(`22ebed6`) now fills its session file's token and tool-call rows and its cells in D-058's table:
+62% of generated tokens were reasoning, 254 tool calls, 12 failed (6 denials).
+
+## D-060 Q19 and Q20 answered; S9 is split; S9b and S16 carry the code (2026-12-10)
+
+The owner settled the two gaps S8's check found, each as the reviewing model leaned. Q19: when
+step 8 fails (the branch, `git add` or `git commit`: a pre-commit hook, no git identity), `apply`
+rolls back as in 6.6, unstages its files, switches back to the branch it started on, deletes the
+branch it created, prints git's error and exits 1, so it either commits or changes nothing;
+`--no-commit` leaves the commit to the user. 6.5 says so, and 6.7 for `adopt`. Q20: a
+`flagwire.toml` that doesn't parse, or gives a key the wrong type, fails every command that reads
+it before any change, exit 1, `flagwire: flagwire.toml: <the parser's message>`; `init --force`
+rewrites it without reading it. 5.1 says so.
+
+S9 is split, the owner's choice. As one card it held a new rewrite, about S7b's size (84 min),
+and a new command that reuses `apply`'s steps but has its own keys, manifest entry, branch,
+subject and output lines, plus D-056's two fixes and three scripts: about S7a to S7d together,
+which took 393 minutes. S10 couldn't take the fixes: it carries two already (D-053). S9a: D-056's
+two `apply` fixes, then shapes A and B and the context in `internal/rewrite`, unit tests against
+the goldens as S7b's were. S9b: the `adopt` command, `adopt` basic to advanced, carrying two items
+from S8's check, each with a unit test before the rest: 5.1's empty-entry refusal in one function
+`apply` and `adopt` share, tested through `runApply`, with `runCommand` refusing an empty command;
+and Q19's rollback after a failed commit, tested on a backup and a repository with a failing hook,
+not through `runApply`. Q20 goes to S16, the first card after S10 that works in `internal/config`
+(`provider add` appends to `providers`); the reviewing model first put it on S11 and corrected
+that, since the tier-2 priority runs S11 last and may cut it. INT-050, INT-051.
+
+No workflow change for S9a, the owner's read: S8 finished on its own in 49 minutes, with no
+intervention and no stall.

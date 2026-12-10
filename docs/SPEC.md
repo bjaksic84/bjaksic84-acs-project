@@ -121,6 +121,10 @@ commands = ["go build ./...", "go vet ./...", "go test ./..."]
   `FLAGWIRE_LLM_BASE_URL` is set; then `propose` uses it (section 7.3). `FLAGWIRE_LLM_BASE_URL`,
   `FLAGWIRE_LLM_MODEL` and `FLAGWIRE_LLM_API_KEY` override the file; the key is never stored in
   the file.
+- A `flagwire.toml` that isn't valid TOML, or gives a key the wrong type (`providers = "env"`), is
+  a runtime failure for every command that reads it, before any change (exit 1:
+  `flagwire: flagwire.toml: <the parser's message>`). `init --force` rewrites it without reading
+  it.
 
 ### 5.2 `flags.json`: the manifest
 
@@ -449,7 +453,7 @@ any other, so section 8 refuses it.
    provider, `github.com/open-feature/go-sdk-contrib/providers/ofrep@v0.1.7`), then `go mod tidy`.
    A failure here rolls back and exits 1.
 7. Verify (section 6.6) unless `--no-verify`, which prints `flagwire: warning: verification skipped`.
-8. Commit unless `--no-commit` (below).
+8. Commit unless `--no-commit` (below). A failure here rolls back too and exits 1.
 
 **Site rewrites.** Code is edited by splicing text at the positions of the syntax tree, then running
 `gofmt` on the file; untouched code keeps its formatting and comments.
@@ -483,6 +487,11 @@ Generated-by: flagwire dev
 
 With several keys the subject is `feat(flags): gate admin, reports behind feature flags`.
 `Verified:` lists the commands joined by ` && `, or says `skipped`.
+
+If creating the branch, staging or the commit fails (a pre-commit hook, no git identity), apply
+rolls back as in 6.6, unstages its files, switches back to the branch it started on, deletes the
+branch if it created it, prints git's error and exits 1. `--no-commit` leaves the commit to the
+user.
 
 **Output.**
 
@@ -520,9 +529,9 @@ After a rollback, `git status --porcelain` shows nothing outside `.flagwire/`.
 
 Turns existing boolean environment toggles into flags without changing behaviour: the original
 expression becomes the flag's fallback, so with no provider value the app does exactly what it did.
-Preconditions, backups, dependencies, verification, rollback and `flags.Setup()` work as in
-`apply`. `--all` adopts every boolean `env` toggle. The key is `--key` (one name only) or derived
-as in 6.4 rule 3.
+Preconditions, backups, dependencies, verification, rollback (after a failed commit too) and
+`flags.Setup()` work as in `apply`. `--all` adopts every boolean `env` toggle. The key is `--key`
+(one name only) or derived as in 6.4 rule 3.
 
 **Shapes.**
 

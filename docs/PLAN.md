@@ -259,14 +259,52 @@ put code where spec 9.1 says.
   rollback stay offline: test the restore on a backup directly, as S7f tested `applyStep8`, not
   through `runApply`, whose step 6 runs `go get` (D-058).
 
-### S9 adopt
-- **Goal:** turn boolean env toggles into flags with the old expression as fallback.
-- **Spec:** 6.7; 6.5's preconditions for the fixes below.
-- **Tests:** `adopt` (3).
+### S9a adopt's rewrites
+- **Goal:** `internal/rewrite` turns a boolean env read into a flag check with the old expression
+  as its fallback (6.7's shapes A and B), with the context 6.5 chooses for jobs, and reports any
+  other shape; the `adopt` command is S9b's.
+- **Spec:** 6.7 ("Shapes"), 6.5 (the context `C`, after the site table); 6.5's preconditions and
+  section 8 for the fixes below.
+- **Tests:** none of its own, as in S7b. "The test" in `AGENTS.md`'s steps is a unit test in
+  `src/internal/rewrite` that rewrites a fixture's file and compares it with the golden file as
+  `cmpgo` does (`internal/rewrite`'s tests already have that comparison): first `shop`'s
+  `internal/config/config.go` for `FEATURE_RECOMMENDATIONS` under `recommendations` (shape A,
+  `tests/golden/shop-recommendations/`), then for `SHOP_BETA_CHECKOUT` under `beta-checkout`
+  (shape B after the `if err != nil`, `tests/golden/shop-beta-checkout/`), the reads coming from
+  `scan` on the fixture, as `adopt` will get them. Then a table-driven test for what the goldens
+  lack: `r.Context()` from a `*http.Request` parameter `r`, `ctx` from a `context.Context`
+  parameter, shape A with `!=`, shape B with no `if err` after it, and an unsupported read
+  (`if v := os.Getenv("X"); v == "1"`) reported and left alone.
 - **Notes:** two fixes to `apply` from Q17, each with a unit test, before the rest (D-056): the
   toggles error and note name `adopt --key <key> <NAME>` for one toggle and the names alone for
   several (S7a's code puts `--key` before every name, which 6.7 refuses); and `--key ""` is refused
-  by section 8's rule (exit 2) instead of counting as no `--key`.
+  by section 8's rule (exit 2) instead of counting as no `--key`. Then the rewrite, beside
+  `GateFile`: it takes the file's bytes, the toggle's name, the key, and the lines of its reads (a
+  `scan.Read` carries file and line only), finds each read's `os.Getenv`/`os.LookupEnv` call with
+  that name on its line, and splices by byte offset, back to front, then gofmt (9.3), adding the
+  flags import as step 4 names it and `context` when `C` is `context.Background()`. The flag is
+  named by its generated constant (8.1). One function per shape, built and tested before the
+  next.
+
+### S9b adopt
+- **Goal:** `flagwire adopt` turns the named boolean env toggles, or `--all`, into flags with the
+  old expression as their fallback, through S9a's rewrites and `apply`'s steps.
+- **Spec:** 6.7; 5.1 (`verify.commands` for `adopt`); 6.5 ("Commit") and 6.6 for the fixes below.
+- **Tests:** `adopt` (3).
+- **Notes:** two fixes to `apply` from S8's check, each with a unit test, before the rest (D-059,
+  D-060). First, 5.1's refusal of an empty or blank `verify.commands` entry goes in one function
+  that `apply` and `adopt` both call before any change, tested through `runApply` (offline: the
+  refusal comes before step 1; S8 tested only `EmptyVerifyEntry`, so removing the refusal from
+  `runApply` failed no test), and `runCommand` returns an error for an empty command instead of
+  indexing nothing. Second, Q19: when step 8 fails (the branch, `git add` or `git commit`),
+  `apply` rolls back through `rollback()`, unstages its files, switches back to the branch it
+  started on and deletes the branch it created, then exits 1 with git's error. Test it offline on
+  a temporary repository whose pre-commit hook fails, calling the commit step and the rollback
+  directly as S7f tested `applyStep8`, not through `runApply` (whose step 6 runs `go get`). Then
+  `adopt` reuses `apply`'s backup, steps 3 and 5 to 8 and `rollback()`; its own parts are the key
+  (`--key` for one name, else 6.4 rule 3), the manifest entry (`defaultValue` false,
+  `Adopted from NAME`), the branch `flagwire/adopt-<keys>`, the subject, the `adopted` and
+  `skipped` lines, and exit 1 when nothing is adopted. Basic first.
 
 ### S10 status
 - **Goal:** compare the manifest with the flags the code checks.
@@ -298,6 +336,13 @@ put code where spec 9.1 says.
 | S17 flagd | `sync flagd`, `toggle`, the Kubernetes ConfigMap | 7.7, 6.8 | `flagd` (4) |
 | S18 deploy | Compose and Kubernetes snippets | 7.8 | `deploy` (2) |
 | S19 Glas | the whole flow on Glas v0.1.0, and the demo | all | `e2e-glas` (2), UX tests U13 to U15 |
+
+**S16 first carries Q20** (D-060), with a unit test for each command, before `provider add`: a
+`flagwire.toml` that doesn't parse, or gives a key the wrong type, fails every command that reads
+it with exit 1 and `flagwire: flagwire.toml: <the parser's message>` (5.1). Today `scan` and
+`propose` drop `config.Load`'s error (`scan.flagsPackageRel`, `cli.modelConfigured`), so scan
+stops seeing flagwire's flags package and propose ignores `[llm]` without a word, and `apply`
+says `parse flagwire.toml: ...`.
 
 S13's prompt (`prompts/propose.v1.md`) is written by the agent and reviewed by the owner; the
 tests check the request and the validation, not the prompt's wording.
