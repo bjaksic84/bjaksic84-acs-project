@@ -150,6 +150,14 @@ func pkgOf(mod *load.Module, rel string) Pkg {
 			pkg.Files = append(pkg.Files, f.File)
 		}
 	}
+	pkg.Context = func(rel string, off int) (string, bool) {
+		for _, f := range mod.Files {
+			if f.RelPath == rel {
+				return f.ContextAt(off)
+			}
+		}
+		return "", false
+	}
 	return pkg
 }
 

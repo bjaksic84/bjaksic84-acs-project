@@ -16,6 +16,12 @@ type Pkg struct {
 	// ImportName returns the name an import without an explicit name binds
 	// in its file, or "" if the caller does not know it.
 	ImportName func(f *ast.File, imp *ast.ImportSpec) string
+	// Context gives AdoptFile the context 6.5 chooses for a job at byte
+	// offset off of the module file rel (a scan.Read's File), from type
+	// information for the same bytes: "ctx", "r.Context()", or "" for
+	// neither. ok is false when the caller has none for the file; AdoptFile
+	// then reads the parameters around the read (load.File.ContextAt).
+	Context func(rel string, off int) (c string, ok bool)
 }
 
 // importName returns the name imp binds in its file: the explicit name if

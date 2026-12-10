@@ -12,7 +12,7 @@ import (
 // adoptFixture runs scan on the fixture module and adopts the env toggle
 // name's reads in file, the reads coming from scan as adopt will get them
 // (PLAN S9a).
-func adoptFixture(t *testing.T, fixture, file, name, key, flagsPath string) ([]byte, []scan.Read) {
+func adoptFixture(t *testing.T, fixture, file, name, key, flagsPath string) ([]byte, []AdoptRead) {
 	t.Helper()
 	dir := filepath.Join(repoRoot, "tests", "fixtures", fixture)
 	mod, err := load.Load(dir)
@@ -23,22 +23,12 @@ func adoptFixture(t *testing.T, fixture, file, name, key, flagsPath string) ([]b
 	if err != nil {
 		t.Fatalf("scan.BuildDoc: %v", err)
 	}
-	var reads []scan.Read
-	for _, tg := range doc.Toggles {
-		if tg.Name != name {
-			continue
-		}
-		for _, r := range tg.Reads {
-			if r.File == file {
-				reads = append(reads, r)
-			}
-		}
-	}
+	reads := adoptReads(doc, file, map[string]string{name: key})
 	if len(reads) == 0 {
 		t.Fatalf("no reads of %s in %s", name, file)
 	}
 	src := mustRead(t, filepath.Join(dir, file))
-	got, skipped, err := AdoptFile(src, name, key, reads, flagsPath, pkgOf(mod, file))
+	got, skipped, err := AdoptFile(src, reads, flagsPath, pkgOf(mod, file))
 	if err != nil {
 		t.Fatalf("AdoptFile: %v", err)
 	}
@@ -210,18 +200,12 @@ func main() {
 			if err != nil {
 				t.Fatalf("scan.BuildDoc: %v", err)
 			}
-			var reads []scan.Read
-			for _, tg := range doc.Toggles {
-				if tg.Name != tt.toggle {
-					continue
-				}
-				reads = append(reads, tg.Reads...)
-			}
+			reads := adoptReads(doc, "main.go", map[string]string{tt.toggle: tt.key})
 			if len(reads) == 0 {
 				t.Fatalf("no reads of %s", tt.toggle)
 			}
-			got, skipped, err := AdoptFile([]byte(tt.src), tt.toggle, tt.key,
-				reads, "example.com/t/internal/flags", pkgOf(mod, "main.go"))
+			got, skipped, err := AdoptFile([]byte(tt.src), reads,
+				"example.com/t/internal/flags", pkgOf(mod, "main.go"))
 			if err != nil {
 				t.Fatalf("AdoptFile: %v", err)
 			}
@@ -248,4 +232,22 @@ func main() {
 			}
 		})
 	}
+}
+
+// adoptReads gives AdoptFile the reads in file of the toggles keys names,
+// with their keys, as the adopt command gets them from scan.
+func adoptReads(doc scan.ScanDoc, file string, keys map[string]string) []AdoptRead {
+	var reads []AdoptRead
+	for _, tg := range doc.Toggles {
+		key, ok := keys[tg.Name]
+		if !ok {
+			continue
+		}
+		for _, r := range tg.Reads {
+			if r.File == file {
+				reads = append(reads, AdoptRead{Name: tg.Name, Key: key, Read: r})
+			}
+		}
+	}
+	return reads
 }

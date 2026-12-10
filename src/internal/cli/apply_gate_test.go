@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 )
 
 const repoRoot = "../../.."
@@ -241,4 +243,25 @@ func TestApplyKeepsOtherFlags(t *testing.T) {
 		t.Fatalf("code = %d, stderr %q, stdout %q", code, errOut, out)
 	}
 	checkManifest(t, dir, fmt.Sprintf(`{"flags": {"theme": %s, "admin": {"flagType": "boolean", "defaultValue": true, "description": "Routes under /admin (2 routes)"}}}`, other))
+}
+
+// TestPkgOfContext: the rewrite.Pkg apply and adopt build answers the
+// context for a position from the loaded file's types (spec 6.5, used by
+// adopt's rewrites), and says it doesn't know for a file it didn't load.
+func TestPkgOfContext(t *testing.T) {
+	src := "package main\n\nimport \"net/http\"\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) { _ = \"here\" })\n}\n"
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "go.mod"), "module example.com/p\n\ngo 1.24\n")
+	mustWrite(t, filepath.Join(dir, "main.go"), src)
+	mod, err := load.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := pkgOf(mod, "example.com/p", importNames(mod))
+	if c, ok := pkg.Context("main.go", strings.Index(src, `"here"`)); !ok || c != "r.Context()" {
+		t.Errorf("Context = %q, %v; want r.Context(), true", c, ok)
+	}
+	if _, ok := pkg.Context("other.go", 0); ok {
+		t.Error("Context for a file it didn't load should say it doesn't know")
+	}
 }

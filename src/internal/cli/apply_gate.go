@@ -161,12 +161,21 @@ func importNames(mod *load.Module) map[string]string {
 	return names
 }
 
-// pkgOf is the package at pkgPath as rewrite needs it: its files, and the
-// name a bare import binds there (importNames).
+// pkgOf is the package at pkgPath as rewrite needs it: its files, the name a
+// bare import binds there (importNames), and the context a job or an adopted
+// read gets at a position, from the loaded file's type information.
 func pkgOf(mod *load.Module, pkgPath string, names map[string]string) rewrite.Pkg {
 	pkg := rewrite.Pkg{ImportName: func(_ *ast.File, imp *ast.ImportSpec) string {
 		return names[importPath(imp)]
 	}}
+	pkg.Context = func(rel string, off int) (string, bool) {
+		for _, f := range mod.Files {
+			if f.RelPath == rel {
+				return f.ContextAt(off)
+			}
+		}
+		return "", false
+	}
 	for _, f := range mod.Files {
 		if f.PkgPath == pkgPath {
 			pkg.Files = append(pkg.Files, f.File)
