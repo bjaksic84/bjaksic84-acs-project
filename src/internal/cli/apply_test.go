@@ -81,6 +81,8 @@ func writeProposals(t *testing.T, dir string, doc string) {
 func TestRunApplyFeatureShape(t *testing.T) {
 	togglesOnly := `{"features": [{"key": "recs", "toggles": ["env:FEATURE_RECS_ENABLED"], "candidates": []}]}`
 	both := `{"features": [{"key": "admin", "candidates": ["route:GET /admin"], "toggles": ["env:ADMIN_ON"]}]}`
+	bothMulti := `{"features": [{"key": "admin", "candidates": ["route:GET /admin"], "toggles": ["env:ADMIN_ON", "env:OTHER_ON"]}]}`
+	togglesOnlyMulti := `{"features": [{"key": "recs", "toggles": ["env:FEATURE_A", "env:FEATURE_B"], "candidates": []}]}`
 
 	t.Run("toggles only is refused and names adopt", func(t *testing.T) {
 		dir := t.TempDir()
@@ -118,6 +120,80 @@ func TestRunApplyFeatureShape(t *testing.T) {
 			t.Fatalf("stdout %q, want it to contain %q", out, want)
 		}
 	})
+
+	t.Run("toggles only with several names the names alone", func(t *testing.T) {
+		dir := t.TempDir()
+		writeProposals(t, dir, togglesOnlyMulti)
+		fs, opts := applyFS(t, dir, nil)
+		// Capture stderr to see the adopt suggestion.
+		old := os.Stderr
+		r, w, _ := os.Pipe()
+		os.Stderr = w
+		code := runApply(fs, []string{"recs"}, opts)
+		w.Close()
+		os.Stderr = old
+		out, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code != ExitUsage {
+			t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+		}
+		want := "feature \"recs\" has toggles but no candidates; run flagwire adopt FEATURE_A FEATURE_B"
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("stderr %q, want it to contain %q", out, want)
+		}
+	})
+
+	t.Run("both with several names the names alone", func(t *testing.T) {
+		dir := t.TempDir()
+		writeProposals(t, dir, bothMulti)
+		fs, opts := applyFS(t, dir, nil)
+		opts.allowDirty = true
+		old := os.Stdout
+		r, w, _ := os.Pipe()
+		os.Stdout = w
+		code := runApply(fs, []string{"admin"}, opts)
+		w.Close()
+		os.Stdout = old
+		out, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code != ExitFail {
+			t.Fatalf("exit code = %d, want %d", code, ExitFail)
+		}
+		want := "note: admin also has toggles; run flagwire adopt ADMIN_ON OTHER_ON"
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("stdout %q, want it to contain %q", out, want)
+		}
+	})
+}
+
+// TestRunApplyEmptyKey: `--key ""` is a key like any other (spec 6.5), so it
+// takes the --key form (not the positional form) and is refused by the
+// section 8 key check (spec 6.5, exit 2).
+func TestRunApplyEmptyKey(t *testing.T) {
+	dir := t.TempDir()
+	writeRouteModule(t, dir)
+	fs, opts := applyFS(t, dir, []string{"--key", "", "--candidate", "route:GET /x"})
+	old := os.Stderr
+	r, w, _ := os.Pipe()
+	os.Stderr = w
+	code := runApply(fs, fs.Args(), opts)
+	w.Close()
+	os.Stderr = old
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code != ExitUsage {
+		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	}
+	want := "flag key \"\" can't name a Go constant"
+	if !strings.Contains(string(out), want) {
+		t.Fatalf("stderr %q, want it to contain %q", out, want)
+	}
 }
 
 // writeRouteModule writes a minimal Go module in dir with one GET route, so

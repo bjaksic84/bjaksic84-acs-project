@@ -45,7 +45,7 @@ type applyOptions struct {
 	noVerify   bool
 	noCommit   bool
 	allowDirty bool
-	key        string
+	key        keyFlag
 	candidates stringList
 }
 
@@ -56,7 +56,7 @@ func applyFlags(fs *flag.FlagSet, opts *applyOptions) {
 	fs.BoolVar(&opts.noVerify, "no-verify", false, "skip verification")
 	fs.BoolVar(&opts.noCommit, "no-commit", false, "do not commit the changes")
 	fs.BoolVar(&opts.allowDirty, "allow-dirty", false, "apply even if the working tree has uncommitted changes")
-	fs.StringVar(&opts.key, "key", "", "the flag key for the --candidate form")
+	fs.Var(&opts.key, "key", "the flag key for the --candidate form")
 	fs.Var(&opts.candidates, "candidate", "a candidate id from a fresh scan (repeatable)")
 }
 
@@ -71,6 +71,22 @@ func (l *stringList) Set(v string) error {
 	return nil
 }
 
+// keyFlag records the --key flag's value and whether it was given at all.
+// `--key ""` is a key like any other (spec 6.5), so it must not be confused
+// with the absence of --key.
+type keyFlag struct {
+	value string
+	set   bool
+}
+
+func (k *keyFlag) String() string { return k.value }
+
+func (k *keyFlag) Set(v string) error {
+	k.value = v
+	k.set = true
+	return nil
+}
+
 // runApply checks apply's preconditions (spec 6.5) in order and, once they
 // all pass, runs steps 1 to 8: the edits, then go get, verification and the
 // commit, or the nothing-to-apply line when the edits change nothing.
@@ -78,14 +94,14 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	dir := fs.Lookup("dir").Value.String()
 
 	keys := args
-	if opts.key != "" {
+	if opts.key.set {
 		if len(args) > 0 {
 			return failf(ExitUsage, "apply takes either KEY arguments or --key, not both")
 		}
 		if len(opts.candidates) == 0 {
 			return failf(ExitUsage, "apply --key requires at least one --candidate")
 		}
-		keys = []string{opts.key}
+		keys = []string{opts.key.value}
 	} else {
 		if len(opts.candidates) > 0 {
 			return failf(ExitUsage, "apply --candidate requires --key")
@@ -107,7 +123,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		featureByKey[f.Key] = f
 	}
 	for _, key := range keys {
-		if opts.key == "" {
+		if !opts.key.set {
 			if _, ok := featureByKey[key]; !ok {
 				return failf(ExitUsage, "unknown feature %q; run flagwire propose", key)
 			}
@@ -123,8 +139,8 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 			continue
 		}
 		if len(f.Toggles) > 0 && len(f.Candidates) == 0 {
-			return failf(ExitUsage, "feature %q has toggles but no candidates; run flagwire adopt --key %q %s",
-				key, key, toggleNames(f.Toggles))
+			return failf(ExitUsage, "feature %q has toggles but no candidates; run flagwire adopt %s",
+				key, adoptArgs(key, f.Toggles))
 		}
 		if len(f.Toggles) > 0 && len(f.Candidates) > 0 {
 			// With --json stdout holds only the JSON document (spec 4), so
@@ -133,8 +149,8 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 			if opts.json {
 				w = os.Stderr
 			}
-			fmt.Fprintf(w, "note: %s also has toggles; run flagwire adopt --key %s %s\n",
-				key, key, toggleNames(f.Toggles))
+			fmt.Fprintf(w, "note: %s also has toggles; run flagwire adopt %s\n",
+				key, adoptArgs(key, f.Toggles))
 		}
 	}
 
@@ -155,7 +171,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		}
 	}
 	for _, key := range keys {
-		if opts.key != "" {
+		if opts.key.set {
 			continue
 		}
 		for _, id := range featureByKey[key].Candidates {
@@ -239,7 +255,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	// form's are the ids given with --candidate.
 	candIDs := map[string][]string{}
 	for _, key := range keys {
-		if opts.key != "" {
+		if opts.key.set {
 			candIDs[key] = opts.candidates
 		} else {
 			candIDs[key] = featureByKey[key].Candidates
@@ -405,4 +421,14 @@ func toggleNames(ids []string) string {
 		names = append(names, strings.TrimPrefix(strings.TrimPrefix(id, "env:"), "flag:"))
 	}
 	return strings.Join(names, " ")
+}
+
+// adoptArgs renders the <ARGS> of `flagwire adopt` naming key's toggles:
+// `--key <key> <NAME>` for one toggle, the names alone for several, since
+// `adopt --key` takes one name (spec 6.5).
+func adoptArgs(key string, ids []string) string {
+	if len(ids) == 1 {
+		return "--key " + key + " " + toggleNames(ids)
+	}
+	return toggleNames(ids)
 }
