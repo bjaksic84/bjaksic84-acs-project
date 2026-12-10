@@ -3,12 +3,11 @@ package scan
 import (
 	"go/ast"
 	"go/token"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 )
 
@@ -287,24 +286,13 @@ func flagsPackageImport(dir string, mod *load.Module) string {
 	return mod.Path + "/" + strings.ReplaceAll(rel, "\\", "/")
 }
 
-// flagsPackageRel reads the flags_package line of flagwire.toml.
+// flagsPackageRel reads flags_package from flagwire.toml (spec 5.1).
 func flagsPackageRel(dir string) string {
-	data, err := os.ReadFile(filepath.Join(dir, "flagwire.toml"))
+	cfg, err := config.Load(dir)
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		rest, ok := strings.CutPrefix(line, "flags_package")
-		if !ok {
-			continue
-		}
-		if v, ok := strings.CutPrefix(strings.TrimSpace(rest), "="); ok {
-			return strings.Trim(strings.TrimSpace(v), `"`)
-		}
-		break
-	}
-	return ""
+	return cfg.FlagsPackage
 }
 
 func baseName(path string) string {

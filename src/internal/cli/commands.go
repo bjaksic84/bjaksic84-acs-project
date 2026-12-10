@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
@@ -194,19 +195,11 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 // [llm] table in flagwire.toml, or the FLAGWIRE_LLM_BASE_URL environment
 // variable, which overrides the file.
 func modelConfigured(dir string) bool {
-	if os.Getenv("FLAGWIRE_LLM_BASE_URL") != "" {
-		return true
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "flagwire.toml"))
+	cfg, err := config.Load(dir)
 	if err != nil {
 		return false
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.TrimSpace(line) == "[llm]" {
-			return true
-		}
-	}
-	return false
+	return cfg.ModelConfigured()
 }
 
 // writeProposalsJSON writes .flagwire/proposals.json with the exact bytes

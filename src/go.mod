@@ -2,7 +2,10 @@ module github.com/bjaksic84/bjaksic84-acs-project/src
 
 go 1.27.0
 
-require golang.org/x/tools v0.53.0
+require (
+	github.com/BurntSushi/toml v1.6.0
+	golang.org/x/tools v0.53.0
+)
 
 require (
 	golang.org/x/mod v0.43.0 // indirect

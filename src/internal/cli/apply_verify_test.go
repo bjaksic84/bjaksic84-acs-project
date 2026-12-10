@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 )
 
 func TestTailLines(t *testing.T) {
@@ -29,12 +31,19 @@ func TestTailLines(t *testing.T) {
 }
 
 func TestVerifyCommandsOf(t *testing.T) {
-	if got := verifyCommandsOf(applyConfig{}); len(got) != 3 || got[0] != "go build ./..." || got[2] != "go test ./..." {
+	if got := verifyCommandsOf(config.Config{}); len(got) != 3 || got[0] != "go build ./..." || got[2] != "go test ./..." {
 		t.Fatalf("default commands = %q, want the init template's three", got)
 	}
-	custom := applyConfig{verifyCommands: []string{"go build ./..."}}
+	one := []string{"go build ./..."}
+	custom := config.Config{Verify: config.Verify{Commands: &one}}
 	if got := verifyCommandsOf(custom); len(got) != 1 || got[0] != "go build ./..." {
 		t.Fatalf("custom commands = %q", got)
+	}
+	// An explicit `commands = []` verifies nothing (spec 5.1), not the
+	// template's three.
+	empty := []string{}
+	if got := verifyCommandsOf(config.Config{Verify: config.Verify{Commands: &empty}}); len(got) != 0 {
+		t.Fatalf("explicit empty commands = %q, want none", got)
 	}
 }
 

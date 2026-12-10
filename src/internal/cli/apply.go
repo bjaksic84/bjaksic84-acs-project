@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
@@ -191,6 +192,16 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		return failf(ExitFail, "%v", err)
 	}
 
+	// flagwire.toml (spec 5.1), read before any change: an empty or blank
+	// verify.commands entry is refused (exit 1).
+	cfg, err := config.Load(dir)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
+	if cfg.EmptyVerifyEntry() {
+		return failf(ExitFail, "verify.commands has an empty entry")
+	}
+
 	// Steps 1-2 (spec 6.5): back up the files apply will change, and add each
 	// missing key to flags.json.
 	b := newBackup()
@@ -306,22 +317,26 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// Step 6 (spec 6.5): add the dependencies the generated code needs.
-	cfg, err := applyConfigOf(dir)
-	if err != nil {
-		return failf(ExitFail, "%v", err)
-	}
-	if err := applyStep6(dir, cfg.ofrep); err != nil {
+	// A failure rolls back and exits 1 (spec 6.5 step 6).
+	if err := applyStep6(dir, cfg.OFREP()); err != nil {
+		if rerr := b.restore(); rerr != nil {
+			return failf(ExitFail, "%v\nrollback failed: %v", err, rerr)
+		}
 		return failf(ExitFail, "%v", err)
 	}
 
-	// Step 7 (spec 6.5): verify unless --no-verify, which warns instead.
+	// Step 7 (spec 6.5): verify unless --no-verify, or an explicit
+	// commands = [] (spec 5.1), which warn instead.
 	verified := false
 	commands := verifyCommandsOf(cfg)
-	if opts.noVerify {
+	if opts.noVerify || len(commands) == 0 {
 		warnf("verification skipped")
 	} else {
 		line, err := applyStep7(dir, commands)
 		if err != nil {
+			if rerr := b.restore(); rerr != nil {
+				return failf(ExitVerify, "%v\nrollback failed: %v", err, rerr)
+			}
 			return failf(ExitVerify, "%v", err)
 		}
 		verified = true

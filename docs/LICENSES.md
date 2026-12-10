@@ -16,7 +16,7 @@ before the dependency is added.
 | `golang.org/x/tools` (`go/packages`, `go/ast/astutil`) | v0.53.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.53.0) | loading packages with types (spec 9.2) |
 | `golang.org/x/sync` (`errgroup`, required by x/tools) | v0.25.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.25.0) | transitive dependency of x/tools |
 | `golang.org/x/mod` (`semver`, required by x/tools) | v0.43.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.43.0) | transitive dependency of x/tools |
-| `github.com/BurntSushi/toml` | pin when added | MIT | to check | reading `flagwire.toml` |
+| `github.com/BurntSushi/toml` | v1.6.0 | MIT | checked 2026-12-10 (COPYING at v1.6.0) | reading `flagwire.toml` (spec 9.2) |
 | `github.com/zalando/go-keyring` | pin when added | MIT | to check | the OS keychain (tier 2, `auth`) |
 
 ## Added to the user's module by `apply` (and so present in their binary)

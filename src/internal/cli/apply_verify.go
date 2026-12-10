@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 )
 
 // The dependencies step 6 adds (spec 6.5).
@@ -65,12 +67,14 @@ func applyStep6(dir string, ofrep bool) error {
 }
 
 // verifyCommandsOf returns the module's verify.commands, or the init
-// default when flagwire.toml gives none (spec 5.1).
-func verifyCommandsOf(cfg applyConfig) []string {
-	if len(cfg.verifyCommands) > 0 {
-		return cfg.verifyCommands
+// default when flagwire.toml gives none (spec 5.1). An explicit
+// `commands = []` verifies nothing.
+func verifyCommandsOf(cfg config.Config) []string {
+	commands, ok := cfg.VerifyCommands()
+	if !ok {
+		return defaultVerifyCommands
 	}
-	return defaultVerifyCommands
+	return commands
 }
 
 // applyStep7 runs step 7 of spec 6.5: the verify commands, in order (6.6).

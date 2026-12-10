@@ -9,39 +9,45 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/manifest"
 )
 
-func TestApplyConfigOf(t *testing.T) {
+func TestConfigLoad(t *testing.T) {
 	tests := []struct {
 		name string
 		toml string
-		want applyConfig
+		want config.Config
 	}{
 		{
 			name: "all keys set",
-			toml: "# comment\nflags_package = \"custom/flags\"\nenv_prefix = \"MYAPP_\"\nproviders = \"ofrep\"\n",
-			want: applyConfig{flagsPackage: "custom/flags", envPrefix: "MYAPP_", ofrep: true},
+			toml: "# comment\nflags_package = \"custom/flags\"\nenv_prefix = \"MYAPP_\"\nproviders = [\"env\", \"ofrep\"]\n",
+			want: config.Config{FlagsPackage: "custom/flags", EnvPrefix: "MYAPP_", Providers: []string{"env", "ofrep"}},
 		},
 		{
 			name: "empty file keeps defaults",
 			toml: "",
-			want: applyConfig{},
+			want: config.Config{},
 		},
 		{
 			name: "static provider not ofrep",
-			toml: "providers = \"static\"\n",
-			want: applyConfig{ofrep: false},
-		},
-		{
-			name: "unquoted values",
-			toml: "flags_package = internal/flags\nenv_prefix = FLAG_\n",
-			want: applyConfig{flagsPackage: "internal/flags", envPrefix: "FLAG_"},
+			toml: "providers = [\"static\"]\n",
+			want: config.Config{Providers: []string{"static"}},
 		},
 		{
 			name: "verify commands",
 			toml: "providers = [\"env\"]\n\n[verify]\ncommands = [\"go build ./...\", \"go vet ./...\"]\n",
-			want: applyConfig{verifyCommands: []string{"go build ./...", "go vet ./..."}},
+			want: config.Config{Providers: []string{"env"}, Verify: config.Verify{Commands: &[]string{"go build ./...", "go vet ./..."}}},
+		},
+		{
+			name: "multi-line commands with a trailing comment",
+			toml: "[verify]\ncommands = [\n\t\"go build ./...\", # first\n\t\"false\",\n]\n",
+			want: config.Config{Verify: config.Verify{Commands: &[]string{"go build ./...", "false"}}},
+		},
+		{
+			name: "explicit empty commands list",
+			toml: "[verify]\ncommands = []\n",
+			want: config.Config{Verify: config.Verify{Commands: &[]string{}}},
 		},
 	}
 	for _, tt := range tests {
@@ -50,7 +56,7 @@ func TestApplyConfigOf(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"), []byte(tt.toml), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			got, err := applyConfigOf(dir)
+			got, err := config.Load(dir)
 			if err != nil {
 				t.Fatal(err)
 			}

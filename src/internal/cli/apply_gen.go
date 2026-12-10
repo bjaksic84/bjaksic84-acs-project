@@ -7,91 +7,25 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/manifest"
 )
 
-// applyConfig is the part of flagwire.toml apply needs (spec 5.1).
-type applyConfig struct {
-	flagsPackage   string
-	envPrefix      string
-	ofrep          bool
-	verifyCommands []string
-}
-
-// applyConfigOf reads flags_package, env_prefix and providers from
-// flagwire.toml (spec 5.1). Missing keys keep their init defaults.
-func applyConfigOf(dir string) (applyConfig, error) {
-	data, err := os.ReadFile(filepath.Join(dir, "flagwire.toml"))
-	if err != nil {
-		return applyConfig{}, fmt.Errorf("read flagwire.toml: %w", err)
-	}
-	cfg := applyConfig{}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "#") {
-			continue
-		}
-		if v, ok := tomlValue(line, "flags_package"); ok {
-			cfg.flagsPackage = v
-		} else if v, ok := tomlValue(line, "env_prefix"); ok {
-			cfg.envPrefix = v
-		} else if v, ok := tomlValue(line, "providers"); ok && strings.Contains(v, "ofrep") {
-			cfg.ofrep = true
-		} else if v, ok := tomlStringList(line, "commands"); ok {
-			// The only `commands` key is [verify]'s (spec 5.1).
-			cfg.verifyCommands = v
-		}
-	}
-	return cfg, nil
-}
-
-// tomlStringList returns the value of a `key = ["a", "b"]` line of
-// flagwire.toml as a []string, unquoted.
-func tomlStringList(line, key string) ([]string, bool) {
-	prefix := key + " = ["
-	if !strings.HasPrefix(line, prefix) {
-		return nil, false
-	}
-	rest := strings.TrimSuffix(strings.TrimPrefix(line, prefix), "]")
-	var out []string
-	for _, part := range strings.Split(rest, ",") {
-		part = strings.TrimSpace(part)
-		if len(part) >= 2 && strings.HasPrefix(part, "\"") && strings.HasSuffix(part, "\"") {
-			out = append(out, part[1:len(part)-1])
-		}
-	}
-	return out, true
-}
-
-// tomlValue returns the value of key on a top-level `key = value` line of
-// flagwire.toml, unquoted.
-func tomlValue(line, key string) (string, bool) {
-	prefix := key + " = "
-	if !strings.HasPrefix(line, prefix) {
-		return "", false
-	}
-	v := strings.TrimSpace(strings.TrimPrefix(line, prefix))
-	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
-		v = v[1 : len(v)-1]
-	}
-	return v, true
-}
-
 // flagsPackageDir resolves flags_package from flagwire.toml, applying the
 // init default (spec 5.1): internal/flags when internal/ exists, else flags.
 func flagsPackageDir(dir string) (string, error) {
-	cfg, err := applyConfigOf(dir)
+	cfg, err := config.Load(dir)
 	if err != nil {
 		return "", err
 	}
-	if cfg.flagsPackage == "" {
+	if cfg.FlagsPackage == "" {
 		if _, err := os.Stat(filepath.Join(dir, "internal")); err == nil {
 			return "internal/flags", nil
 		}
 		return "flags", nil
 	}
-	return cfg.flagsPackage, nil
+	return cfg.FlagsPackage, nil
 }
 
 // applyGen performs step 3 of spec 6.5: regenerate the flags package at
@@ -100,7 +34,7 @@ func flagsPackageDir(dir string) (string, error) {
 // (spec 6.5 Output), and the module-relative paths of the files it wrote,
 // in the same order (the `generated` member of apply's --json document).
 func applyGen(dir string, b *backup, m *manifest.Manifest) (string, []string, error) {
-	cfg, err := applyConfigOf(dir)
+	cfg, err := config.Load(dir)
 	if err != nil {
 		return "", nil, err
 	}
@@ -108,8 +42,8 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, []string, er
 	if err != nil {
 		return "", nil, err
 	}
-	if cfg.envPrefix == "" {
-		cfg.envPrefix = "FLAG_"
+	if cfg.EnvPrefix == "" {
+		cfg.EnvPrefix = "FLAG_"
 	}
 
 	flags := make([]gen.Flag, 0, len(m.Flags))
@@ -121,9 +55,9 @@ func applyGen(dir string, b *backup, m *manifest.Manifest) (string, []string, er
 		gen  func() ([]byte, error)
 	}{
 		{"flags.go", func() ([]byte, error) { return gen.RenderFlagsGo(flags) }},
-		{"setup.go", func() ([]byte, error) { return gen.RenderSetupGo(flags, cfg.envPrefix) }},
+		{"setup.go", func() ([]byte, error) { return gen.RenderSetupGo(flags, cfg.EnvPrefix) }},
 	}
-	if cfg.ofrep {
+	if cfg.OFREP() {
 		files = append(files, struct {
 			name string
 			gen  func() ([]byte, error)
