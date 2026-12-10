@@ -1,22 +1,22 @@
 # Status
 
-Updated 2026-12-09 (after S7g).
+Updated 2026-12-10 (after S8).
 
 ## Current slice
 
-**S8 Verification and rollback** (`docs/PLAN.md`). S7g done
-(`docs/sessions/2026-12-09-S7g-1.md`): the dirty check moved into
-`gitx.CheckApplyPreconditions` with the two D-054 fixes (`--untracked-files=normal`, so
-untracked files count whatever the user's git config says, and outside a git repo
-`--no-commit` is required even with `--allow-dirty`); `apply` is idempotent — when nothing
-changes it prints `nothing to apply: <keys> already gated` and exits 0 without steps 6-8 or
-a commit; and `apply --json` prints the one `flagwire.apply/v1` document on stdout (site
-ids sorted by file then line, empty lists as `[]`), with the `note:` lines on stderr.
-`apply/advanced-registrar-idempotent` passes; score is 24 of 56.
+**S9 adopt** (`docs/PLAN.md`). S8 done
+(`docs/sessions/2026-12-10-S8-1.md`): `flagwire.toml` is read in a new `internal/config`
+package on `github.com/BurntSushi/toml` (spec 9.1-9.2, pinned in `docs/LICENSES.md`) by
+`apply`, `propose` (`[llm]`) and `scan` (`flags_package`), replacing the three line
+scans; an empty `verify.commands` entry is refused before any change (exit 1, spec 5.1),
+an explicit `commands = []` skips verification with a warning; and a step 6 or 7 failure
+now rolls back — every backed-up file restored, every created file deleted — and exits 1
+or 3 with `flagwire: verification failed: <command>` plus the command's last 30 lines,
+no branch or commit (spec 6.6). All three `apply-verify` tests pass; score is 26 of 56.
 
 ## Score
 
-24 of 56 locked tests pass (tier 1: 24/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+26 of 56 locked tests pass (tier 1: 26/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -142,10 +142,23 @@ ids sorted by file then line, empty lists as `[]`), with the `note:` lines on st
    the generated paths, branch and short sha from steps 3-8 feeding the document.
    `apply/advanced-registrar-idempotent` passes; apply is 5 of 5; score is 24 of 56.
    Committed `66962f3`, `79c645f`, `9e1f956`, `c4f5509`.
+- 2026-12-10: S8 done (`docs/sessions/2026-12-10-S8-1.md`). The D-055 fixes:
+  `flagwire.toml` is read in a new `internal/config` package on
+  `github.com/BurntSushi/toml` (9.2, pinned in `docs/LICENSES.md`) — `apply` (top keys
+  and `verify`), `propose` (`[llm]`) and `scan` (`flags_package`) all use it, replacing
+  the three line scans; an empty or blank `verify.commands` entry is refused before any
+  change (exit 1, spec 5.1) instead of panicking, and an explicit `commands = []` skips
+  verification with the `verification skipped` warning. And the rollback: on a step 6 or
+  7 failure `apply` restores every backed-up file and deletes every file and directory it
+  created (including go.mod and go.sum), prints `flagwire: verification failed:
+  <command>` plus the command's last 30 lines to stderr, and exits 1 or 3 with no branch
+  or commit (spec 6.6), leaving `git status --porcelain` clean outside `.flagwire/`.
+  All three `apply-verify` tests pass; apply-verify is 3 of 3; score is 26 of 56.
+  Committed `f4e183a`.
 
 ## Next
 
-S8 Verification and rollback (`docs/PLAN.md`).
+S9 adopt (`docs/PLAN.md`).
 
 ## Blocked
 
