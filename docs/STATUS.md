@@ -1,24 +1,18 @@
 # Status
 
-Updated 2026-12-10 (after S9a and its review).
+Updated 2026-12-11 (after S9b).
 
 ## Current slice
 
-**S9b adopt** (`docs/PLAN.md`): the `flagwire adopt` command turns the named boolean env
-toggles, or `--all`, into flags through S9a's rewrite and `apply`'s steps; the card carries
-two apply fixes first (one function for the empty `verify.commands` refusal that `apply` and
-`adopt` both call, plus `runCommand`'s empty-command error; `apply` rolls back when step 8's
-commit fails: unstages, returns to the old branch, deletes the new one, exits 1 with git's
-error), each with a unit test (D-059, D-060). The rewrite is
-`rewrite.AdoptFile(src, reads, flagsPath, pkg)`: all of a file's reads at once, of every name,
-with `pkgOf`'s `rewrite.Pkg`; it returns the skipped reads, so `adopt` calls it on every file
-first and again with the names it keeps (the card says how). The S9a check (D-061) found the
-rewrite right for its tests but not for 6.7 and 6.5, and the reviewing model reworked it
-(INT-053, `a941091`); 6.7 now leaves an adopted read alone (INT-054). Score: 26 of 56.
+**S10 status** (`docs/PLAN.md`): compare the manifest with the flags the code checks.
+First, the carried fix from S4: `scan` counts a file as importing a vendor SDK when any of
+its import paths contains `openfeature`, `launchdarkly` or `unleash` (6.3.3 names the exact
+paths); and the Q13 fix: a route-table entry counts only for the module's own struct types
+(6.3.2). Each with a unit test before the `status` scripts (2 tests). Score: 29 of 56.
 
 ## Score
 
-26 of 56 locked tests pass (tier 1: 26/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+29 of 56 locked tests pass (tier 1: 29/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -173,10 +167,26 @@ rewrite right for its tests but not for 6.7 and 6.5, and the reviewing model rew
   (D-061): the `apply` fixes are right; the rewrite took one name per call, chose `C` from the
   function's parameters only and missed several of 6.7's cases, and the reviewing model
   reworked it (INT-053, `a941091`).
+- 2026-12-11: S9b done (`docs/sessions/2026-12-11-S9b-1.md`). The two apply fixes first,
+  each unit-tested: D-059 — a shared `verifyPrecheck` refuses an empty or blank
+  `verify.commands` entry (exit 1) before any change, and `runCommand` errors on an empty
+  command; D-060 — `apply` rolls back step 8's git changes when the commit fails
+  (unstages, returns to the old branch, deletes the new one, exits 1 with git's error).
+  Then `flagwire adopt` (`runAdopt` in `internal/cli/adopt.go`): the last scan from
+  `.flagwire/scan.json` when present, else a fresh scan that is saved (spec 5.3), so
+  skipped-read lines stay stable across runs; `--all` in scan order, `--key` for one name,
+  derived keys via `scan.ToggleKey`; `AdoptFile` runs over every file first to drop names
+  with an unsupported read, then again with the kept names; reuses `apply`'s steps 3–8
+  (`applyManifest` with `defaultValue` false, bootstrap, verify, commit on
+  `flagwire/adopt-<keys>` with the 6.7 trailers), the same rollback and idempotence
+  (`nothing to adopt: <kept> already adopted`, exit 0). `applyManifest` now takes the
+  default value (apply true, adopt false). All three `adopt` tests pass; score is 29 of
+  56 (tier 1: 29/31). Committed `3406383`, `9e245f4`, `7d22ce0`, `ed9f965`, `8f4259c`,
+  `e43467a`.
 
 ## Next
 
-S9b adopt (`docs/PLAN.md`).
+S10 status (`docs/PLAN.md`).
 
 ## Blocked
 
