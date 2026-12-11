@@ -145,3 +145,38 @@ func ResolveCommitBranch(dir, current string, keys []string) (string, error) {
 		}
 	}
 }
+
+// Unstage removes the files from the index, back to HEAD (git reset),
+// without touching the working tree: a failed step 8 unstages the files
+// apply staged (spec 6.5).
+func Unstage(dir string, files []string) error {
+	if len(files) == 0 {
+		return nil
+	}
+	args := append([]string{"reset", "--"}, files...)
+	out, err := run(dir, args...)
+	if err != nil {
+		return fmt.Errorf("git reset: %w\n%s", err, tailLines(out, 30))
+	}
+	return nil
+}
+
+// SwitchBranch switches to the existing branch name: a failed step 8
+// returns to the branch apply started on (spec 6.5).
+func SwitchBranch(dir, name string) error {
+	out, err := run(dir, "checkout", name)
+	if err != nil {
+		return fmt.Errorf("git checkout %s: %w\n%s", name, err, tailLines(out, 30))
+	}
+	return nil
+}
+
+// DeleteBranch deletes the branch name, discarding it: a failed step 8
+// deletes the branch it created (spec 6.5).
+func DeleteBranch(dir, name string) error {
+	out, err := run(dir, "branch", "-D", name)
+	if err != nil {
+		return fmt.Errorf("git branch -D %s: %w\n%s", name, err, tailLines(out, 30))
+	}
+	return nil
+}

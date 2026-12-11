@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
 )
 
 // backup remembers, for every file apply changes, its original contents and
@@ -76,13 +78,52 @@ func (b *backup) restore() error {
 	return errors.Join(errs...)
 }
 
-// rollback undoes a failed apply (spec 6.6, and 6.5 step 6), prints err
-// and returns the exit code: code when every change was rolled back, and
-// ExitFail, with the restore's failure printed too, when some weren't,
-// since exit 3 says every change was rolled back (spec 4).
-func rollback(b *backup, code int, err error) int {
-	if rerr := b.restore(); rerr != nil {
-		return failf(ExitFail, "%v\nrollback failed: %v", err, rerr)
+// commitState remembers what step 8 did in git (spec 6.5): the branch it
+// started on, the branch it resolved and maybe switched to, and the files
+// it staged, so a rollback can undo it.
+type commitState struct {
+	start    string
+	branch   string
+	onBranch bool // step 8 switched to branch
+	files    []string
+}
+
+// undo undoes step 8's git changes (spec 6.5): it unstages the files,
+// returns to the branch step 8 started on and deletes the branch it
+// created, if one was left. The files are already restored by the time
+// rollback calls it, so switching back is safe.
+func (cs *commitState) undo(dir string) error {
+	var errs []error
+	if len(cs.files) > 0 {
+		errs = append(errs, gitx.Unstage(dir, cs.files))
+	}
+	if cs.branch != "" && cs.branch != cs.start {
+		if cs.onBranch {
+			errs = append(errs, gitx.SwitchBranch(dir, cs.start))
+		}
+		exists, err := gitx.HasBranch(dir, cs.branch)
+		if err != nil {
+			errs = append(errs, err)
+		} else if exists {
+			errs = append(errs, gitx.DeleteBranch(dir, cs.branch))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// rollback undoes a failed apply (spec 6.6, and 6.5 steps 6 and 8),
+// prints err and returns the exit code: code when every change was rolled
+// back, and ExitFail, with the failures printed too, when some weren't,
+// since exit 3 says every change was rolled back (spec 4). cs is nil when
+// step 8 did not run (steps 5 to 7); then only the files are restored.
+func rollback(dir string, b *backup, cs *commitState, code int, err error) int {
+	var rerr, gerr error
+	rerr = b.restore()
+	if cs != nil {
+		gerr = cs.undo(dir)
+	}
+	if failed := errors.Join(rerr, gerr); failed != nil {
+		return failf(ExitFail, "%v\nrollback failed: %v", err, failed)
 	}
 	return failf(code, "%v", err)
 }

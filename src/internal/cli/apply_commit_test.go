@@ -174,7 +174,7 @@ func TestApplyStep8(t *testing.T) {
 	}
 
 	cmds := []string{"go build ./..."}
-	line, _, _, err := applyStep8(dir, b, []string{"admin"}, cmds, true)
+	line, _, _, err := applyStep8(dir, b, []string{"admin"}, cmds, true, &commitState{})
 	if err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestApplyStep8KeepsCurrentFlagwireBranch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	line, _, _, err := applyStep8(dir, b, []string{"reports"}, nil, false)
+	line, _, _, err := applyStep8(dir, b, []string{"reports"}, nil, false, &commitState{})
 	if err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
@@ -263,6 +263,65 @@ func TestChangedFilesSkipsMissingCreated(t *testing.T) {
 // TestApplyStep8LeavesUserStaged: with --allow-dirty the user may have
 // staged changes of their own; apply's commit holds only apply's files and
 // leaves theirs staged (spec 6.5 Commit).
+// TestApplyStep8Rollback: a failed commit (a failing pre-commit hook)
+// leaves step 8's git changes behind - the files staged, the new branch
+// checked out. rollback() undoes all of it: the files are restored and
+// unstaged, the starting branch is restored and the created branch
+// deleted (spec 6.5).
+func TestApplyStep8Rollback(t *testing.T) {
+	dir := commitRepo(t)
+	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'hook: refusing commit' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b := newBackup()
+	if err := b.record(filepath.Join(dir, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cs := &commitState{}
+	_, _, _, err := applyStep8(dir, b, []string{"admin"}, []string{"go build ./..."}, true, cs)
+	if err == nil {
+		t.Fatal("applyStep8: the failing pre-commit hook should fail the commit")
+	}
+	if cs.start != "main" || cs.branch != "flagwire/admin" || !cs.onBranch || strings.Join(cs.files, "|") != "a.txt" {
+		t.Fatalf("commitState = %+v", cs)
+	}
+	code, stderr := rollbackCapture(t, dir, b, cs, ExitFail, err)
+	if code != ExitFail {
+		t.Fatalf("code %d, want %d", code, ExitFail)
+	}
+	if !strings.Contains(stderr, "hook: refusing commit") {
+		t.Fatalf("stderr %q: git's error", stderr)
+	}
+	// a.txt is restored, and the index is back to HEAD: status is clean.
+	if data, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(data) != "a\n" {
+		t.Fatalf("a.txt = %q", data)
+	}
+	cmd := exec.Command("git", "status", "--porcelain")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("status not clean: %q", out)
+	}
+	// Back on the branch we started on; the created branch is gone.
+	if got, _ := gitx.Current(dir); got != "main" {
+		t.Fatalf("Current = %q, want main", got)
+	}
+	exists, err := gitx.HasBranch(dir, "flagwire/admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("flagwire/admin still exists")
+	}
+}
+
 func TestApplyStep8LeavesUserStaged(t *testing.T) {
 	dir := commitRepo(t)
 	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("the user's\n"), 0o644); err != nil {
@@ -280,7 +339,7 @@ func TestApplyStep8LeavesUserStaged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("apply's\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := applyStep8(dir, b, []string{"admin"}, nil, false); err != nil {
+	if _, _, _, err := applyStep8(dir, b, []string{"admin"}, nil, false, &commitState{}); err != nil {
 		t.Fatalf("applyStep8: %v", err)
 	}
 	if got := commitFiles(t, dir); strings.Join(got, "|") != "a.txt" {

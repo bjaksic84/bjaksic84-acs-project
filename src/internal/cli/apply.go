@@ -331,7 +331,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	// Step 6 (spec 6.5): add the dependencies the generated code needs.
 	// A failure rolls back and exits 1 (spec 6.5 step 6).
 	if err := applyStep6(dir, cfg.OFREP()); err != nil {
-		return rollback(b, ExitFail, err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Step 7 (spec 6.5): verify unless --no-verify, or an explicit
@@ -343,7 +343,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	} else {
 		line, err := applyStep7(dir, commands)
 		if err != nil {
-			return rollback(b, ExitVerify, err)
+			return rollback(dir, b, nil, ExitVerify, err)
 		}
 		verified = true
 		if !opts.json {
@@ -352,13 +352,16 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// Step 8 (spec 6.5): commit on the flagwire/ branch unless --no-commit.
-	// The branch and short sha feed the --json document.
+	// The branch and short sha feed the --json document. A failure rolls
+	// back through rollback(): the files are restored and unstaged, the
+	// starting branch is restored and the created branch deleted (spec 6.5).
 	branch := ""
 	commit := ""
 	if !opts.noCommit {
-		line, br, sha, err := applyStep8(dir, b, keys, commands, verified)
+		cs := &commitState{}
+		line, br, sha, err := applyStep8(dir, b, keys, commands, verified, cs)
 		if err != nil {
-			return failf(ExitFail, "%v", err)
+			return rollback(dir, b, cs, ExitFail, err)
 		}
 		branch, commit = br, sha
 		if !opts.json {

@@ -14,21 +14,29 @@ import (
 // go.sum were recorded before step 6), commits with 6.5's message, and
 // returns the exact output line `committed on branch <name>`, the branch's
 // name and the commit's short sha (apply's --json document, spec 6.5).
-func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool) (string, string, string, error) {
+//
+// cs remembers what step 8 changed in git (the start branch, the branch it
+// switched to, the staged files) so a rollback can undo it when step 8 fails
+// (spec 6.5). It is filled even on the way to a failure.
+func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool, cs *commitState) (string, string, string, error) {
 	files := changedFiles(b, dir)
+	cs.files = files
 	current, err := gitx.Current(dir)
 	if err != nil {
 		return "", "", "", err
 	}
+	cs.start = current
 	branch, err := gitx.ResolveCommitBranch(dir, current, keys)
 	if err != nil {
 		return "", "", "", err
 	}
+	cs.branch = branch
 	if branch != current {
 		// git checkout -b keeps the index, so the branch may come first.
 		if err := gitx.CheckoutBranch(dir, branch); err != nil {
 			return "", "", "", err
 		}
+		cs.onBranch = true
 	}
 	if err := gitx.Stage(dir, files); err != nil {
 		return "", "", "", err

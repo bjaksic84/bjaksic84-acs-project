@@ -64,7 +64,7 @@ func TestApplyGenRollbackRemovesCreatedParents(t *testing.T) {
 }
 
 // rollbackCapture runs rollback with stderr captured.
-func rollbackCapture(t *testing.T, b *backup, code int, err error) (int, string) {
+func rollbackCapture(t *testing.T, dir string, b *backup, cs *commitState, code int, err error) (int, string) {
 	t.Helper()
 	old := os.Stderr
 	r, w, perr := os.Pipe()
@@ -72,7 +72,7 @@ func rollbackCapture(t *testing.T, b *backup, code int, err error) (int, string)
 		t.Fatal(perr)
 	}
 	os.Stderr = w
-	got := rollback(b, code, err)
+	got := rollback(dir, b, cs, code, err)
 	w.Close()
 	os.Stderr = old
 	out, _ := io.ReadAll(r)
@@ -93,7 +93,7 @@ func TestRollback(t *testing.T) {
 		if err := os.WriteFile(a, []byte("changed"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		code, stderr := rollbackCapture(t, b, ExitVerify, errors.New("verification failed: false"))
+		code, stderr := rollbackCapture(t, dir, b, nil, ExitVerify, errors.New("verification failed: false"))
 		if code != ExitVerify {
 			t.Fatalf("code %d, want %d", code, ExitVerify)
 		}
@@ -133,7 +133,7 @@ func TestRollback(t *testing.T) {
 		if err := os.WriteFile(kept, []byte("changed"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		code, stderr := rollbackCapture(t, b, ExitVerify, errors.New("verification failed: false"))
+		code, stderr := rollbackCapture(t, dir, b, nil, ExitVerify, errors.New("verification failed: false"))
 		if code != ExitFail {
 			t.Fatalf("code %d, want %d: exit 3 says every change was rolled back", code, ExitFail)
 		}
