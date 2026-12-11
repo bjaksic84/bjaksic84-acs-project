@@ -26,6 +26,8 @@ cp ../zz_flag_test.go zz_flag_test.go
 exec go test .
 rm zz_flag_test.go
 
+# back on the code as it was: the one name left has only an unsupported read, so nothing is adopted
+exec git checkout -q -
 ! exec flagwire adopt FEATURE_LEGACY
 exitcode 1
 stdout '^skipped FEATURE_LEGACY at main.go:30: unsupported shape$'

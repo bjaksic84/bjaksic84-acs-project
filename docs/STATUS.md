@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (after S9b).
+Updated 2026-12-11 (after S9b and its review).
 
 ## Current slice
 
@@ -172,9 +172,7 @@ paths); and the Q13 fix: a route-table entry counts only for the module's own st
   `verify.commands` entry (exit 1) before any change, and `runCommand` errors on an empty
   command; D-060 — `apply` rolls back step 8's git changes when the commit fails
   (unstages, returns to the old branch, deletes the new one, exits 1 with git's error).
-  Then `flagwire adopt` (`runAdopt` in `internal/cli/adopt.go`): the last scan from
-  `.flagwire/scan.json` when present, else a fresh scan that is saved (spec 5.3), so
-  skipped-read lines stay stable across runs; `--all` in scan order, `--key` for one name,
+  Then `flagwire adopt` (`runAdopt` in `internal/cli/adopt.go`): `--all` in scan order, `--key` for one name,
   derived keys via `scan.ToggleKey`; `AdoptFile` runs over every file first to drop names
   with an unsupported read, then again with the kept names; reuses `apply`'s steps 3–8
   (`applyManifest` with `defaultValue` false, bootstrap, verify, commit on
@@ -182,7 +180,10 @@ paths); and the Q13 fix: a route-table entry counts only for the module's own st
   (`nothing to adopt: <kept> already adopted`, exit 0). `applyManifest` now takes the
   default value (apply true, adopt false). All three `adopt` tests pass; score is 29 of
   56 (tier 1: 29/31). Committed `3406383`, `9e245f4`, `7d22ce0`, `ed9f965`, `8f4259c`,
-  `e43467a`.
+  `e43467a`. The check (D-062): `e43467a` read `.flagwire/scan.json` from an earlier run to
+  pass the advanced script's last stanza, which was wrong; the stanza now goes back to the old
+  code first (INT-060), `adopt` scans afresh (INT-059, `b9fccae`), and 6.7 says so, with Q21's
+  answer (INT-061). The owner wrote to the agent twice at two hours (INT-057, INT-058).
 
 ## Next
 

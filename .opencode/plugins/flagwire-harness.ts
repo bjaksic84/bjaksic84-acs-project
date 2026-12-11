@@ -13,6 +13,10 @@
 //    A stretch between two checkpoints in which nothing under src/ changed and nothing was built or tested
 //    has "made nothing": the checkpoint says the Next step is too big and to split it; after STALL_LIMIT
 //    such stretches in a row, to write Result and end the session (D-048: seven in a row in S7-1).
+//    A stretch in which no test ran (make test, unit, check or score, go test) counts too: after
+//    UNTESTED_LIMIT of them in a row the checkpoint says, in the owner's words, to write the current test's
+//    code in the next call and run the test (D-062: in S9b small edits and builds kept the stall count at
+//    zero for 43 minutes while nothing ran a test, until the owner wrote "WRITE CODE").
 //    Notes over MAX_NOTES_CHARS are cut, keeping "Done and committed" and "Next step" (D-048).
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
 //    under src/ has changed for CODE_MINUTES, the session file hasn't changed for NOTES_MINUTES, or a
@@ -40,8 +44,11 @@ const LIMITS = { codeMinutes: 20, notesMinutes: 15, startMinutes: 3, minNoteLine
 const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, startMinutes: 0, minNoteLines: 0, buildMinutes: 0 }
 const MAX_NOTES_CHARS = 6_000
 const STALL_LIMIT = 3
+const UNTESTED_LIMIT = 2
 // A shell (or execute) call that builds or tests the code.
 const BUILD_OR_TEST = /\bmake\s+(build|test|check|unit)\b|\bgo\s+(build|test|vet)\b/
+// A shell (or execute) call that runs tests.
+const TEST_RUN = /\bmake\s+(test|check|unit|score)\b|\bgo\s+test\b/
 const STRIP_OLD_REASONING = false
 const KEEP_REASONING = 2
 const OWNER_HEADING = "## The owner's messages (verbatim)"
@@ -58,11 +65,14 @@ const started = new Map<string, number>()
 const stripped = new Map<string, number>()
 // The Notes' "Next step" as last seen, per session, and when it last changed.
 const nextSteps = new Map<string, { text: string; changed: number }>()
-// When the agent last built or tested the code, per session.
+// When the agent last built or tested the code, and when it last ran a test, per session.
 const runs = new Map<string, number>()
+const tests = new Map<string, number>()
 // When the last checkpoint was made, and how many stretches in a row before it made nothing, per session.
 const checkpoints = new Map<string, number>()
 const stalls = new Map<string, number>()
+// How many stretches in a row before the last checkpoint ran no test, per session.
+const untestedRuns = new Map<string, number>()
 
 function limits() {
   return existsSync(TEST_FLAG) ? TEST_LIMITS : LIMITS
@@ -218,12 +228,17 @@ function cutNotes(notes: string): string {
 
 // Whether the request comes right after a tool call that built or tested the code.
 function justBuilt(messages: Msg[]): boolean {
+  return justRan(messages, BUILD_OR_TEST)
+}
+
+// Whether the request comes right after a tool call whose text matches pattern.
+function justRan(messages: Msg[], pattern: RegExp): boolean {
   if (messages[messages.length - 1]?.role !== "tool") return false
   for (let i = messages.length - 2; i >= 0; i--) {
     const message = messages[i]
     if (message.role !== "assistant") continue
     if (!Array.isArray(message.content)) return false
-    return message.content.some((part: Part) => part?.type === "tool-call" && BUILD_OR_TEST.test(JSON.stringify(part)))
+    return message.content.some((part: Part) => part?.type === "tool-call" && pattern.test(JSON.stringify(part)))
   }
   return false
 }
@@ -343,15 +358,23 @@ function ownerMessages(messages: Msg[]): string[] {
     .filter((text) => text !== "" && !seen.has(text) && seen.add(text))
 }
 
-function checkpoint(root: string, file: string, owner: string[], ahead: string[], stalled: number): string | undefined {
+function checkpoint(
+  root: string,
+  file: string,
+  owner: string[],
+  ahead: string[],
+  stalled: number,
+  untested: number,
+): string | undefined {
   const text = readFileSync(file, "utf8")
   const plan = section(text, "## Plan")
   const full = section(text, "## Notes")
   if (substantive(full) < limits().minNoteLines) return undefined
   const notes = cutNotes(full)
   const rel = path.relative(root, file)
+  const write = stalled < STALL_LIMIT && untested >= UNTESTED_LIMIT
   const next =
-    stalled >= STALL_LIMIT
+    stalled >= STALL_LIMIT || write
       ? "Read the last part below first and do what it says."
       : stalled > 0
         ? "Your last stretch made nothing (the last part below): split your Next step first, then write, edit " +
@@ -375,6 +398,18 @@ function checkpoint(root: string, file: string, owner: string[], ahead: string[]
               "or tested. Stop working on the slice. Fill in 'Result' in your session file with where you are and " +
               "what blocks you, update docs/STATUS.md to match, commit both, and end the session.",
         ]
+  const untestedPart = !write
+    ? []
+    : [
+        "",
+        "## No test ran",
+        `${TAG} ${untested} stretches in a row ran no test (make test, make unit, go test). The owner's words: ` +
+          "\"Do NOT waste time reading, your long thinking processes take tokens themselves along with your reading " +
+          "you wont get any work done, respect what the harness instructs and start writing CODE, if it breaks the " +
+          "tests will indicate and you will fix accordingly, do NOT be afraid of broken code.\" In your next call, " +
+          "write the code for the current test with the write or edit tool, with what your Notes already say; then " +
+          "make build and run that test, and fix what its output names.",
+      ]
   return [
     "## How this checkpoint was made",
     `${TAG} The conversation before this point was replaced by your own session file, ${rel}, copied just now, ` +
@@ -399,6 +434,7 @@ function checkpoint(root: string, file: string, owner: string[], ahead: string[]
     git(root, ["status", "--short"]) || "(clean)",
     ...(ahead.length > 0 ? ["", ...ahead] : []),
     ...stall,
+    ...untestedPart,
   ].join("\n")
 }
 
@@ -548,6 +584,7 @@ export default Plugin.define({
         }
         trackNextStep(id, root, started.get(id)!, now)
         if (justBuilt(event.messages)) runs.set(id, now)
+        if (justRan(event.messages, TEST_RUN)) tests.set(id, now)
         const due = reminders(root, started.get(id)!, now, runs.get(id))
         if (due.length > 0 && appendToToolResult(event.messages, due.join("\n\n"))) {
           log(`${id} reminder: ${due.map((text) => text.slice(TAG.length + 1, TAG.length + 40)).join(" | ")}`)
@@ -570,6 +607,10 @@ export default Plugin.define({
         const finished = file ? substantive(section(readFileSync(file, "utf8"), "## Result")) > 0 : false
         const stalled = made || finished ? 0 : (stalls.get(id) ?? 0) + 1
         stalls.set(id, stalled)
+        // A stretch tested something if a test ran since the last checkpoint (D-062).
+        const tested = previous === undefined || (tests.get(id) ?? 0) > previous
+        const untested = tested || finished ? 0 : (untestedRuns.get(id) ?? 0) + 1
+        untestedRuns.set(id, untested)
         checkpoints.set(id, now)
         if (!file) {
           log(`${id} checkpoint: OpenCode's summary (no session file)`)
@@ -577,14 +618,14 @@ export default Plugin.define({
         }
         trackNextStep(id, root, start, now)
         const ahead = gitAhead(root, file, start, nextSteps.get(id)?.changed, now)
-        const summary = checkpoint(root, file, ownerMessages(event.messages), ahead, stalled)
+        const summary = checkpoint(root, file, ownerMessages(event.messages), ahead, stalled, untested)
         if (!summary) {
           log(`${id} checkpoint: OpenCode's summary (Notes too thin)`)
           return
         }
         event.result = { summary, metadata: { flagwire: "notes-checkpoint" } }
         const stale = ahead.length > 0 ? ", git ahead of Next step" : ""
-        const idle = stalled > 0 ? `, stalled ${stalled}` : ""
+        const idle = (stalled > 0 ? `, stalled ${stalled}` : "") + (untested > 0 ? `, untested ${untested}` : "")
         log(`${id} checkpoint: from ${path.relative(root, file)} (${summary.length} chars${stale}${idle})`)
       } catch (error) {
         log(`compaction hook error: ${error}`)

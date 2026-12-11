@@ -531,7 +531,8 @@ Turns existing boolean environment toggles into flags without changing behaviour
 expression becomes the flag's fallback, so with no provider value the app does exactly what it did.
 Preconditions, backups, dependencies, verification, rollback (after a failed commit too) and
 `flags.Setup()` work as in `apply`. `--all` adopts every boolean `env` toggle. The key is `--key`
-(one name only) or derived as in 6.4 rule 3.
+(one name only) or derived as in 6.4 rule 3. Adopt works from a fresh scan, as `apply --candidate`
+does, never from `.flagwire/scan.json`, so the lines it reads and reports are the code's as it is.
 
 **Shapes.**
 
@@ -550,7 +551,10 @@ Preconditions, backups, dependencies, verification, rollback (after a failed com
 - Any other shape is left alone and reported on stdout as
   `skipped <NAME> at <file>:<line>: unsupported shape`, one line per read. A name with any
   skipped read is not adopted at all: it gets no manifest entry and is left out of the branch name
-  and the commit subject. Adopt exits 1 if it adopted nothing.
+  and the commit subject. Adopt exits 1 if every name has a skipped read. When the names left
+  have nothing to change, every read adopted already, it prints
+  `nothing to adopt: <NAME>, ... already adopted` and exits 0 with no branch and no commit, as
+  `apply` does.
 - The manifest entry: `defaultValue` false, description `Adopted from NAME`. (The real default is
   the fallback expression; `false` is what flagd serves when told nothing.)
 

@@ -83,7 +83,7 @@ go build -o /tmp/fw ./cmd/flagwire
    decides. Size the next slice against D-047 and D-053 before giving its prompt.
 7. Give the owner his steps, the OpenCode prompt for the next slice, and the next review prompt.
 
-## The owner's steps after a session (as of S9b)
+## The owner's steps after a session (as of S10)
 
 Use real values in commands, never `<id>`-style placeholders: zsh reads `<id>` as a redirection
 (the S7d export commit failed that way). Use a shell variable for the session id.
@@ -124,3 +124,13 @@ there as `wip(...)`, push, and send the chat (D-053).
 - The harness log's "git ahead of Next step" on every checkpoint, minutes counting from the
   session file's creation, means the harness can't see the Next step: check the form the agent
   wrote it in (INT-036, INT-055).
+
+## What S9b's review found (D-062)
+
+- A locked script can be wrong: S9b's advanced script expected a line from before a rewrite. When
+  the agent's code does something odd that only one test asks for (here, reading a saved scan),
+  check that test against the spec before blaming the code.
+- Small edits and builds keep the harness's stall count at zero; whether a test ran is the better
+  sign (INT-062). The harness log's ", untested N" shows it.
+- The real `go get` of go-sdk v1.20.0 needs Go 1.26: the `adopt` and `apply` scripts run only on the
+  owner's machine. Replay them here with `docs/review/fakego.sh` and `commands = ["true"]`.

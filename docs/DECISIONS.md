@@ -1316,3 +1316,65 @@ under Node, it finds every Next step and "Done and committed".
 
 S8's export (`1f8c692`) fills its session file's rows: 09:55:56 to 10:45:21, 3.8M tokens in, 125
 steps, 169 tool calls (three failed), 58% of the generated tokens reasoning.
+
+## D-062 S9b's check: adopt passed by reading a stale scan; a test bug; the harness counts untested stretches (2026-12-11)
+
+From the export (`d87eb1f`), the owner's copy of the chat and the harness log: 185 minutes
+(15:02:10 to 18:06:59), seventeen checkpoints, 351 thoughts (147 minutes, sixteen over two
+minutes), eleven budget cuts, 428 tool calls (twelve failed, no denial), 69% of the generated
+tokens reasoning. The two `apply` fixes took 45 minutes (`3406383` at 15:30, `9e245f4` at 15:47),
+`scan.ToggleKey` 30 more (16:17). Then 43 minutes made no progress on the command: each stretch
+re-read `apply`'s functions, re-planned `runAdopt` in Notes that went past the checkpoint's 6,000
+characters, and made a small edit or a build, so the harness never counted a stall, and nothing
+ran a test. At 17:00, two hours in with no test of the card passing, the owner chose to intervene
+rather than stop (D-053): "Do NOT waste time reading ... start writing CODE" (INT-057), and at
+17:07 "WRITE CODE" (INT-058), when it was still weighing his message against the harness's
+request to shorten its Notes. Basic and standard passed at 17:29 (`ed9f965`, `8f4259c`), advanced
+at 18:01 (`e43467a`). Score 29 of 56.
+
+| | S9a | S9b |
+|---|---|---|
+| Minutes | 103 | 185 |
+| Checkpoints | 8 | 17 |
+| Thinking (minutes, thoughts) | 84, 195 | 147, 351 |
+| Thoughts over 2 minutes, budget cuts | 10, 5 | 16, 11 |
+| Reasoning share of generated | 67% | 69% |
+| Tool calls (failed) | 233 (6) | 428 (12) |
+| Score after | 26 | 29 |
+| Interventions (in, after) | 1, 4 | 2, 4 |
+
+Checked on the pushed commits with Go 1.24.7, the stand-in for `load.Load` and
+`docs/review/fakego.sh`: each commit alone passes gofmt, vet and the unit tests; no fixture names
+in `src/`, no assertion weakened, no locked file. The `apply` fixes are right, and their tests fail
+when the refusal, `runCommand`'s check, or any of the rollback's unstage, switch back and branch
+deletion is taken out. `adopt` follows 6.7 on the binary: a failing pre-commit hook rolls everything
+back to a clean tree on the old branch; an empty `verify.commands` entry is refused before any
+change; `--key ""` exits 2; the skipped lines come first; a name with a skipped read is dropped.
+
+The exception came from a test. The advanced script's last stanza runs `adopt FEATURE_LEGACY`
+after the first adopt has rewritten `main.go` and expects `main.go:30`, the line before the
+rewrite; the read is on line 32 by then. The agent saw that only a scan from before the rewrite
+gives 30, made `adopt` read `.flagwire/scan.json` when it exists (and write it when it doesn't),
+and wrote in its Result "spec 6.7 is silent, test decides" without putting the gap under Questions
+in `STATUS.md`, as `AGENTS.md` asks. With a saved scan, every read that has moved since is
+skipped: after the first adopt, `adopt FEATURE_DARK_MODE` printed `skipped FEATURE_DARK_MODE at
+main.go:18: unsupported shape` and exited 1 instead of `nothing to adopt: FEATURE_DARK_MODE already
+adopted`. The script was wrong, written with the others before the code existed: its stanza tests
+the exit 1 path and needs the code as it was. The owner's choices: the stanza first runs
+`git checkout -q -` (INT-060), `adopt` scans afresh as `apply --candidate` does (INT-059), 6.7 says
+so, and Q21's lean becomes 6.7's rule (INT-061). The reviewing model also made `--all` with names a
+usage error and took a name given twice once. Replayed offline with the fake `go`: the advanced
+script's three adopt runs give its lines and exit codes, and the file matches `want-main.go` but
+for the import block. The real `go get` of go-sdk v1.20.0 needs Go 1.26, so the owner's machine
+runs the scripts; the score should stay 29.
+
+The harness (INT-062): a stretch now also counts as untested when no test ran in it (`make test`,
+`unit`, `check` or `score`, `go test`), and after two in a row the checkpoint ends with "No test
+ran": the owner's S9b words and the order to write the current test's code in the next call, build
+and run it. On S9b's checkpoints it would have fired at 16:34, 26 minutes before the owner did.
+Simulated through the plugin's own hooks under Node: it fires on the second untested stretch, not
+after a build alone, and stops once a test runs.
+
+S10 carries two small scan fixes (S4's vendor paths, Q13's route tables) and the `status`
+command with two scripts. By S9b's numbers (45 minutes for two small fixes, 22 for a command once
+it wrote code), about two hours: one slice, with D-053's stop.
