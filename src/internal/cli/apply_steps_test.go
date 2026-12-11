@@ -67,7 +67,7 @@ func TestApplyManifestAddsMissingKeys(t *testing.T) {
 		"admin":   "Routes under /admin (2 routes)",
 		"catalog": "Routes under /products (2 routes)",
 	}
-	if err := applyManifest(dir, b, m, descs); err != nil {
+	if err := applyManifest(dir, b, m, true, descs); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestApplyManifestKeepsExistingEntry(t *testing.T) {
 	m := &manifest.Manifest{Flags: map[string]json.RawMessage{"admin": existing}}
 	b := newBackup()
 	descs := map[string]string{"admin": "new description", "catalog": "1 route"}
-	if err := applyManifest(dir, b, m, descs); err != nil {
+	if err := applyManifest(dir, b, m, true, descs); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(m.Flags["admin"], existing) {
@@ -112,7 +112,7 @@ func TestApplyManifestNoWriteWhenAllPresent(t *testing.T) {
 	dir := t.TempDir()
 	m := &manifest.Manifest{Flags: map[string]json.RawMessage{"admin": json.RawMessage(`{}`)}}
 	b := newBackup()
-	if err := applyManifest(dir, b, m, map[string]string{"admin": "x"}); err != nil {
+	if err := applyManifest(dir, b, m, true, map[string]string{"admin": "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(manifest.Path(dir)); !os.IsNotExist(err) {

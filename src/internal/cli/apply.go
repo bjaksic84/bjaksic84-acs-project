@@ -235,7 +235,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		}
 		descs[key] = scan.Describe(paths, nil)
 	}
-	if err := applyManifest(dir, b, m, descs); err != nil {
+	if err := applyManifest(dir, b, m, true, descs); err != nil {
 		return failf(ExitFail, "%v", err)
 	}
 
