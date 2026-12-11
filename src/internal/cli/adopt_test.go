@@ -4,7 +4,10 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
 
 func TestAdoptSubject(t *testing.T) {
@@ -40,74 +43,79 @@ func TestAdoptFlags(t *testing.T) {
 	}
 }
 
-func TestLoadScanDoc(t *testing.T) {
-	src := `package main
-
-import "os"
-
-func main() {
-	_ = os.Getenv("FEATURE_X") == "true"
-}
-`
-	files := map[string]string{"main.go": src}
-
-	t.Run("fresh scan is saved when scan.json is missing", func(t *testing.T) {
-		dir := writeModule(t, files)
-		mod, doc, err := loadScanDoc(dir)
+// TestAdoptScan: adopt scans afresh (spec 6.7, D-062). A .flagwire/scan.json
+// left by an earlier run, with lines from before an edit, is neither read
+// nor rewritten, and adopt writes none when there is none.
+func TestAdoptScan(t *testing.T) {
+	src := "package main\n\nimport \"os\"\n\nfunc main() {\n\t_ = os.Getenv(\"FEATURE_X\") == \"true\"\n}\n"
+	stale := `{"schema":"flagwire.scan/v1","module":"example.com/m","toggles":[{"id":"env:FEATURE_X","kind":"env","name":"FEATURE_X","boolean":true,"via":["os.Getenv"],"reads":[{"file":"main.go","line":3,"fn":"main.main","via":"os.Getenv"}]}],"candidates":[],"flags":[]}`
+	for _, saved := range []bool{true, false} {
+		dir := writeModule(t, map[string]string{"main.go": src})
+		p := filepath.Join(dir, ".flagwire", "scan.json")
+		if saved {
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(stale), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, doc, err := adoptScan(dir)
 		if err != nil {
-			t.Fatalf("loadScanDoc: %v", err)
+			t.Fatalf("adoptScan: %v", err)
 		}
-		if mod == nil {
-			t.Fatal("mod is nil")
-		}
-		found := false
+		var lines []int
 		for _, tg := range doc.Toggles {
 			if tg.Name == "FEATURE_X" {
-				found = true
+				for _, r := range tg.Reads {
+					lines = append(lines, r.Line)
+				}
 			}
 		}
-		if !found {
-			t.Fatalf("FEATURE_X not in toggles: %+v", doc.Toggles)
+		if len(lines) != 1 || lines[0] != 6 {
+			t.Errorf("saved scan.json %v: FEATURE_X read on lines %v, want [6] from a fresh scan", saved, lines)
 		}
-		if _, err := os.Stat(filepath.Join(dir, ".flagwire", "scan.json")); err != nil {
-			t.Fatalf("scan.json not written: %v", err)
+		data, err := os.ReadFile(p)
+		switch {
+		case saved && string(data) != stale:
+			t.Errorf("the saved scan.json changed: %s", data)
+		case !saved && err == nil:
+			t.Error("adopt wrote .flagwire/scan.json; only scan writes it (5.3)")
 		}
-	})
+	}
+}
 
-	t.Run("saved scan.json is reused, not re-scanned", func(t *testing.T) {
-		dir := writeModule(t, files)
-		seed := `{"schema":"flagwire.scan/v1","module":"example.com/m","toggles":[{"id":"env:MARKER","kind":"env","name":"MARKER","boolean":true,"via":["os.Getenv"],"reads":[{"file":"main.go","line":9,"fn":"main.main","via":"os.Getenv"}]}],"candidates":[],"flags":[]}`
-		if err := os.MkdirAll(filepath.Join(dir, ".flagwire"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, ".flagwire", "scan.json"), []byte(seed), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		_, doc, err := loadScanDoc(dir)
-		if err != nil {
-			t.Fatalf("loadScanDoc: %v", err)
-		}
-		found := false
-		for _, tg := range doc.Toggles {
-			if tg.Name == "MARKER" && len(tg.Reads) == 1 && tg.Reads[0].Line == 9 {
-				found = true
+// TestAdoptNames: --all takes every boolean env toggle in the scan's order
+// and no names besides; names are kept once each, in argument order; a name
+// that isn't a boolean env toggle is refused.
+func TestAdoptNames(t *testing.T) {
+	doc := scan.ScanDoc{Toggles: []scan.Toggle{
+		{Kind: "env", Name: "B", Boolean: true},
+		{Kind: "env", Name: "PORT"},
+		{Kind: "env", Name: "A", Boolean: true},
+	}}
+	cases := []struct {
+		args    []string
+		all     bool
+		want    []string
+		wantErr string
+	}{
+		{all: true, want: []string{"B", "A"}},
+		{args: []string{"A"}, all: true, wantErr: "either NAME arguments or --all"},
+		{args: []string{"A", "B", "A"}, want: []string{"A", "B"}},
+		{args: []string{"PORT"}, wantErr: `unknown toggle "PORT"`},
+		{wantErr: "at least one NAME"},
+	}
+	for _, c := range cases {
+		got, err := adoptNames(doc, c.args, c.all)
+		if c.wantErr != "" {
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Errorf("adoptNames(%v, %v) error = %v, want %q", c.args, c.all, err, c.wantErr)
 			}
+			continue
 		}
-		if !found {
-			t.Fatalf("saved scan.json was not reused; got %+v", doc.Toggles)
+		if err != nil || strings.Join(got, " ") != strings.Join(c.want, " ") {
+			t.Errorf("adoptNames(%v, %v) = %v, %v; want %v", c.args, c.all, got, err, c.want)
 		}
-	})
-
-	t.Run("invalid scan.json is an error", func(t *testing.T) {
-		dir := writeModule(t, files)
-		if err := os.MkdirAll(filepath.Join(dir, ".flagwire"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, ".flagwire", "scan.json"), []byte("{not json"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, _, err := loadScanDoc(dir); err == nil {
-			t.Fatal("expected an error for an invalid scan.json")
-		}
-	})
+	}
 }

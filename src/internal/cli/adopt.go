@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -55,50 +54,70 @@ func adoptFlags(fs *flag.FlagSet, opts *adoptOptions) {
 	fs.BoolVar(&opts.allowDirty, "allow-dirty", false, "adopt even if the working tree has uncommitted changes")
 }
 
-// runAdopt turns the given boolean env toggles into flags (spec 6.7): the
-// original expression becomes the flag's fallback. Preconditions, backups,
-// dependencies, verification and rollback work as in apply.
-// loadScanDoc returns the module and the last scan (spec 5.3). When
-// .flagwire/scan.json exists it is read back, so a later run reports the same
-// toggle lines even after an earlier adopt rewrote the source. Otherwise a
-// fresh scan is built and saved so the next run can reuse it.
-func loadScanDoc(dir string) (*load.Module, *scan.ScanDoc, error) {
+// adoptScan loads the module and scans it afresh, as apply does for its
+// --candidate form (spec 6.5): the reads' lines are those of the code as it
+// is now. .flagwire/scan.json is the last `scan` command's report (5.3);
+// adopt neither reads nor writes it, since a report from before an edit, or
+// before an earlier adopt, points at lines that have moved (D-062).
+func adoptScan(dir string) (*load.Module, scan.ScanDoc, error) {
 	mod, err := load.Load(dir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("load module: %w", err)
-	}
-	p := filepath.Join(dir, ".flagwire", "scan.json")
-	if data, err := os.ReadFile(p); err == nil {
-		var doc scan.ScanDoc
-		if err := json.Unmarshal(data, &doc); err != nil {
-			return nil, nil, fmt.Errorf("read %s: %w", p, err)
-		}
-		return mod, &doc, nil
+		return nil, scan.ScanDoc{}, fmt.Errorf("load module: %w", err)
 	}
 	doc, err := scan.BuildDoc(dir, mod)
 	if err != nil {
-		return nil, nil, fmt.Errorf("scan module: %w", err)
+		return nil, scan.ScanDoc{}, fmt.Errorf("scan module: %w", err)
 	}
-	data, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return nil, nil, fmt.Errorf("encode report: %w", err)
-	}
-	data = append(data, '\n')
-	if err := os.MkdirAll(filepath.Join(dir, ".flagwire"), 0o755); err != nil {
-		return nil, nil, fmt.Errorf("create .flagwire: %w", err)
-	}
-	if err := os.WriteFile(p, data, 0o644); err != nil {
-		return nil, nil, fmt.Errorf("write %s: %w", p, err)
-	}
-	return mod, &doc, nil
+	return mod, doc, nil
 }
 
+// adoptNames returns the names adopt works on (spec 6.7): every boolean env
+// toggle in the scan's order with --all, else the arguments in their order,
+// each once. A name that isn't a boolean env toggle, no name at all, and
+// names given with --all are usage errors.
+func adoptNames(doc scan.ScanDoc, args []string, all bool) ([]string, error) {
+	boolean := map[string]bool{}
+	var every []string
+	for _, t := range doc.Toggles {
+		if t.Kind == "env" && t.Boolean && !boolean[t.Name] {
+			boolean[t.Name] = true
+			every = append(every, t.Name)
+		}
+	}
+	if all {
+		if len(args) > 0 {
+			return nil, fmt.Errorf("adopt takes either NAME arguments or --all, not both")
+		}
+		if len(every) == 0 {
+			return nil, fmt.Errorf("adopt --all found no boolean env toggle")
+		}
+		return every, nil
+	}
+	if len(args) == 0 {
+		return nil, fmt.Errorf("adopt requires at least one NAME, or --all")
+	}
+	seen := map[string]bool{}
+	var names []string
+	for _, name := range args {
+		if !boolean[name] {
+			return nil, fmt.Errorf("unknown toggle %q; run flagwire scan", name)
+		}
+		if !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// runAdopt turns the given boolean env toggles into flags (spec 6.7): the
+// original expression becomes the flag's fallback. Preconditions, backups,
+// dependencies, verification and rollback work as in apply.
 func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 	dir := fs.Lookup("dir").Value.String()
 
-	// The last scan (spec 5.3): .flagwire/scan.json when present, else a fresh
-	// scan, which is saved so a later run reports the same lines.
-	mod, doc, err := loadScanDoc(dir)
+	// A fresh scan: the reads' lines are those of the code as it is now.
+	mod, doc, err := adoptScan(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
@@ -109,26 +128,12 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 			byName[t.Name] = t
 		}
 	}
-	var names []string
-	if opts.all {
-		for _, t := range doc.Toggles {
-			if t.Kind == "env" && t.Boolean {
-				names = append(names, t.Name)
-			}
-		}
-	} else {
-		names = args
-	}
-	if len(names) == 0 {
-		return failf(ExitUsage, "adopt requires at least one NAME, or --all")
+	names, err := adoptNames(doc, args, opts.all)
+	if err != nil {
+		return failf(ExitUsage, "%v", err)
 	}
 	if opts.key.set && len(names) != 1 {
 		return failf(ExitUsage, "adopt --key requires exactly one NAME")
-	}
-	for _, name := range names {
-		if _, ok := byName[name]; !ok {
-			return failf(ExitUsage, "unknown toggle %q; run flagwire scan", name)
-		}
 	}
 
 	// The key of each name: --key (one name only) or derived as in 6.4 rule 3.
