@@ -1,5 +1,8 @@
 # Acceptance tests that have passed. make score keeps every one passing;
 # make score-update adds new ones. Removing a line needs a logged intervention.
+adopt/advanced-context-and-unsupported
+adopt/basic-comparison
+adopt/standard-parsebool
 apply-verify/advanced-no-verify
 apply-verify/basic-failing-command
 apply-verify/standard-failing-test
