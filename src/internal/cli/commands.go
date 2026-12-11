@@ -29,7 +29,7 @@ func commands() []command {
 			run:         runPropose,
 		},
 		applyCommand(),
-		{name: "adopt", desc: "adopt an existing toggle as a flag", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("adopt")},
+		adoptCommand(),
 		{name: "status", desc: "show the state of this module's flags", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("status")},
 		{name: "version", desc: "print the version", run: runVersion},
 		{name: "help", desc: "show this help text", run: runHelp},

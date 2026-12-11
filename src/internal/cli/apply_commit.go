@@ -19,6 +19,19 @@ import (
 // switched to, the staged files) so a rollback can undo it when step 8 fails
 // (spec 6.5). It is filled even on the way to a failure.
 func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified bool, cs *commitState) (string, string, string, error) {
+	return commitStep(dir, b, gateSubject(keys), keys, keys, verifyCommands, verified, cs)
+}
+
+// commitStep is the git work of step 8 shared by apply and adopt (spec 6.5
+// and 6.7): stage the changed files, switch to the branch named by
+// ResolveCommitBranch, commit with the given subject and the Flags, Verified
+// and Generated-by trailers, and return the exact output line
+// `committed on branch <name>`, the branch's name and the commit's short sha.
+//
+// cs remembers what step 8 changed in git (the start branch, the branch it
+// switched to, the staged files) so a rollback can undo it when step 8 fails
+// (spec 6.5). It is filled even on the way to a failure.
+func commitStep(dir string, b *backup, subject string, keys, branchKeys, verifyCommands []string, verified bool, cs *commitState) (string, string, string, error) {
 	files := changedFiles(b, dir)
 	cs.files = files
 	current, err := gitx.Current(dir)
@@ -26,7 +39,7 @@ func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified b
 		return "", "", "", err
 	}
 	cs.start = current
-	branch, err := gitx.ResolveCommitBranch(dir, current, keys)
+	branch, err := gitx.ResolveCommitBranch(dir, current, branchKeys)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -41,7 +54,7 @@ func applyStep8(dir string, b *backup, keys, verifyCommands []string, verified b
 	if err := gitx.Stage(dir, files); err != nil {
 		return "", "", "", err
 	}
-	sha, err := gitx.Commit(dir, commitMessage(keys, verifyCommands, verified), files)
+	sha, err := gitx.Commit(dir, commitMessageBody(subject, keys, verifyCommands, verified), files)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -80,16 +93,27 @@ func changedFiles(b *backup, dir string) []string {
 	return files
 }
 
-// commitMessage builds 6.5's commit message: the subject (singular for one
-// key, plural for several, keys joined by ", "), then the Flags, Verified
-// and Generated-by lines.
-func commitMessage(keys, verifyCommands []string, verified bool) string {
+// gateSubject is apply's commit subject (spec 6.5): singular for one key,
+// plural for several, keys joined by ", ".
+func gateSubject(keys []string) string {
 	subject := "feat(flags): gate " + strings.Join(keys, ", ") + " behind "
 	if len(keys) == 1 {
 		subject += "a feature flag"
 	} else {
 		subject += "feature flags"
 	}
+	return subject
+}
+
+// commitMessage builds 6.5's commit message: gateSubject, then the Flags,
+// Verified and Generated-by lines.
+func commitMessage(keys, verifyCommands []string, verified bool) string {
+	return commitMessageBody(gateSubject(keys), keys, verifyCommands, verified)
+}
+
+// commitMessageBody is a commit's trailers after its subject: the Flags,
+// Verified and Generated-by lines (spec 6.5, shared by adopt).
+func commitMessageBody(subject string, keys, verifyCommands []string, verified bool) string {
 	verifiedLine := "skipped"
 	if verified {
 		verifiedLine = strings.Join(verifyCommands, " && ")
