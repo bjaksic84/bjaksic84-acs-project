@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/manifest"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/rewrite"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
@@ -56,11 +58,47 @@ func adoptFlags(fs *flag.FlagSet, opts *adoptOptions) {
 // runAdopt turns the given boolean env toggles into flags (spec 6.7): the
 // original expression becomes the flag's fallback. Preconditions, backups,
 // dependencies, verification and rollback work as in apply.
+// loadScanDoc returns the module and the last scan (spec 5.3). When
+// .flagwire/scan.json exists it is read back, so a later run reports the same
+// toggle lines even after an earlier adopt rewrote the source. Otherwise a
+// fresh scan is built and saved so the next run can reuse it.
+func loadScanDoc(dir string) (*load.Module, *scan.ScanDoc, error) {
+	mod, err := load.Load(dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load module: %w", err)
+	}
+	p := filepath.Join(dir, ".flagwire", "scan.json")
+	if data, err := os.ReadFile(p); err == nil {
+		var doc scan.ScanDoc
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return nil, nil, fmt.Errorf("read %s: %w", p, err)
+		}
+		return mod, &doc, nil
+	}
+	doc, err := scan.BuildDoc(dir, mod)
+	if err != nil {
+		return nil, nil, fmt.Errorf("scan module: %w", err)
+	}
+	data, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode report: %w", err)
+	}
+	data = append(data, '\n')
+	if err := os.MkdirAll(filepath.Join(dir, ".flagwire"), 0o755); err != nil {
+		return nil, nil, fmt.Errorf("create .flagwire: %w", err)
+	}
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		return nil, nil, fmt.Errorf("write %s: %w", p, err)
+	}
+	return mod, &doc, nil
+}
+
 func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 	dir := fs.Lookup("dir").Value.String()
 
-	// A fresh scan, always: it names the boolean env toggles and their reads.
-	mod, doc, err := freshScan(dir)
+	// The last scan (spec 5.3): .flagwire/scan.json when present, else a fresh
+	// scan, which is saved so a later run reports the same lines.
+	mod, doc, err := loadScanDoc(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
