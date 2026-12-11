@@ -190,6 +190,12 @@ func cleanToggleName(name string) string {
 	return name
 }
 
+// ToggleKey is the feature key for an environment-variable toggle name:
+// spec 6.4 rules 3 and 4 (cleanToggleName, then Slug).
+func ToggleKey(name string) string {
+	return Slug(cleanToggleName(name))
+}
+
 // Slug turns a string into a feature key (spec 6.4, rule 4): split camelCase
 // at a lower-case letter followed by an upper-case letter, lowercase, then
 // collapse every run of characters outside [a-z0-9] to one "-", with no "-"

@@ -53,6 +53,24 @@ func TestCleanToggleName(t *testing.T) {
 	}
 }
 
+func TestToggleKey(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"FEATURE_RECOMMENDATIONS", "recommendations"},
+		{"ENABLE_NEW_UI", "new-ui"},
+		{"FF_DARK_MODE", "dark-mode"},
+		{"FLAG_BETA_CHECKOUT", "beta-checkout"},
+		{"NEW_FEATURE_ENABLED", "new-feature"},
+		{"DARK_MODE_ENABLE", "dark-mode"},
+		{"SHOP_ADDR", "shop-addr"},
+		{"FEATURE_X_ENABLED", "x"},
+	}
+	for _, c := range cases {
+		if got := ToggleKey(c.in); got != c.want {
+			t.Errorf("ToggleKey(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
 func TestFirstSegment(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"/admin/orders", "admin"},
