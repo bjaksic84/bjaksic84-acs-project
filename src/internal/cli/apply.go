@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gen"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/gitx"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
@@ -209,13 +208,10 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 
 	// flagwire.toml (spec 5.1), read before any change: an empty or blank
-	// verify.commands entry is refused (exit 1).
-	cfg, err := config.Load(dir)
+	// verify.commands entry is refused (exit 1). Shared with adopt.
+	cfg, err := verifyPrecheck(dir)
 	if err != nil {
 		return failf(ExitFail, "%v", err)
-	}
-	if cfg.EmptyVerifyEntry() {
-		return failf(ExitFail, "verify.commands has an empty entry")
 	}
 
 	// Steps 1-2 (spec 6.5): back up the files apply will change, and add each

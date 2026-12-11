@@ -27,13 +27,31 @@ func runGo(dir string, args ...string) (string, error) {
 
 // runCommand runs a verify command in dir (spec 6.6): it is split on
 // spaces into a program and its arguments, no shell, and runs with
-// flagwire's environment. It returns the command's combined output.
+// flagwire's environment. It returns the command's combined output. An
+// empty or blank command is an error, never an index into nothing.
 func runCommand(dir, command string) (string, error) {
 	args := strings.Fields(command)
+	if len(args) == 0 {
+		return "", fmt.Errorf("empty verify command")
+	}
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// verifyPrecheck loads flagwire.toml and refuses an empty or blank
+// verify.commands entry (spec 5.1) before any change. apply and adopt
+// both call it before they start changing files.
+func verifyPrecheck(dir string) (config.Config, error) {
+	cfg, err := config.Load(dir)
+	if err != nil {
+		return config.Config{}, err
+	}
+	if cfg.EmptyVerifyEntry() {
+		return config.Config{}, fmt.Errorf("verify.commands has an empty entry")
+	}
+	return cfg, nil
 }
 
 // tailLines returns the last n lines of s.

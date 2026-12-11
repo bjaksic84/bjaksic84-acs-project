@@ -253,6 +253,44 @@ func TestRunApplyCandidateNotInFreshScan(t *testing.T) {
 	}
 }
 
+// TestRunApplyEmptyVerifyEntry: an empty or blank verify.commands entry is
+// refused before any change (spec 5.1), through runApply offline. The
+// refusal is before step 1, so the test needs no git repo (noCommit) and
+// no network.
+func TestRunApplyEmptyVerifyEntry(t *testing.T) {
+	tomls := []string{
+		"[verify]\ncommands = [\"\"]\n",
+		"[verify]\ncommands = [\"   \"]\n",
+		"[verify]\ncommands = [\"go build ./...\", \"\"]\n",
+	}
+	for _, toml := range tomls {
+		dir := t.TempDir()
+		writeRouteModule(t, dir)
+		writeProposals(t, dir, `{"features": [{"key": "admin", "candidates": ["route:GET /x"]}]}`)
+		if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"), []byte(toml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		fs, opts := applyFS(t, dir, nil)
+		opts.noCommit = true
+		old := os.Stderr
+		r, w, _ := os.Pipe()
+		os.Stderr = w
+		code := runApply(fs, []string{"admin"}, opts)
+		w.Close()
+		os.Stderr = old
+		out, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code != ExitFail {
+			t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitFail, out)
+		}
+		if want := "flagwire: verify.commands has an empty entry"; !strings.Contains(string(out), want) {
+			t.Fatalf("stderr %q, want it to contain %q", out, want)
+		}
+	}
+}
+
 // TestRunApplyUnknownCandidateID: a --candidate id that is not in a fresh
 // scan is refused (spec 6.5).
 func TestRunApplyUnknownCandidateID(t *testing.T) {
