@@ -29,3 +29,5 @@ scan-flags/standard-vendors
 scan-routes/advanced-route-tables
 scan-routes/basic-servemux
 scan-routes/standard-registrars
+status/basic-lists-flags
+status/standard-drift
