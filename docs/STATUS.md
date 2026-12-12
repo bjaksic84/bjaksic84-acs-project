@@ -1,16 +1,16 @@
 # Status
 
-Updated 2026-12-12 (after S10-1 and its review).
+Updated 2026-12-12 (after S10-2 and its review).
 
 ## Current slice
 
-**S10 status** (`docs/PLAN.md`), second session: the `status` command (6.8), 2 tests. The two
-carried fixes are done (`cadf74b`, `a86e1aa`); the card lists the traps to avoid. Score: 29 of 56.
+**S10 status** (`docs/PLAN.md`) is done. The `status` command (6.8) is implemented and both of
+its tests pass; tier 1 is now 31 of 31. Score: 31 of 56. Next is tier 2, planned slice by slice
+before its first session.
 
 ## Score
 
-29 of 56 locked tests pass (tier 1: 29/31, tier 2: 0/25); 3 tier 3 drafts aren't counted. The two
-left in tier 1 are `status`'s.
+31 of 56 locked tests pass (tier 1: 31/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -192,11 +192,17 @@ left in tier 1 are `status`'s.
   started. The check (D-063): both fixes are right; two older route-table gaps (pointer and alias
   element types) go to S12; the harness and `AGENTS.md` now say what ends a session (INT-063,
   INT-064); Q22 answered (INT-066). Score unchanged: 29 of 56.
+- 2026-12-12: S10-2 done (`docs/sessions/2026-12-12-S10-2.md`). `flagwire status` (6.8): fresh
+  scan + `flags.json` + config; reports every manifest flag (sorted by key) with its raw
+  `defaultValue`, description, env name and its `flagwire`/`openfeature` uses (file, line, no
+  func, sorted), then `unused` (manifest keys the code never checks) and `undeclared` (keys the
+  code checks that the manifest lacks); plain lines `default on`/`off` for booleans and the
+  value's JSON otherwise, `--json` for the `flagwire.status/v1` document, `--check` exits 1 on
+  drift. Both `status` tests pass; tier 1 is 31 of 31; score is 31 of 56. Committed `cd0f6c2`.
 
 ## Next
 
-S10 status, second session (`docs/PLAN.md`): `status` only. Then tier 2, planned slice by slice
-before its first session.
+Tier 2, planned slice by slice before its first session (`docs/PLAN.md`).
 
 ## Blocked
 
