@@ -1450,3 +1450,52 @@ For S11 (tier 2, `scan-jobs` 3 and `apply-jobs` 2): split it. `scan-jobs` is a n
 in `scan` and `propose`, the size of S3; `apply-jobs` is a new rewrite plus `apply`'s steps, and
 every `apply` slice in S7 ran long when it carried more than one script's worth of new rewriting.
 Tier 2's planning session sizes it with the rest.
+
+## D-064 S10-2's check: `status` passes and ends tier 1; two defects go to S17 (2026-12-12)
+
+From the export (`7c2aea6`) and the owner's copy of the chat: 26 minutes (13:17:36 to 13:43:25),
+two checkpoints (13:25, 13:33), 77 thoughts (20 minutes, the longest 2 min 27 s), no budget cut,
+85 tool calls with one failed edit and no denial, 60% of the generated tokens reasoning. The first
+stretch read the card's spec sections, the two scripts and the `src/` files the card named, and
+made the session file after the harness's reminder. Its Next step still said to read the scripts
+when the checkpoint came, so the second stretch read them again, argued `jsonmatch`'s subset rule a
+second time, and wrote `status.go` whole (180 lines) as the stretch ended. The third wired it into
+`commands.go`, fixed one build error, and both scripts passed on their first run (13:35, 17 minutes
+in); then a unit test file, `make check`, `cd0f6c2`, one `make score`, Result and `STATUS.md`
+(`ccd4ca7`). It ended at step 9 and wrote its summary after it: INT-063 and INT-064 held. Tier 1 is
+31 of 31; the score is 31 of 56.
+
+| | S10-1 | S10-2 |
+|---|---|---|
+| Minutes | 17 | 26 |
+| Checkpoints | 1 | 2 |
+| Thinking (minutes, thoughts) | 13, 60 | 20, 77 |
+| Thoughts over 2 minutes, budget cuts | 0, 0 | 1, 0 |
+| Reasoning share of generated | 58% | 60% |
+| Tool calls (failed) | 62 (1) | 85 (1) |
+| Score after | 29 | 31 |
+| Interventions (in, after) | 0, 4 | 0, 1 |
+
+Checked on the pushed commits with Go 1.24.7 and the stand-in for `load.Load`: gofmt, vet and the
+unit tests pass; no fixture names in `src/`, no assertion weakened, no locked file. On the binary,
+on a module with `env_prefix = "APP_"`, an aliased flags import, an OpenFeature client, LaunchDarkly
+and Unleash calls and the app's own `internal/openfeature`, and a manifest with a boolean, a string,
+a number and an object flag: without `init` it exits 4; the flags are listed by key with `default`
+as in `flags.json`, the description and `APP_...`; uses are file and line, merged across `flagwire`
+and `openfeature`, sorted, and the app's own package isn't counted; a stale `.flagwire/scan.json` is
+neither read nor written; empty lists are `[]`; `--check` prints the same output and exits 1 on
+drift and 0 without, with and without `--json`; two runs print the same bytes.
+
+Two defects. `undeclared` listed `ghost`, `ld-only` and `unleash-only`: `statusUses` records each key
+before it filters by SDK, its comment says "whatever its SDK", and `TestStatusUses` asserts it for a
+LaunchDarkly and an Unleash key, so the right fix fails that test (checked). 6.8 compares with the
+`flagwire` and `openfeature` uses only, as the card and the agent's own Notes said. And an object
+default, which `flags.json` writes over several lines, printed over several lines in the plain
+output, where 6.8 gives one line per flag with the default as JSON. No script has either. They go
+to S17, the tier 2 card that changes `status` next (its `flagd` field), each with a unit test
+(INT-067). S16's Q20 note now names `status` as well, which reports a bad `flagwire.toml` as
+`apply` does.
+
+What worked: the card named the functions to reuse and the traps from earlier slices (a fresh scan,
+raw `defaultValue`, `[]`, `--check` with `--json`), and the agent used each one; the only misses are
+where it departed from the card. Tier 2's cards should carry the same kind of notes.

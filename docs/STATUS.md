@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-12 (after S10-2 and its review).
+Updated 2026-12-12 (after S10-2 and its review; tier 1 done).
 
 ## Current slice
 
@@ -199,6 +199,8 @@ before its first session.
   code checks that the manifest lacks); plain lines `default on`/`off` for booleans and the
   value's JSON otherwise, `--json` for the `flagwire.status/v1` document, `--check` exits 1 on
   drift. Both `status` tests pass; tier 1 is 31 of 31; score is 31 of 56. Committed `cd0f6c2`.
+  The check (D-064): it ended at step 9; `undeclared` also counts LaunchDarkly and Unleash keys, and
+  an object default prints over several lines; both go to S17 (INT-067).
 
 ## Next
 

@@ -148,3 +148,10 @@ there as `wip(...)`, push, and send the chat (D-053).
 - A typed probe of `routes.go` needs packages checked from source with a map importer (the
   stand-in can't load a second module): `findTypedRoutes` on a hand-built `load.File`.
 
+## What S10-2's review found (D-064)
+
+- A new unit test can pin a defect: `TestStatusUses` asserts that LaunchDarkly and Unleash keys
+  count, against 6.8. Mutation checks show a test bites; read its assertions against the spec too.
+- The acceptance scripts use `jsonmatch` (a subset match), so a field or list they leave out is
+  unchecked: probe what the want files omit.
+

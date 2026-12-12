@@ -362,7 +362,14 @@ put code where spec 9.1 says.
 it with exit 1 and `flagwire: flagwire.toml: <the parser's message>` (5.1). Today `scan` and
 `propose` drop `config.Load`'s error (`scan.flagsPackageRel`, `cli.modelConfigured`), so scan
 stops seeing flagwire's flags package and propose ignores `[llm]` without a word, and `apply`
-says `parse flagwire.toml: ...`.
+and `status` say `parse flagwire.toml: ...`.
+
+**S17 carries D-064's two `status` defects**, each with a unit test, before the `flagd` field it
+adds to `status` (6.8): `undeclared` lists only keys checked through `flagwire` or `openfeature`
+(`statusUses` in `internal/cli/status.go` records every key before it filters by SDK, and
+`TestStatusUses` asserts that for a LaunchDarkly and an Unleash key: change that assertion); and the
+plain line gives a non-boolean default as one line of compact JSON (`json.Compact`), where an
+object default spread over lines in `flags.json` now prints over several.
 
 **S12 carries D-063's route-table defect**, with a unit test, before the chi and gin scripts: a
 route-table entry under a pointer element type (`[]*Route{{...}}`) or typed through an alias
