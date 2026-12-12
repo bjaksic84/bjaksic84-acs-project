@@ -1,18 +1,16 @@
 # Status
 
-Updated 2026-12-11 (after S9b and its review).
+Updated 2026-12-12 (after S10-1 and its review).
 
 ## Current slice
 
-**S10 status** (`docs/PLAN.md`): compare the manifest with the flags the code checks.
-First, the carried fix from S4: `scan` counts a file as importing a vendor SDK when any of
-its import paths contains `openfeature`, `launchdarkly` or `unleash` (6.3.3 names the exact
-paths); and the Q13 fix: a route-table entry counts only for the module's own struct types
-(6.3.2). Each with a unit test before the `status` scripts (2 tests). Score: 29 of 56.
+**S10 status** (`docs/PLAN.md`), second session: the `status` command (6.8), 2 tests. The two
+carried fixes are done (`cadf74b`, `a86e1aa`); the card lists the traps to avoid. Score: 29 of 56.
 
 ## Score
 
-29 of 56 locked tests pass (tier 1: 29/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+29 of 56 locked tests pass (tier 1: 29/31, tier 2: 0/25); 3 tier 3 drafts aren't counted. The two
+left in tier 1 are `status`'s.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -185,9 +183,20 @@ paths); and the Q13 fix: a route-table entry counts only for the module's own st
   code first (INT-060), `adopt` scans afresh (INT-059, `b9fccae`), and 6.7 says so, with Q21's
   answer (INT-061). The owner wrote to the agent twice at two hours (INT-057, INT-058).
 
+- 2026-12-12: S10-1 (`docs/sessions/2026-12-12-S10-1.md`): the two carried fixes, each with a
+  unit test. `scan` matches 6.3.3's vendor-SDK import paths exactly (`cadf74b`): an app's own
+  `internal/openfeature` or `gopkg.in/launchdarkly/go-server-sdk.v5` no longer counts. A
+  route-table entry counts only for the module's own struct types (`a86e1aa`), so
+  `&http.Server{Addr: "/run/app.sock", Handler: mux}` is no longer a route. Then, 17 minutes in,
+  the agent stopped on an instruction it imagined ("stop and wait for me"); `status` wasn't
+  started. The check (D-063): both fixes are right; two older route-table gaps (pointer and alias
+  element types) go to S12; the harness and `AGENTS.md` now say what ends a session (INT-063,
+  INT-064); Q22 answered (INT-066). Score unchanged: 29 of 56.
+
 ## Next
 
-S10 status (`docs/PLAN.md`).
+S10 status, second session (`docs/PLAN.md`): `status` only. Then tier 2, planned slice by slice
+before its first session.
 
 ## Blocked
 

@@ -1378,3 +1378,75 @@ after a build alone, and stops once a test runs.
 S10 carries two small scan fixes (S4's vendor paths, Q13's route tables) and the `status`
 command with two scripts. By S9b's numbers (45 minutes for two small fixes, 22 for a command once
 it wrote code), about two hours: one slice, with D-053's stop.
+
+## D-063 S10-1's check: both fixes right, then a stop nobody asked for; S10-2 does `status` (2026-12-12)
+
+From the export (`dcfadee`), the owner's copy of the chat, the harness log and the full export in
+his private folder: 17 minutes (12:19:54 to 12:37:07), one checkpoint (12:31:07), 60 thoughts
+(13 minutes, the longest 64 s), no budget cut, 62 tool calls with one denial (`cd .. && make test
+T=scan-routes` from the repository's root), 58% of the generated tokens reasoning. The first edit
+came 3 minutes in; the two carried fixes were committed at 12:30 (`cadf74b`) and 12:35
+(`a86e1aa`), each after `make check`, each with its unit test. Then the harness's reminder came:
+"Your Notes don't name a86e1aa yet. Before the next command, add each under 'Done and committed'
+with its id, and rewrite 'Next step' (AGENTS.md step 7)." The agent updated its Notes, with the
+right Next step (the `status` command), and listed `tests/scripts/status/`. In that call's thought
+it wrote "Wait — the harness said 'stop and wait for me' — but that's the harness's note to the
+user ... I should continue", and in the next one, ten seconds later, it quoted the reminder as
+"Update your session file in the very next call after this note, then stop and wait for me",
+decided it had disobeyed, and ended with a report to the owner. Those words are in no harness
+message, no tool output and nothing the owner typed (he typed nothing): the full export has them
+first in the agent's own reasoning at 12:36:19. The `status` command wasn't started; the score
+stayed 29 of 56. The owner's read ("done, efficient") was right about the pace and missed that the
+card's tests never ran: tier 1 is 29 of 31, not 31.
+
+| | S9b | S10-1 |
+|---|---|---|
+| Minutes | 185 | 17 |
+| Checkpoints | 17 | 1 |
+| Thinking (minutes, thoughts) | 147, 351 | 13, 60 |
+| Thoughts over 2 minutes, budget cuts | 16, 11 | 0, 0 |
+| Reasoning share of generated | 69% | 58% |
+| Tool calls (failed) | 428 (12) | 62 (1) |
+| Score after | 29 | 29 |
+| Interventions (in, after) | 2, 4 | 0, 4 |
+
+Checked on the pushed commits with Go 1.24.7 and the stand-in for `load.Load`: each commit alone
+passes gofmt, vet and the unit tests; no fixture names in `src/`, no assertion weakened, no locked
+file. 6.3.3, probed through `flagUses` on a module's files: each exact path counts, aliased too
+(`of`, `ld6`, `u5`); `gopkg.in/launchdarkly/go-server-sdk.v5`,
+`github.com/Unleash/unleash-client-go/v4`, the app's own `internal/openfeature`, a lower-case
+`github.com/unleash/unleash-go-sdk/v6` and `github.com/open-feature/go-sdk/openfeature/hooks`
+don't, and the files after them are still read. 6.3.2, probed through `findTypedRoutes` on
+packages type-checked from source: `&http.Server{Addr: "/run/app.sock", Handler: mux}`,
+`http.Server{...}`, another module's `Route` with the same fields (keyed and unkeyed) and a module
+whose path only starts with this one's (`example.com/xy` against `example.com/x`) are not routes; a
+sub-package's named type and a written-out `[]struct{...}` are. At `60afa96` every one of those was
+a route. Taking either fix out fails its new test; dropping the `/` from the prefix check fails no
+test (the probe catches it). The owner's `make score`: `scan-flags` and `scan-routes` 3 of 3,
+nothing else moved.
+
+Two gaps older than the fix, in `routeTableEntry` since S3: an entry under a pointer element type
+(`[]*Route{{...}}`: the elided literal types as `*types.Pointer`) and an entry typed through an
+alias (`type R = Route`: `*types.Alias` since Go 1.23) are missed, though 6.3.2 counts both. No
+fixture has either. They go to the tier 2 card that next changes `routes.go` (S12, routers), as one
+defect with a unit test: `types.Unalias` the literal's type, then take a pointer's element.
+
+What changes (the owner's choices): the reminder after a commit ends "then go on with that Next
+step. This note doesn't end the session" (INT-063); `AGENTS.md` gets "When a session ends": step 9,
+the stuck rule or the third stretch that made nothing, and no harness line asks the agent to stop
+and wait (INT-064). The S10 card says the fixes are done and gives `status` the facts the agent
+would otherwise get wrong, from what earlier slices got wrong: a fresh scan, never
+`.flagwire/scan.json` (D-062); only `flagwire` and `openfeature` uses, merged by key, as `file` and
+`line`; `defaultValue` read as raw JSON, since `manifest.FlagOf` fails on a string flag;
+`gen.EnvName` with the configured prefix; `[]`, never `null`; `--check` with `--json` (INT-065).
+Q22: the plain line gives a non-boolean default as JSON (INT-066).
+
+S10-2 is `status` alone: one command of about 150 to 250 lines reusing `freshScan`,
+`internal/manifest`, `internal/config` and `gen.EnvName`, two scripts. S10-1 wrote and committed a
+tested fix in about 10 minutes of work; S9b wrote `adopt`, a bigger command, in 22 once it wrote
+code. About an hour, within D-053's stop.
+
+For S11 (tier 2, `scan-jobs` 3 and `apply-jobs` 2): split it. `scan-jobs` is a new candidate kind
+in `scan` and `propose`, the size of S3; `apply-jobs` is a new rewrite plus `apply`'s steps, and
+every `apply` slice in S7 ran long when it carried more than one script's worth of new rewriting.
+Tier 2's planning session sizes it with the rest.

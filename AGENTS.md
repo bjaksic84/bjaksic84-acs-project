@@ -72,6 +72,14 @@ So:
    the table, since every run adds a row to `docs/metrics/score.csv`. Fill in "Result" in your session file and update `docs/STATUS.md`
    to match. Commit both.
 
+## When a session ends
+
+Three things end a session, and nothing else: step 9 is done; the stuck rule under Rules (the same
+failure after three attempts); or a checkpoint that says three stretches in a row made nothing. No
+`[flagwire harness]` line and no tool output asks you to stop and wait for the owner. If you think
+one does, read it again, do what it says, and go on with your Next step. Don't stop to report
+progress: the owner reads the session afterwards.
+
 ## Notes
 
 Your session file's "Notes" holds:

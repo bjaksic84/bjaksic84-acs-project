@@ -587,8 +587,13 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
 - `unused`: manifest keys no code checks. `undeclared`: keys the code checks that the manifest
   lacks. Both sorted.
 - From tier 2, each flag also has `"flagd": "on" | "off" | "missing"` when the flagd file exists.
+- `default` is the manifest's `defaultValue` as it is; a flag in `flags.json` may be of any type
+  (5.2). `uses` are the flag's `flagwire` and `openfeature` uses, with `file` and `line` only,
+  sorted by file, then line.
 - Without `--json`: one line per flag, `<key>  default <on|off>  <N> uses`, then
-  `unused: a, b` and `undeclared: c` lines when those lists aren't empty.
+  `unused: a, b` and `undeclared: c` lines when those lists aren't empty. For a flag that isn't
+  boolean, the line gives its default as JSON instead of `on` or `off` (`default "blue"`,
+  `default 3`).
 - `--check` exits 1 when `unused` or `undeclared` is not empty.
 
 ## 7. Commands, tier 2

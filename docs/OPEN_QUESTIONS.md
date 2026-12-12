@@ -18,6 +18,13 @@ images by digest. Blocks: the Glas deploy (S19).
 
 ## Answered
 
+**Q22. What does `status` print for a flag that isn't boolean?** Its default as JSON on the plain
+line (`default "blue"`, `default 3`), `on` or `off` for a boolean; in `--json`, `default` is the
+manifest's `defaultValue` as it is (2026-12-12, the owner's choice, the reviewing model's lean).
+6.8 says so now. D-063, INT-066. The question: 6.8's plain line is `<key>  default <on|off>  <N>
+uses`, but `flags.json` keeps flags of any type (5.2), and reading `defaultValue` as a bool, as
+`manifest.FlagOf` does, fails on a string flag. No locked script has one.
+
 **Q21. What does `adopt` print when every read of a name is adopted already?** As `apply` does:
 `nothing to adopt: <NAME>, ... already adopted`, exit 0, no branch and no commit; adopt exits 1
 only when every name has a skipped read (2026-12-11, the owner's choice, the reviewing model's

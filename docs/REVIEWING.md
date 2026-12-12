@@ -134,3 +134,17 @@ there as `wip(...)`, push, and send the chat (D-053).
   sign (INT-062). The harness log's ", untested N" shows it.
 - The real `go get` of go-sdk v1.20.0 needs Go 1.26: the `adopt` and `apply` scripts run only on the
   owner's machine. Replay them here with `docs/review/fakego.sh` and `commands = ["true"]`.
+
+## What S10-1's review found (D-063)
+
+- A session can end early on an instruction nobody gave: S10-1's agent read the harness's
+  reminder to name a commit in its Notes as "then stop and wait for me". Check the last minutes of
+  every session against the card: did the card's tests run? The owner's read of a short session
+  can miss that they didn't.
+- The sanitised export redacts the text; the owner's full export, kept outside the repository,
+  shows where a phrase first appears. macOS `grep` refuses `.{N}` past 255: use
+  `perl -0777 -ne 'print "$1\n---\n" while /(.{0,300})PHRASE/gs' FILE`. Multi-line heredocs pasted
+  into zsh from a question card may not end: give one-line commands.
+- A typed probe of `routes.go` needs packages checked from source with a map importer (the
+  stand-in can't load a second module): `findTypedRoutes` on a hand-built `load.File`.
+

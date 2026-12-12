@@ -20,7 +20,8 @@
 //    Notes over MAX_NOTES_CHARS are cut, keeping "Done and committed" and "Next step" (D-048).
 // 2. Reminders. A short note, marked [flagwire harness], is added to the latest tool result when nothing
 //    under src/ has changed for CODE_MINUTES, the session file hasn't changed for NOTES_MINUTES, or a
-//    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7); and from
+//    commit under src/ from this session isn't named in the session file yet (AGENTS.md step 7; the note
+//    ends "then go on with that Next step", since S10-1's agent read it as an order to stop: D-063); and from
 //    START_MINUTES into the session while it has no session file, or one without Notes (D-040). Also when
 //    src/ has changes that nothing built or tested for BUILD_MINUTES, and when the Notes are longer than a
 //    checkpoint carries (D-048: S7-1 wrote 984 lines and built them two hours later, when the owner said so).
@@ -539,7 +540,8 @@ function reminders(root: string, start: number, now: number, lastRun: number | u
     if (missing.length > 0) {
       out.push(
         `${TAG} Your Notes don't name ${missing.map((commit) => commit.hash).join(", ")} yet. Before the next ` +
-          "command, add each under 'Done and committed' with its id, and rewrite 'Next step' (AGENTS.md step 7).",
+          "command, add each under 'Done and committed' with its id, and rewrite 'Next step' (AGENTS.md step 7); " +
+          "then go on with that Next step. This note doesn't end the session (AGENTS.md, \"When a session ends\").",
       )
     }
     if (notes.length > MAX_NOTES_CHARS) {

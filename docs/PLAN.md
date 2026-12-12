@@ -314,8 +314,22 @@ put code where spec 9.1 says.
 
 ### S10 status
 - **Goal:** compare the manifest with the flags the code checks.
-- **Spec:** 6.8; 6.3.3 and 6.3.2 for the fixes below.
+- **Spec:** 6.8, and 8.2 for `env`; 6.3.3 and 6.3.2 were for the fixes below.
 - **Tests:** `status` (2).
+- **Done in S10-1:** both fixes below, each with its unit test (`cadf74b`, `a86e1aa`), checked by
+  the review (D-063). Don't open `flags.go` or `routes.go` for them again: what is left is the
+  `status` command, basic first.
+- **Notes for `status`:** a fresh scan, as `apply` and `adopt` take one (`freshScan` in
+  `internal/cli/apply.go`), never `.flagwire/scan.json` (D-062). From its `flags`, only the uses
+  whose `sdk` is `flagwire` or `openfeature` count (not `launchdarkly` or `unleash`), merged by key
+  across the two, each as `{"file", "line"}` without `func`, sorted by file, then line. The
+  manifest comes from `internal/manifest`, and a flag in it may be of any type (5.2):
+  `manifest.FlagOf` decodes `defaultValue` as a bool and fails on a string flag, so read the value
+  as raw JSON. `default` in the JSON is that value as it is; the plain line says `on` or `off` for a
+  boolean and the JSON value otherwise (Q22). `env` is `gen.EnvName(key, prefix)` with `env_prefix`
+  from `internal/config` (`FLAG_` when unset, as `apply_gen.go` does). Every list is `[]` when
+  empty, never `null`. `--check` prints the same output, with or without `--json`, then exits 1
+  on drift. A new file `internal/cli/status.go`, with its `_test.go`.
 - **First, a fix carried over from S4:** `scan` takes a file as importing a vendor SDK when any of
   its import paths contains `openfeature`, `launchdarkly` or `unleash` (`fileImports` and the
   `marker` fields in `src/internal/scan/flags.go`). 6.3.3 names the exact paths. `status` counts
@@ -349,6 +363,11 @@ it with exit 1 and `flagwire: flagwire.toml: <the parser's message>` (5.1). Toda
 `propose` drop `config.Load`'s error (`scan.flagsPackageRel`, `cli.modelConfigured`), so scan
 stops seeing flagwire's flags package and propose ignores `[llm]` without a word, and `apply`
 says `parse flagwire.toml: ...`.
+
+**S12 carries D-063's route-table defect**, with a unit test, before the chi and gin scripts: a
+route-table entry under a pointer element type (`[]*Route{{...}}`) or typed through an alias
+(`type R = Route`) counts, as 6.3.2 says; `routeTableEntry` takes `types.Unalias` of the literal's
+type, then a pointer's element.
 
 S13's prompt (`prompts/propose.v1.md`) is written by the agent and reviewed by the owner; the
 tests check the request and the validation, not the prompt's wording.
