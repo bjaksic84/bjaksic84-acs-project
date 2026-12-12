@@ -30,7 +30,7 @@ func commands() []command {
 		},
 		applyCommand(),
 		adoptCommand(),
-		{name: "status", desc: "show the state of this module's flags", flags: registerDir, needsModule: true, needsInit: true, run: notImplemented("status")},
+		{name: "status", desc: "show the state of this module's flags", flags: statusFlags, needsModule: true, needsInit: true, run: runStatus},
 		{name: "version", desc: "print the version", run: runVersion},
 		{name: "help", desc: "show this help text", run: runHelp},
 	}

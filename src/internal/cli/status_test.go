@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
+)
+
+func TestStatusUses(t *testing.T) {
+	doc := &scan.ScanDoc{
+		Flags: []scan.FlagUse{
+			{SDK: "openfeature", Key: "a", Uses: []scan.Use{{File: "x.go", Line: 5}, {File: "x.go", Line: 2}}},
+			{SDK: "launchdarkly", Key: "b", Uses: []scan.Use{{File: "z.go", Line: 9}}},
+			{SDK: "flagwire", Key: "a", Uses: []scan.Use{{File: "y.go", Line: 1}}},
+			{SDK: "unleash", Key: "c", Uses: []scan.Use{{File: "w.go", Line: 3}}},
+		},
+	}
+	uses, keys := statusUses(doc)
+
+	// flagwire and openfeature uses are merged by key, sorted by file then line.
+	wantA := []statusUse{{File: "x.go", Line: 2}, {File: "x.go", Line: 5}, {File: "y.go", Line: 1}}
+	if !equalUses(uses["a"], wantA) {
+		t.Fatalf("uses[a] = %+v, want %+v", uses["a"], wantA)
+	}
+	// launchdarkly and unleash are not counted as uses.
+	if len(uses["b"]) != 0 || len(uses["c"]) != 0 {
+		t.Fatalf("non-flagwire/openfeature keys have uses: b=%+v c=%+v", uses["b"], uses["c"])
+	}
+	// every checked key is tracked, whatever its SDK.
+	for _, k := range []string{"a", "b", "c"} {
+		if !keys[k] {
+			t.Fatalf("key %q not tracked", k)
+		}
+	}
+}
+
+func TestDefaultText(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{`true`, "on"},
+		{`false`, "off"},
+		{`"blue"`, `"blue"`},
+		{`3`, "3"},
+		{`1.5`, "1.5"},
+		{`"off"`, `"off"`},
+	}
+	for _, tt := range tests {
+		if got := defaultText(json.RawMessage(tt.raw)); got != tt.want {
+			t.Fatalf("defaultText(%s) = %q, want %q", tt.raw, got, tt.want)
+		}
+	}
+}
+
+func TestPrintStatus(t *testing.T) {
+	sd := statusDoc{
+		Flags: []statusFlag{
+			{Key: "a", Default: json.RawMessage("true"), Uses: []statusUse{{File: "x.go", Line: 1}}},
+			{Key: "b", Default: json.RawMessage(`"blue"`), Uses: []statusUse{}},
+		},
+		Unused:     []string{"b"},
+		Undeclared: []string{"c"},
+	}
+	got := captureStdout(t, func() { printStatus(sd) })
+	want := "a  default on  1 uses\n" +
+		"b  default \"blue\"  0 uses\n" +
+		"unused: b\n" +
+		"undeclared: c\n"
+	if got != want {
+		t.Fatalf("printStatus = %q, want %q", got, want)
+	}
+}
+
+func TestPrintStatusOmitsEmptyLists(t *testing.T) {
+	sd := statusDoc{
+		Flags:      []statusFlag{{Key: "a", Default: json.RawMessage("false"), Uses: []statusUse{}}},
+		Unused:     []string{},
+		Undeclared: []string{},
+	}
+	got := captureStdout(t, func() { printStatus(sd) })
+	want := "a  default off  0 uses\n"
+	if got != want {
+		t.Fatalf("printStatus = %q, want %q", got, want)
+	}
+}
+
+func equalUses(got, want []statusUse) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// captureStdout runs fn with stdout redirected, returning what it wrote.
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	defer func() { os.Stdout = old }()
+
+	fn()
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if _, err := buf.ReadFrom(r); err != nil {
+		t.Fatal(err)
+	}
+	return buf.String()
+}
