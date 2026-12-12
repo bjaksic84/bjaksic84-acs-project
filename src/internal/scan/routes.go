@@ -37,7 +37,7 @@ func routeCandidates(mod *load.Module, skip func(f load.File) bool) []Candidate 
 			continue
 		}
 		if f.Typed && f.Info != nil {
-			findTypedRoutes(f, &raw)
+			findTypedRoutes(f, mod.Path, &raw)
 		} else {
 			findSyntaxRoutes(f, &raw)
 		}
@@ -102,7 +102,9 @@ func candidateFor(f *load.File, pattern string, handler ast.Expr, via string, no
 }
 
 // findTypedRoutes reports routes using type information (spec 6.3.2).
-func findTypedRoutes(f *load.File, out *[]Candidate) {
+// modPath is the module's own path, used to accept only the module's own
+// struct types as route-table entries.
+func findTypedRoutes(f *load.File, modPath string, out *[]Candidate) {
 	ast.Inspect(f.File, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.CallExpr:
@@ -125,7 +127,7 @@ func findTypedRoutes(f *load.File, out *[]Candidate) {
 			*out = append(*out, candidateFor(f, pattern, node.Args[1], via, node,
 				isFuncType(sig.Params().At(1).Type())))
 		case *ast.CompositeLit:
-			c := routeTableEntry(f, node)
+			c := routeTableEntry(f, modPath, node)
 			if c != nil {
 				*out = append(*out, *c)
 			}
@@ -273,21 +275,33 @@ func isFuncType(t types.Type) bool {
 }
 
 // routeTableEntry reports a composite literal that is a route-table entry
-// (spec 6.3.2): a struct literal with exactly one field holding a
-// pattern-shaped constant string and at least one handler-typed field, the
-// first of which is the handler. It returns nil otherwise.
-func routeTableEntry(f *load.File, lit *ast.CompositeLit) *Candidate {
+// (spec 6.3.2): a composite literal of one of the module's own struct types
+// (a named type declared in the module, or a struct written out in its
+// code) with exactly one field holding a pattern-shaped constant string and
+// at least one handler-typed field, the first of which is the handler. It
+// returns nil otherwise.
+func routeTableEntry(f *load.File, modPath string, lit *ast.CompositeLit) *Candidate {
 	// lit may elide its type (entries of []Route{...}), so type the whole
 	// literal: the outer slice literal types as []T and is rejected below.
 	var st *types.Struct
+	var namedObj types.Object
 	switch t := f.Info.TypeOf(lit).(type) {
 	case *types.Named:
+		namedObj = t.Obj()
 		st, _ = t.Underlying().(*types.Struct)
 	case *types.Struct:
 		st = t
 	}
 	if st == nil {
 		return nil
+	}
+	// Types from outside the module don't count (spec 6.3.2). An anonymous
+	// struct is written in the module's code, so it always counts.
+	if namedObj != nil {
+		pkg := namedObj.Pkg()
+		if pkg == nil || (pkg.Path() != modPath && !strings.HasPrefix(pkg.Path(), modPath+"/")) {
+			return nil
+		}
 	}
 	n := st.NumFields()
 

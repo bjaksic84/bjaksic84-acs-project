@@ -227,6 +227,51 @@ func reports(w http.ResponseWriter, r *http.Request) {}
 			},
 		},
 		{
+			name: "route-table entries count only for the module's own struct types",
+			files: map[string]string{
+				"web/server.go": `package web
+
+import "net/http"
+
+type Route struct {
+	Pattern string
+	Handler http.Handler
+}
+
+var table = []struct {
+	Pattern string
+	Handler http.Handler
+}{
+	{Pattern: "GET /anon", Handler: http.HandlerFunc(anon)},
+}
+
+func New(mux *http.ServeMux) {
+	_ = &http.Server{Addr: "/run/app.sock", Handler: mux}
+	routes := []Route{{Pattern: "GET /own", Handler: http.HandlerFunc(own)}}
+	_ = routes
+}
+
+func anon(w http.ResponseWriter, r *http.Request) {}
+
+func own(w http.ResponseWriter, r *http.Request) {}
+`,
+			},
+			want: []Candidate{
+				{
+					ID: "route:GET /anon", Kind: "route", Pattern: "GET /anon",
+					Method: "GET", Path: "/anon", Handler: "http.HandlerFunc(anon)",
+					Via: "route-table", File: "web/server.go", Line: 14,
+					Fn: "web.init",
+				},
+				{
+					ID: "route:GET /own", Kind: "route", Pattern: "GET /own",
+					Method: "GET", Path: "/own", Handler: "http.HandlerFunc(own)",
+					Via: "route-table", File: "web/server.go", Line: 19,
+					Fn: "web.New",
+				},
+			},
+		},
+		{
 			name: "skips _test.go, vendor, testdata and generated files",
 			files: map[string]string{
 				"web/routes_test.go": `package web
