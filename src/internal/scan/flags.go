@@ -20,21 +20,21 @@ type sdkCall struct {
 	typ    string
 }
 
-// sdkSpec describes one flag SDK flagwire recognises (spec 6.3.3). marker is
-// a case-insensitive substring of the SDK's import path that identifies an
-// import of it.
+// sdkSpec describes one flag SDK flagwire recognises (spec 6.3.3). paths are
+// the exact import paths that identify an import of it; a path that only
+// contains the SDK's name is not one.
 type sdkSpec struct {
-	sdk    string
-	marker string
-	calls  []sdkCall
+	sdk   string
+	paths []string
+	calls []sdkCall
 }
 
 // vendorSDKs are the third-party flag SDKs (spec 6.3.3). The key argument
 // index and the value type come from each SDK's call table in the spec.
 var vendorSDKs = []sdkSpec{
 	{
-		sdk:    "openfeature",
-		marker: "openfeature",
+		sdk:   "openfeature",
+		paths: []string{"github.com/open-feature/go-sdk/openfeature"},
 		calls: []sdkCall{
 			{method: "BooleanValue", keyIdx: 1, typ: "boolean"},
 			{method: "StringValue", keyIdx: 1, typ: "string"},
@@ -49,8 +49,8 @@ var vendorSDKs = []sdkSpec{
 		},
 	},
 	{
-		sdk:    "launchdarkly",
-		marker: "launchdarkly",
+		sdk:   "launchdarkly",
+		paths: []string{"github.com/launchdarkly/go-server-sdk/v6", "github.com/launchdarkly/go-server-sdk/v7"},
 		calls: []sdkCall{
 			{method: "BoolVariation", keyIdx: 0, typ: "boolean"},
 			{method: "IntVariation", keyIdx: 0, typ: "int"},
@@ -65,9 +65,9 @@ var vendorSDKs = []sdkSpec{
 		},
 	},
 	{
-		sdk:    "unleash",
-		marker: "unleash",
-		calls:  []sdkCall{{method: "IsEnabled", keyIdx: 0, typ: "boolean"}},
+		sdk:   "unleash",
+		paths: []string{"github.com/Unleash/unleash-go-sdk/v5", "github.com/Unleash/unleash-go-sdk/v6"},
+		calls: []sdkCall{{method: "IsEnabled", keyIdx: 0, typ: "boolean"}},
 	},
 }
 
@@ -106,7 +106,7 @@ func flagUses(dir string, mod *load.Module, skip func(f load.File) bool) []FlagU
 		}
 		imports := importNames(f.File)
 		for _, spec := range vendorSDKs {
-			if !fileImports(imports, spec.marker) {
+			if !fileImports(imports, spec.paths) {
 				continue
 			}
 			for _, site := range callSites(*f, spec.calls) {
@@ -264,13 +264,14 @@ func importNames(f *ast.File) map[string]string {
 	return out
 }
 
-// fileImports reports whether f imports a path containing marker, ignoring
-// case.
-func fileImports(imports map[string]string, marker string) bool {
-	m := strings.ToLower(marker)
+// fileImports reports whether f imports one of the SDK's exact import paths
+// (spec 6.3.3); a path that only contains the SDK's name does not count.
+func fileImports(imports map[string]string, paths []string) bool {
 	for path := range imports {
-		if strings.Contains(strings.ToLower(path), m) {
-			return true
+		for _, p := range paths {
+			if path == p {
+				return true
+			}
 		}
 	}
 	return false

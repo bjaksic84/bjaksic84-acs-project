@@ -94,6 +94,41 @@ func keyText(e ast.Expr) string {
 	return ""
 }
 
+// TestFileImports checks, for each SDK, that the exact import paths from
+// 6.3.3 are detected and a path that only contains the SDK's name isn't.
+func TestFileImports(t *testing.T) {
+	tests := []struct {
+		name    string
+		paths   []string
+		imports map[string]string
+		want    bool
+	}{
+		{"openfeature exact", vendorSDKs[0].paths,
+			map[string]string{"github.com/open-feature/go-sdk/openfeature": "openfeature"}, true},
+		{"openfeature app's own package", vendorSDKs[0].paths,
+			map[string]string{"example.com/demo/internal/openfeature": "openfeature"}, false},
+		{"launchdarkly v6 exact", vendorSDKs[1].paths,
+			map[string]string{"github.com/launchdarkly/go-server-sdk/v6": "ld"}, true},
+		{"launchdarkly v7 exact", vendorSDKs[1].paths,
+			map[string]string{"github.com/launchdarkly/go-server-sdk/v7": "ld"}, true},
+		{"launchdarkly name-only v5", vendorSDKs[1].paths,
+			map[string]string{"gopkg.in/launchdarkly/go-server-sdk.v5": "ld"}, false},
+		{"unleash v5 exact", vendorSDKs[2].paths,
+			map[string]string{"github.com/Unleash/unleash-go-sdk/v5": "unleash"}, true},
+		{"unleash v6 exact", vendorSDKs[2].paths,
+			map[string]string{"github.com/Unleash/unleash-go-sdk/v6": "unleash"}, true},
+		{"unleash name-only client", vendorSDKs[2].paths,
+			map[string]string{"github.com/Unleash/unleash-client-go/v4": "unleash"}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := fileImports(tc.imports, tc.paths); got != tc.want {
+				t.Errorf("fileImports(%v) = %v, want %v", tc.imports, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestImportNames(t *testing.T) {
 	src := `package app
 
