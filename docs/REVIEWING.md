@@ -155,3 +155,18 @@ there as `wip(...)`, push, and send the chat (D-053).
 - The acceptance scripts use `jsonmatch` (a subset match), so a field or list they leave out is
   unchecked: probe what the want files omit.
 
+
+## What tier 2's planning found (D-065, D-066)
+
+- A script's grep of a fake's log must match the fake's own encoding: `fakegithub` and `fakellm`
+  write each request as JSON with sorted keys and always an `authorization` key, so two keys a
+  pattern puts side by side may have it between them (INT-068). Probe a doubtful grep with the
+  fake itself: a scratch test in `tests/internal/script` that calls `startFakeGitHub`.
+- Glas's own tests check its `docs/LICENSES.md` against `go.mod`, so `apply` on Glas needs
+  go-sdk's row first (INT-069), and the demo branch too (U15).
+- From S19 on, `make score` counts the two `e2e-glas` scripts only with `FLAGWIRE_GLAS_DIR` set
+  (a Glas checkout at `v0.1.0`, under `/tmp` so the agent may read it); without it they are
+  skipped, which the ratchet doesn't check.
+- Tier 2's cards are written; a defect a review finds goes to the next card that touches the same
+  code, at most two a card (D-053), and a card that runs past the stop rule goes on in a second
+  session of the same card.
