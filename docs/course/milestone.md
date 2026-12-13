@@ -1,7 +1,8 @@
 # Sprint 1 milestone (self-submitted on Moodle by Sun 13 Dec)
 
 **flagwire**, Agentic Computer Science, UL FRI 2026/27. Bojan Jakšić.
-Repository: https://github.com/bjaksic84/bjaksic84-acs-project
+
+Repository: <https://github.com/bjaksic84/bjaksic84-acs-project>
 
 flagwire is a Go command-line tool that puts an existing app's routes and `FEATURE_X` switches
 behind OpenFeature flags. Its code is written by a local model, Qwen3.8 27B quantised to about 3
@@ -31,11 +32,18 @@ Sprint 1's goal was tier 1 (`init`, `scan`, `propose`, `apply` with verification
 
 The score after each session (locked tests passing, of 56):
 
-| Session | S0 | S1 | S2 | S3 | S4 | S5 | S6 | S7-1 | S7a | S7b | S7c | S7d | S7e | S7f | S7g | S8 | S9a | S9b | S10-1 | S10-2 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Date | 30 Nov | 1 Dec | 1 Dec | 5 Dec | 6 Dec | 6 Dec | 7 Dec | 7 Dec | 8 Dec | 8 Dec | 8 Dec | 8 Dec | 9 Dec | 9 Dec | 9 Dec | 10 Dec | 10 Dec | 11 Dec | 12 Dec | 12 Dec |
-| Minutes | 79 | 35 | 234 | 147 | 59 | 28 | 34 | 283 | 37 | 84 | 48 | 224 | 31 | 43 | 84 | 49 | 103 | 185 | 17 | 26 |
-| Score | 3 | 6 | 9 | 12 | 15 | 18 | 18 | 18 | 19 | 19 | 19 | 19 | 20 | 23 | 24 | 26 | 26 | 29 | 29 | 31 |
+| Session | Date | Minutes | Score | | Session | Date | Minutes | Score |
+|---|---|---|---|---|---|---|---|---|
+| S0 | 30 Nov | 79 | 3 | | S7c | 8 Dec | 48 | 19 |
+| S1 | 1 Dec | 35 | 6 | | S7d | 8 Dec | 224 | 19 |
+| S2 | 1 Dec | 234 | 9 | | S7e | 9 Dec | 31 | 20 |
+| S3 | 5 Dec | 147 | 12 | | S7f | 9 Dec | 43 | 23 |
+| S4 | 6 Dec | 59 | 15 | | S7g | 9 Dec | 84 | 24 |
+| S5 | 6 Dec | 28 | 18 | | S8 | 10 Dec | 49 | 26 |
+| S6 | 7 Dec | 34 | 18 | | S9a | 10 Dec | 103 | 26 |
+| S7-1 | 7 Dec | 283 | 18 | | S9b | 11 Dec | 185 | 29 |
+| S7a | 8 Dec | 37 | 19 | | S10-1 | 12 Dec | 17 | 29 |
+| S7b | 8 Dec | 84 | 19 | | S10-2 | 12 Dec | 26 | 31 |
 
 S6, S7b, S7c and S9a had no acceptance test of their own (unit tests against golden files); S7d
 and S7-1 were stopped (below).
