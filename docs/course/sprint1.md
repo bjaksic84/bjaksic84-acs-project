@@ -71,7 +71,7 @@ The score after each session (of 56):
 - **By failure:** `context` 22, `spec-miss` 14, `loop` 13, `logic` 7, `env` 7, `tooling` 3, none 1.
   The model's commonest trouble was losing track of what it had read after a checkpoint, not
   writing wrong Go.
-- **When:** 22 during a session, 45 between sessions. The 40 `locked` changes are the reviewing
+- **When:** 16 during a session, 51 between sessions. The 40 `locked` changes are the reviewing
   model teaching the set-up: the agent's instructions, the harness, the cards, the spec (and once
   a wrong test).
 - **Who wrote `src/`:** the local model wrote 56 of the 63 commits that change it (89%, against

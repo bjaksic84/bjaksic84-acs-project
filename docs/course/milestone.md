@@ -65,7 +65,7 @@ them reasoning) at a median 27.6 tokens a second, 3,759 tool calls, no money. Tw
 | Owner | `correct`, `scope` | 2, 2 |
 
 By the failure they answered: `context` 22, `spec-miss` 14, `loop` 13, `logic` 7, `env` 7,
-`tooling` 3, other 1. 22 happened during a session, 45 between sessions.
+`tooling` 3, other 1. 16 happened during a session, 51 between sessions.
 
 The local model wrote 56 of the 63 commits that change `src/` (89%); the reviewing model's six
 fixes added 1,875 of the 13,342 lines added to `src/` (14%).
