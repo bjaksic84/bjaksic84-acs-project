@@ -54,7 +54,7 @@ The score after each session (of 56):
 | Agent time | 1,830 minutes (30.5 hours) | 17 to 283 minutes, median 54 |
 | Generated tokens | 2.27 million, 67% of them reasoning | |
 | Prompt tokens processed | 103 million (the whole context is re-sent at every step) | |
-| Generation speed | median 27.6 tok/s, falling in a straight line from about 30 at 15K of context to 26 at 48K | |
+| Generation speed | 27.7 tok/s, the median of the sessions' medians, falling in a straight line from about 30 at 15K of context to 26 at 48K | |
 | Tool calls | 3,759 | 56 to 501 |
 | Checkpoints (compactions) | 129, one every 11 to 29 minutes | |
 | Money | none: local model | |
@@ -111,8 +111,8 @@ into a session 12 times in the first 8 sessions and the 3 discarded starts, and 
 sessions after these rules came in (S7a on).
 
 **Slices sized by what one stretch holds.** The four sessions whose card was sized by the feature
-(S2, S7-1, S7d, S9b) took 926 of the 1,830 minutes (51%), got 5 of the 6 unstick or correct
-messages typed into the 20 sessions, and made 6 tests pass. The other 16 ran 17 to 147 minutes
+(S2, S7-1, S7d, S9b) took 926 of the 1,830 minutes (51%), needed 5 of the 6 times the owner had
+to stop or correct the agent in the 20 sessions, and made 6 tests pass. The other 16 ran 17 to 147 minutes
 (median 45) and made 25 pass. `apply` as one card (S7-1) ran 4 h 43 min: the model designed a
 984-line file in its reasoning, wrote it in one call and never built it, and seven checkpoints in
 a row began the same step again (D-047). Split into seven cards, six took 31 to 84 minutes; the

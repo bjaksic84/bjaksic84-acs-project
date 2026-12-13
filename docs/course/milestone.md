@@ -49,7 +49,7 @@ S6, S7b, S7c and S9a had no acceptance test of their own (unit tests against gol
 and S7-1 were stopped (below).
 
 **What it cost:** 20 sessions, 30.5 hours of agent time, 2.27 million generated tokens (67% of
-them reasoning) at a median 27.6 tokens a second, 3,759 tool calls, no money. Two more S3 starts
+them reasoning) at a median of 27.7 tokens a second (the sessions' medians), 3,759 tool calls, no money. Two more S3 starts
 (about 3 hours each, no code) were discarded before the set-up below was right.
 
 ## The interventions so far
@@ -92,8 +92,8 @@ measured failure.
    times in the first 8 sessions and the 3 discarded starts, and 4 times in the 12 sessions since
    these rules came in (S7a on).
 3. **Slices sized by what one stretch holds, not by what the feature needs.** The four sessions
-   sized by the feature (S2, S7-1, S7d, S9b) took 926 of the 1,830 minutes (51%), got 5 of the 6
-   unstick or correct messages, and made 6 tests pass. The other 16 ran 17 to 147 minutes (median
+   sized by the feature (S2, S7-1, S7d, S9b) took 926 of the 1,830 minutes (51%), needed 5 of the 6
+   times the owner had to stop or correct the agent, and made 6 tests pass. The other 16 ran 17 to 147 minutes (median
    45), and made 25 pass. `apply` was one card that ran almost five hours without building its
    code; split into seven, six of them took 31 to 84 minutes each, and the one still sized by its
    contents (S7d) ran almost four hours and was stopped.
