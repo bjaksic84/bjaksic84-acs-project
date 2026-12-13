@@ -13,7 +13,9 @@ stdout '^logged in to github as octo-tester$'
 ! stderr gho_devicetoken
 jsonmatch $FLAGWIRE_CONFIG_DIR/credentials.json want-creds.json
 
-grep '"accept":"application/json","body":\{"client_id":"test-client-id","scope":"repo"\},"method":"POST","path":"/login/device/code"' $FAKEGITHUB_LOG
+# the fake logs each request as JSON with sorted keys, so an empty authorization sits between
+# accept and body (INT-068)
+grep '"accept":"application/json","authorization":"","body":\{"client_id":"test-client-id","scope":"repo"\},"method":"POST","path":"/login/device/code"' $FAKEGITHUB_LOG
 grep '"grant_type":"urn:ietf:params:oauth:grant-type:device_code"' $FAKEGITHUB_LOG
 grep '"device_code":"dc-123"' $FAKEGITHUB_LOG
 

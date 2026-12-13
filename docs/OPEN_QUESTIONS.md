@@ -5,18 +5,68 @@ to "Answered" with the date and where the answer is recorded.
 
 ## Open
 
-**Q1. Docker Compose or Kubernetes for the flagd demo on Glas?** (owner) `deploy snippet` supports
-both. Compose is simpler to show live; Kubernetes (k3d) shows the ConfigMap path. Blocks: S19 and
-the demo script (UX tests U13 to U15).
-
 **Q4. The GitHub OAuth app for the device flow.** (owner) `auth login github` needs an OAuth app
 with device flow enabled; its client id goes in `DECISIONS.md` and becomes the default. Tests use
-a fake GitHub, so this blocks only the real UX test (U11) and the demo.
-
-**Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.** (anyone, from the registry) Glas pins
-images by digest. Blocks: the Glas deploy (S19).
+a fake GitHub, so this blocks only the real UX test (U11) and the demo. 2026-12-13: the owner
+creates the app (GitHub, Settings, Developer settings, OAuth Apps, New, "Enable Device Flow") and
+pastes its client id, which is public; it goes into D-065 and S14's card before S14 starts.
+Until then spec 7.4's "no GitHub OAuth client id" error stands in for the default (Q31).
 
 ## Answered
+
+**Q1. Docker Compose or Kubernetes for the flagd demo on Glas?** flagd in Docker beside Glas's
+`make run`, as UX test U13 does: `docker run` of the pinned image with `flags.flagd.json` mounted,
+Glas on the host with `FLAGWIRE_PROVIDER=ofrep`; the Compose snippet is shown, and U14
+(Kubernetes) is optional, not part of the demo (2026-12-13, the owner's choice, the reviewing
+model's lean: a change reaches flagd in seconds, a ConfigMap's in up to a minute). D-065.
+
+**Q5. The digest of `ghcr.io/open-feature/flagd:v0.18.2`.**
+`sha256:a1b6de22ef4f8a4f10af2f9d0009ccef946d707d4211db342f0f2422778b764a`, from
+`docker buildx imagetools inspect` on the owner's Mac (2026-12-13). Spec section 10 and UX test
+U15 name it; Glas's demo passes it with `--image`. D-065.
+
+**Q23 to Q34: tier 2's gaps, found while planning tier 2 (2026-12-13).** Each answer is the
+reviewing model's lean, accepted by the owner; the spec says so now. D-065, INT-070.
+
+- **Q23. What trailers does `provider add`'s commit carry, and which commits does `pr` read?**
+  `Verified:` and `Generated-by:`, no `Flags:`; `pr`'s flagwire commits need both `Generated-by:`
+  and `Flags:`, so a pull request after `provider add` is still titled after the newest gating or
+  adopting commit (7.5, 7.6).
+- **Q24. Where does `sync flagd` say it skipped a flag that isn't boolean?** On stderr,
+  `flagwire: warning: <key> is not a boolean flag; skipped` (7.7). `flagd/basic-sync` forbids it on
+  stdout.
+- **Q25. What happens to a flag that is already in the flagd file?** Its whole entry is kept as it
+  is (its `defaultVariant`, any targeting), and so is every top-level key besides `flags`; only
+  missing manifest flags are added, in the standard shape, and flags not in the manifest removed
+  (7.7). The literal reading kept only `defaultVariant`.
+- **Q26. How does `status` show the flagd field?** The plain line ends `  flagd <value>`; the value
+  is the flag's `defaultVariant` as written, or `missing`; a flagd file that isn't valid JSON is
+  exit 1 (6.8).
+- **Q27. What does `pr` do when neither `<remote>/<base>` nor `<base>` exists, and what does it
+  print for a dirty tree or no repository?** Every commit reachable from `HEAD` (the standard
+  script's `--base develop` needs it); `flagwire: working tree has uncommitted changes; commit or
+  stash them`; `flagwire: no remote "<remote>"; pass --repo OWNER/NAME`, or that the remote's URL
+  isn't a GitHub repository (7.5).
+- **Q28. What does `apply` do with a gin candidate, and which gate does chi's `Handle` get?**
+  Refuses it before any change, exit 1, `flagwire: <id> is a gin route; gating gin routes isn't
+  supported yet`; chi's `Handle` takes an `http.Handler`, so `Gate` (7.2).
+- **Q29. Where does `deploy snippet --file` show the path?** In the Compose snippet's first comment
+  line and volume source; the path inside the container and the ConfigMap's key stay
+  `flags.flagd.json` (7.8).
+- **Q30. What does `toggle` print when the file is missing, and do `sync`, `toggle` and `deploy`
+  need `init`?** `flagwire: <path> does not exist; run flagwire sync flagd`, as `deploy` says; all
+  three need `init` (exit 4), since they read `flagd_file` (7.7).
+- **Q31. `auth logout` when not logged in; the device flow without a client id; an expired code?**
+  `logged out of github`, exit 0; exit 1 with `flagwire: no GitHub OAuth client id; set
+  FLAGWIRE_GITHUB_CLIENT_ID, or use --token-stdin or --with-gh`; exit 1 once `expires_in` passes
+  (7.4).
+- **Q32. How long does `propose` wait for the model, and what does a retry send?** At most 5
+  minutes a request, a timeout counting as unreachable; a retry sends the model's own reply as an
+  assistant message, then the problems (7.3).
+- **Q33. What does `provider add ofrep` print?** `added provider ofrep`, then `apply`'s
+  `generated`, `verified` and `committed` lines (7.6).
+- **Q34. What is the `target` of a `go` statement whose callee isn't a named function?** The called
+  expression as `go/types.ExprString` prints it, with `anonymous` false (7.1).
 
 **Q22. What does `status` print for a flag that isn't boolean?** Its default as JSON on the plain
 line (`default "blue"`, `default 3`), `on` or `off` for a boolean; in `--json`, `default` is the

@@ -586,7 +586,11 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
 - `flags`: every manifest flag, sorted by key; `env` is the provider variable (section 8.2).
 - `unused`: manifest keys no code checks. `undeclared`: keys the code checks that the manifest
   lacks. Both sorted.
-- From tier 2, each flag also has `"flagd": "on" | "off" | "missing"` when the flagd file exists.
+- From tier 2, each flag also has `"flagd": "on" | "off" | "missing"` when the flagd file
+  (`flagd_file`, 5.1) exists: the flag's `defaultVariant` in that file, as written (`on` or `off`
+  in the files flagwire writes), or `missing`. Without `--json` the flag's line then ends
+  `  flagd <value>`. A flagd file that isn't valid JSON is a runtime failure (exit 1:
+  `flagwire: <path>: <the parser's message>`).
 - `default` is the manifest's `defaultValue` as it is; a flag in `flags.json` may be of any type
   (5.2). `uses` are the flag's `flagwire` and `openfeature` uses, with `file` and `line` only,
   sorted by file, then line.
@@ -607,7 +611,9 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
  "anonymous": false, "file": "cmd/worker/main.go", "line": 18, "func": "main.main"}
 ```
 
-- `target` names the called function in the `func` format of 6.3.
+- `target` names the called function in the `func` format of 6.3. When the call isn't of a
+  named function or method (a function value, as in `go handler(x)` with `handler` a variable),
+  `target` is the called expression as `go/types.ExprString` prints it, and `anonymous` is false.
 - An anonymous `go func() {...}()` has `"anonymous": true`, target `<enclosing func>.func<N>` with
   `N` counting anonymous `go` statements in that function from 1, and the same in its id.
 - The same target started in two places gets `#2` as routes do.
@@ -628,8 +634,10 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
 - A call matched here is reported once, with `via` `chi` or `gin`, never also as a registrar
   (chi's `Get` has a registrar's signature when the module type-checks).
 
-`apply` gates chi routes like `net/http` ones (`h` is an `http.HandlerFunc`, so `GateFunc`). Gin
-gating is tier 3.
+`apply` gates chi routes like `net/http` ones: `Get` ... `Trace` and `HandleFunc` take an
+`http.HandlerFunc`, so `GateFunc`; `Handle` takes an `http.Handler`, so `Gate`. Gin gating is
+tier 3: `apply` refuses a gin candidate before any change (exit 1:
+`flagwire: <id> is a gin route; gating gin routes isn't supported yet`).
 
 ### 7.3 `propose` with a model
 
@@ -651,11 +659,14 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   which local models often add. It is **valid** when
   every key matches `^[a-z][a-z0-9-]{0,40}$` and is unique, every id it names is in the scan, no id
   is in two features, and every feature names at least one id.
-- When it's invalid, flagwire asks again, adding a user message that lists each problem on its own
-  line (for example `unknown candidate "route:GET /nope"`). At most 3 requests in all.
+- When it's invalid, flagwire asks again with the conversation so far: the model's reply as an
+  assistant message, then a user message that lists each problem on its own line (for example
+  `unknown candidate "route:GET /nope"`). At most 3 requests in all.
 - After 3 invalid replies it uses the heuristic, prints
   `flagwire: warning: the model's proposals were invalid 3 times; using the heuristic`, and exits 0
   with `source` `heuristic`.
+- Each request waits at most 5 minutes (a local model thinks before it answers); a request that
+  times out counts as one that can't reach the model.
 - If the model can't be reached, or answers with an HTTP error, flagwire exits 1 with
   `flagwire: cannot reach the model at <base_url>: <reason>; run with --no-llm to use the heuristic`.
 - With a valid reply, `source` is `llm` and `model` is the model name. Descriptions come from the
@@ -668,14 +679,17 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
 
 - **Endpoints**: API `FLAGWIRE_GITHUB_API_URL` (default `https://api.github.com`), OAuth
   `FLAGWIRE_GITHUB_OAUTH_URL` (default `https://github.com`), OAuth app client id
-  `FLAGWIRE_GITHUB_CLIENT_ID` (default: the id in `docs/DECISIONS.md`).
+  `FLAGWIRE_GITHUB_CLIENT_ID` (default: the id in `docs/DECISIONS.md`, Q4). With neither, the
+  device flow exits 1: `flagwire: no GitHub OAuth client id; set FLAGWIRE_GITHUB_CLIENT_ID, or use
+  --token-stdin or --with-gh`.
 - **Device flow** (default): POST `<oauth>/login/device/code` (form `client_id`, `scope=repo`,
   header `Accept: application/json`), print `First copy your one-time code: <user_code>` and
   `Then open <verification_uri>`, and poll POST `<oauth>/login/oauth/access_token` (form
   `client_id`, `device_code`, `grant_type=urn:ietf:params:oauth:grant-type:device_code`, same
   header) every `interval` seconds. GitHub answers HTTP 200 with an `error` field while waiting:
   `authorization_pending` means keep polling, `slow_down` means add 5 seconds,
-  `expired_token` and `access_denied` end with exit 1.
+  `expired_token` and `access_denied` end with exit 1, and so does reaching `expires_in`
+  seconds without a token.
 - `--token-stdin` reads the token from the first line of stdin. `--with-gh` takes the output of
   `gh auth token`.
 - Every login checks the token with GET `<api>/user`. A 401 exits 1 with
@@ -686,25 +700,31 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
 - `FLAGWIRE_GITHUB_TOKEN`, when set, is used instead of the stored token everywhere.
 - `auth status` reads storage only: `github: logged in as <login>`, `github: not logged in`, or
   `github: using FLAGWIRE_GITHUB_TOKEN`.
-- `auth logout github` deletes the stored token: `logged out of github`.
+- `auth logout github` deletes the stored token: `logged out of github`, also when none is
+  stored (exit 0).
 
 ### 7.5 `pr`
 
 `flagwire pr [--dir DIR] [--remote NAME] [--repo OWNER/NAME] [--base BRANCH] [--draft]`
 
-- Preconditions (exit 1 each): a token (`flagwire: not logged in to github; run flagwire auth login github`);
-  the current branch starts with `flagwire/` (`flagwire: not on a flagwire branch`); a clean tree.
+- Preconditions (exit 1 each), in this order: a token
+  (`flagwire: not logged in to github; run flagwire auth login github`); the current branch starts
+  with `flagwire/` (`flagwire: not on a flagwire branch`); a clean tree, untracked files included,
+  outside `.flagwire/` (`flagwire: working tree has uncommitted changes; commit or stash them`).
 - `--remote` defaults to `origin`. `--repo` defaults to the owner and name parsed from the remote's
   fetch URL (`https://github.com/OWNER/NAME(.git)` or `git@github.com:OWNER/NAME(.git)`); without
-  either, exit 1. `--base` defaults to the repository's `default_branch` (GET `<api>/repos/OWNER/NAME`),
-  else `main`.
+  either, exit 1: `flagwire: no remote "<remote>"; pass --repo OWNER/NAME`, or, when the fetch URL
+  is neither shape, `flagwire: remote "<remote>" (<url>) is not a GitHub repository; pass --repo
+  OWNER/NAME`. `--base` defaults to the repository's `default_branch` (GET
+  `<api>/repos/OWNER/NAME`, only when `--base` isn't given), else `main`.
 - Pushes with `git push -u <remote> <branch>`, then POST `<api>/repos/OWNER/NAME/pulls` with
   `title`, `head` (the branch), `base`, `body`, `draft`.
 - The branch's commits are those of `git log <base>..HEAD`, with `<remote>/<base>` when that ref
-  exists and the local `<base>` otherwise. Its *flagwire commits* are those with a
-  `Generated-by: flagwire <version>` trailer. The title is the subject of the newest one. The flags
-  are the union of their `Flags:` trailers; the sites come from a scan (`flagwire` uses of those
-  keys).
+  exists and the local `<base>` otherwise; when neither exists, every commit reachable from `HEAD`.
+  Its *flagwire commits* are those with both a `Generated-by: flagwire <version>` and a `Flags:`
+  trailer (so `provider add`'s commit, 7.6, isn't one). The title is the subject of the newest one.
+  The flags are the union of their `Flags:` trailers; the sites come from a scan (`flagwire` uses
+  of those keys).
 - The body is exactly this text, with a final newline. The table has one row per flag and the
   Sites list one line per flag, both sorted by key; `Default` is the manifest's `defaultValue` as
   `on` or `off`; `Sites` counts the flag's uses; the example variable in "Switching a flag" is the
@@ -740,14 +760,18 @@ Generated by flagwire dev.
 - `add ofrep` appends `ofrep` to `providers`, regenerates the flags package (adding
   `setup_ofrep.go`), adds the dependency, verifies and commits as `apply` does, with subject
   `feat(flags): add the ofrep flag provider` on the current branch, or `flagwire/provider-ofrep`.
-  Prints `added provider ofrep`. If it's already there: `provider ofrep is already enabled`, exit 0.
+  The commit has `apply`'s `Verified:` and `Generated-by:` trailers and no `Flags:` line: it gates
+  no flag, and `pr` leaves it out (7.5). Prints `added provider ofrep`, then the `generated`,
+  `verified` and `committed` lines as `apply` prints them. If it's already there:
+  `provider ofrep is already enabled`, exit 0.
 - `list` prints one line per provider: `env`, `ofrep`.
 
 ### 7.7 `sync flagd` and `toggle`
 
 `flagwire sync flagd [--file PATH] [--dry-run]`
 
-Writes the flagd flag file (default `flagd_file`) from the manifest:
+`sync flagd`, `toggle` and `deploy snippet` (7.8) need `init` (exit 4), since they read
+`flagd_file`. Writes the flagd flag file (default `flagd_file`) from the manifest:
 
 ```json
 {
@@ -760,9 +784,12 @@ Writes the flagd flag file (default `flagd_file`) from the manifest:
 
 - The file is written like the manifest: two-space indentation, keys sorted (so each flag reads
   `defaultVariant`, `state`, `variants`), and a final newline.
-- Boolean manifest flags only; others are skipped with a note.
+- Boolean manifest flags only; each other one is skipped with
+  `flagwire: warning: <key> is not a boolean flag; skipped` on stderr.
 - A new flag's `defaultVariant` is `on` if its `defaultValue` is true, else `off`. A flag already in
-  the file keeps its `defaultVariant` (so toggles survive). Flags not in the manifest are removed.
+  the file is kept as it is, its whole entry (so toggles and any targeting survive), and so is
+  every top-level key besides `flags` (such as `$evaluators`). Flags not in the manifest are
+  removed.
 - Prints one line per flag, `added admin (on)`, `kept reports (off)`, `removed old-flag`, then
   `wrote <path>`. `--dry-run` prints the same lines with `would add`, `would keep`, `would remove`
   and writes nothing.
@@ -771,7 +798,8 @@ Writes the flagd flag file (default `flagd_file`) from the manifest:
 
 - Sets the flag's `defaultVariant` and prints `<key>: <on|off> in <path>`.
 - Unknown key: exit 1, `flagwire: flag "<key>" is not in <path>; run flagwire sync flagd`.
-  Missing file: exit 1, same advice. A value other than `on`/`off`: exit 2.
+  Missing file: exit 1, `flagwire: <path> does not exist; run flagwire sync flagd`. A value other
+  than `on`/`off`: exit 2.
 - **The file is rewritten in place** (truncate and write, same inode), never replaced by rename:
   Docker Compose bind-mounts single files, and a renamed file would not reach the container.
 - With `--k8s-configmap NAME`, it then runs
@@ -785,7 +813,9 @@ Writes the flagd flag file (default `flagd_file`) from the manifest:
 
 Prints configuration to run flagd beside the app. `--app` defaults to `app`, `--image` to
 `ghcr.io/open-feature/flagd:v0.18.2`, `--file` to `flagd_file` (printed as `./<file>` in the
-Compose volume). The exact text is in `tests/golden/deploy/` and is part of this spec. Compose
+Compose volume). In the Compose snippet the file's path also names it in the first comment line;
+in the Kubernetes snippet it is only where the content comes from. The path inside the container
+(`/etc/flagd/flags.flagd.json`) and the ConfigMap's key (`flags.flagd.json`) don't change. The exact text is in `tests/golden/deploy/` and is part of this spec. Compose
 mounts the file and points the app at `http://flagd:8016`. Kubernetes adds a ConfigMap
 `<app>-flags` holding the file's current content (each line indented four spaces), a flagd
 sidecar, and points the app at `http://localhost:8016`; it needs the file (else exit 1,
@@ -1044,7 +1074,7 @@ avoid map order, write JSON with sorted keys, and keep timestamps out of files f
 | Go toolchain | 1.27 (the same as Glas) |
 | OpenFeature Go SDK | `github.com/open-feature/go-sdk` v1.20.0 |
 | OFREP provider | `github.com/open-feature/go-sdk-contrib/providers/ofrep` v0.1.7 |
-| flagd image | `ghcr.io/open-feature/flagd:v0.18.2` |
+| flagd image | `ghcr.io/open-feature/flagd:v0.18.2`; by digest (Glas, Q5): `ghcr.io/open-feature/flagd@sha256:a1b6de22ef4f8a4f10af2f9d0009ccef946d707d4211db342f0f2422778b764a` |
 | Manifest schema | OpenFeature CLI `schema/v0/flag-manifest.json` |
 | flagd schema | `https://flagd.dev/schema/v0/flags.json` |
 

@@ -1499,3 +1499,51 @@ to S17, the tier 2 card that changes `status` next (its `flagd` field), each wit
 What worked: the card named the functions to reuse and the traps from earlier slices (a fresh scan,
 raw `defaultValue`, `[]`, `--check` with `--json`), and the agent used each one; the only misses are
 where it departed from the card. Tier 2's cards should carry the same kind of notes.
+
+## D-065 Tier 2's questions answered; two locked scripts that couldn't pass are fixed (2026-12-13)
+
+Planning tier 2, the reviewing model read every tier 2 script, fixture and golden file against the
+spec, and Glas at `v0.1.0`. Two scripts could not pass whatever flagwire did, as S9b's advanced
+script couldn't (D-062):
+
+- `auth/standard-device-flow` greps the fake GitHub's log for
+  `"accept":"application/json","body":{...}`. The fake writes each request as a JSON object with
+  sorted keys and always an `authorization` key, empty for the device-code request, so `accept`
+  is never next to `body`. Checked with the fake itself (`startFakeGitHub`, a scratch test sending
+  the form 7.4 describes): the old pattern never matches, the new one does. The pattern now has
+  `"authorization":"",` between them (INT-068).
+- `e2e-glas/advanced-apply-admin` expects `apply admin` to pass Glas's own tests. Glas's
+  `docs_test.go` (`TestModulesHaveLicenceEntries`) fails for any direct requirement in `go.mod`
+  without a row in its `docs/LICENSES.md`, so once step 6 adds go-sdk, `go test ./...` fails and
+  `apply` rolls back with exit 3. D-017 had foreseen the row for the real pull request. The script
+  now adds it (Apache-2.0, `In use`) after the last Go modules row and commits it before `apply`,
+  checked against Glas's own `licenceProblem` rules. go-sdk v1.20.0's non-test packages
+  (`openfeature`, its `internal`, `memprovider`) import only the standard library, so no other row
+  is needed; the `*_mock.go` files that import `go.uber.org/mock` build only with the `testtools`
+  tag (INT-069). The real demo branch needs the same row (UX test U15).
+
+The owner's answers (OPEN_QUESTIONS.md):
+
+- **Q1:** flagd in Docker beside Glas's `make run`, as U13 does; Kubernetes (U14) is optional.
+- **Q4:** the owner creates the OAuth app and pastes its client id; it goes here, as the default
+  of 7.4, before S14. Until then 7.4's error for a missing client id stands in.
+- **Q5:** `ghcr.io/open-feature/flagd@sha256:a1b6de22ef4f8a4f10af2f9d0009ccef946d707d4211db342f0f2422778b764a`,
+  from `docker buildx imagetools inspect` on the owner's Mac; spec section 10 names it. (v0.19.0
+  exists too; the pin stays v0.18.2.)
+- **Q23 to Q34**, twelve gaps found in the planning, each answered as the reviewing model leaned:
+  `provider add`'s commit has no `Flags:` and `pr` counts only commits with `Generated-by:` and
+  `Flags:` (so the demo's pull request is titled after `apply admin`); `sync flagd` warns on stderr
+  for a non-boolean flag and keeps an existing flag's whole entry; `status` shows the flagd field
+  on its plain line; `pr` falls back to every commit from `HEAD` when the base ref is nowhere, and
+  has messages for a dirty tree and a missing remote; `apply` refuses gin routes, and chi's
+  `Handle` gets `Gate`; where `deploy --file` shows; `toggle`'s missing-file message; `auth
+  logout` always succeeds; `propose` waits 5 minutes a request and resends the model's reply with
+  the problems; `provider add`'s output; a `go` statement on a function value. 5.1 to 7.8 say so
+  (INT-070).
+
+Also checked: chi v5.5.0 (the `chiapp` fixture's requirement), go-sdk v1.20.0, ofrep v0.1.7,
+flagd v0.18.2 and go-keyring v0.2.8 exist as tags; `scan-jobs`, `apply-jobs`, `routers`, `pr`,
+`flagd`, `deploy`, `provider` and `propose-llm` match the spec as it now reads, every
+`$FAKEGITHUB_LOG` and `$FAKELLM_LOG` grep against the fakes' key order included. The scripts lint
+(`TestScripts`) and the runner's own tests pass on a scratch copy.
+
