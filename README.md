@@ -13,7 +13,11 @@ Qwen3.8 27B, quantised to about 3 bits, on one consumer GPU, through OpenCode. B
 existed, a stronger model (Claude Opus 5.5) wrote the specification and a locked acceptance
 suite that defines "done" and measures progress. Every human or Opus intervention is logged.
 
-Status: **seed pack only, no flagwire code yet.** See [`docs/STATUS.md`](docs/STATUS.md).
+Status (13 Dec 2026): **tier 1 is done: 31 of 31 tier 1 tests pass, 31 of 56 in all.** `init`,
+`scan`, `propose --no-llm`, `apply` (with verification and rollback), `adopt` and `status` work;
+tier 2 (flagd, the OFREP provider, deploy snippets, pull requests, the model-backed `propose`,
+jobs, chi and gin, the Glas demo) is Sprint 2's, to 3 Jan. Where the work is now:
+[`docs/STATUS.md`](docs/STATUS.md); Sprint 1 in numbers: [`docs/course/sprint1.md`](docs/course/sprint1.md).
 
 ## Goals
 
@@ -41,8 +45,8 @@ Each goal is checkable from this repository.
 
 ## The agentic stack
 
-Every pinned version is in [`docs/STACK.md`](docs/STACK.md); TBD fields are filled at set-up,
-before the first coding session.
+Every pinned version, and every change to one with its date and reason, is in
+[`docs/STACK.md`](docs/STACK.md).
 
 | Tool | Model (pinned) | What it does |
 |---|---|---|
@@ -60,7 +64,7 @@ Needs Go 1.27, git, and (for some features) Docker and the GitHub CLI.
 ```sh
 git clone https://github.com/bjaksic84/bjaksic84-acs-project.git
 cd bjaksic84-acs-project
-make build                       # bin/flagwire (once src/ exists)
+make build                       # bin/flagwire
 export PATH="$PWD/bin:$PATH"
 ```
 
@@ -109,7 +113,7 @@ The acceptance suite, its format and its rules: [`tests/README.md`](tests/README
 | `docs/STACK.md`, `docs/EXPERIMENT.md`, `docs/INTERVENTIONS.md`, `docs/AI-USE.md` | the experiment's record |
 | `docs/sessions/`, `docs/metrics/` | one file per coding session; scores over time |
 | `docs/UX-TESTS.md`, `docs/screenshots/` | the manual tests and their evidence |
-| `docs/course/`, `docs/report/` | the pitch, the proposal and the ERK report |
+| `docs/course/`, `docs/report/` | the pitch, the proposal, the Sprint 1 milestone and checkpoint, and the ERK report |
 
 ## Licence
 
