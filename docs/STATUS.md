@@ -1,12 +1,12 @@
 # Status
 
-Updated 2026-12-12 (after S10-2 and its review; tier 1 done).
+Updated 2026-12-13 (tier 2 planned; S16 is next).
 
 ## Current slice
 
-**S10 status** (`docs/PLAN.md`) is done. The `status` command (6.8) is implemented and both of
-its tests pass; tier 1 is now 31 of 31. Score: 31 of 56. Next is tier 2, planned slice by slice
-before its first session.
+**S16 provider** (`docs/PLAN.md`), the first of tier 2's ten cards: first Q20 (a `flagwire.toml`
+that doesn't parse fails every command that reads it), then `provider add ofrep` and
+`provider list`. Tier 1 is done, 31 of 31.
 
 ## Score
 
@@ -201,10 +201,15 @@ before its first session.
   drift. Both `status` tests pass; tier 1 is 31 of 31; score is 31 of 56. Committed `cd0f6c2`.
   The check (D-064): it ended at step 9; `undeclared` also counts LaunchDarkly and Unleash keys, and
   an object default prints over several lines; both go to S17 (INT-067).
+- 2026-12-13: tier 2 planned (D-066): ten cards with their reuse and traps, and Sprint 2's
+  schedule. Q1, Q5 and Q23 to Q34 answered and written into the spec (D-065, INT-070); two
+  locked scripts that couldn't pass were fixed (INT-068, INT-069). Score unchanged: 31 of 56.
 
 ## Next
 
-Tier 2, planned slice by slice before its first session (`docs/PLAN.md`).
+The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S17 flagd, S18 deploy,
+S19 Glas by the sprint review on Mon 21 Dec; then S15 pr, S14 auth, S13 propose with a model,
+S11a and S11b jobs, S12 routers.
 
 ## Blocked
 

@@ -37,7 +37,7 @@ Anything else the owner types during a session is an intervention and goes in
 | Wed 18 Nov | Written proposal |
 | 16 Nov to Sun 13 Dec | **Sprint 1: tier 1**, S0 to S10. Milestone self-submitted on Moodle by Sun 13 Dec: the score table, the interventions so far, one finding |
 | Mon 14 Dec | Checkpoint: 3-minute lightning talk and the written sprint deliverable |
-| 14 Dec to Sun 3 Jan | **Sprint 2: tier 2**, in the priority order below. Sprint review Mon 21 Dec |
+| 14 Dec to Sun 3 Jan | **Sprint 2: tier 2**, in the priority order below, dated in "Sprint 2 schedule". Sprint review Mon 21 Dec |
 | Mon 4 Jan | Exam (not about the project) |
 | 5 to 10 Jan | Glas demo, report, freeze. No new features after Thu 7 Jan |
 | Mon 11 Jan | Demo Day (10 minutes); report and code due |
@@ -46,8 +46,45 @@ Targets for each week of Sprint 1: S0 to S2 by Sun 22 Nov; S3 to S5 by Sun 29 No
 Sun 6 Dec; S9, S10 and catch-up by Sun 13 Dec.
 
 **Tier 2 priority** (the demo needs the first four): S16 provider, S17 flagd, S18 deploy, S19
-Glas; then S15 pr and S14 auth; then S13 propose-llm; then S11 jobs and S12 routers. If time runs
-short, cut from the end of this list.
+Glas; then S15 pr and S14 auth; then S13 propose-llm; then S11 jobs (S11a scan, S11b apply) and
+S12 routers. If time runs short, cut from the end of this list.
+
+### Sprint 2 schedule
+
+Ten cards, one session a day at most, each reviewed before the next starts, as in tier 1 (D-066).
+A session that hits the stop rule commits what it has, and the same card's second session takes
+the next free day; the buffer days absorb it.
+
+| Date | Session (card) | The owner, outside the sessions | Score if on time |
+|---|---|---|---|
+| Mon 14 Dec | S16 provider, after the lecture | checkpoint talk; Q4's client id when it is ready | 32 |
+| Tue 15 Dec | S17 flagd | | 36 |
+| Wed 16 Dec | S17's second session if it stopped, else free | UX run 1 of U1 to U9 (tier 1) | |
+| Thu 17 Dec | S18 deploy | | 38 |
+| Fri 18 Dec | S19 Glas, with `FLAGWIRE_GLAS_DIR` | | 40 |
+| Sat 19 and Sun 20 Dec | buffer for S16 to S19 | UX run 1 of U13 and U15 with Docker: the demo, timed | |
+| **Mon 21 Dec** | **sprint review** | show U15 live: scan, apply admin, provider add ofrep, sync flagd, toggle admin off and on with Glas running, status | **40 of 56** (tier 2: 9 of 25) |
+| Tue 22 Dec | S15 pr | | 43 |
+| Wed 23 Dec | S14 auth | U11 and U12 once Q4's app exists | 46 |
+| Thu 24 to Sat 26 Dec | no sessions | | |
+| Sun 27 Dec | S13 propose with a model | U10 with LM Studio | 49 |
+| Mon 28 Dec | S11a scan jobs | | 52 |
+| Tue 29 Dec | S11b apply jobs | | 54 |
+| Wed 30 Dec | S12 routers | | 56 |
+| Thu 31 Dec to Sun 3 Jan | buffer; tier 2 ends Sun 3 Jan | report draft: Method and Results from Sprint 1 | |
+| Mon 4 Jan | exam | | |
+| Tue 5 to Thu 7 Jan | fixes only; no new features after Thu 7 Jan | UX run 2 of U1 to U15; the report | |
+| Fri 8 to Sun 10 Jan | freeze | the report, the demo's timing | |
+| Mon 11 Jan | Demo Day | report and code due | |
+
+**Done by the review on Mon 21 Dec:** S16 to S19, the demo path: the OFREP provider, flagd and
+`toggle`, the deploy snippets and Glas end to end, so U15 runs live (G3, G4). If that slips, the
+buffer days go to it first, and S15 waits.
+
+**What is cut first,** from the end of the priority list: S12 routers (2 tests), then S11b
+apply-jobs (2), then S11a scan-jobs (3), then S13 (3). G2 needs 20 of 25: cutting S12 and S11b
+still leaves 21, so S11a is the last card G2 can do without. A card not started by Sun 3 Jan is
+cut, not squeezed into the week of the exam.
 
 ## Tier 1 slices
 
@@ -345,39 +382,432 @@ put code where spec 9.1 says.
 
 ## Tier 2 slices
 
-| Slice | Goal | Spec | Tests |
-|---|---|---|---|
-| S11 Jobs | `go` statements as candidates; gate them | 7.1 | `scan-jobs` (3), `apply-jobs` (2) |
-| S12 Routers | chi and gin routes; gate chi | 7.2 | `routers` (2) |
-| S13 propose with a model | OpenAI-compatible call, validation, retries, fallback | 7.3 | `propose-llm` (3) |
-| S14 auth | device flow, token from stdin or `gh`, storage | 7.4 | `auth` (3) |
-| S15 pr | push the branch, open the pull request with the table | 7.5 | `pr` (3) |
-| S16 provider | `provider add ofrep`, `setup_ofrep.go` | 7.6, 8.3 | `provider` (1) |
-| S17 flagd | `sync flagd`, `toggle`, the Kubernetes ConfigMap | 7.7, 6.8 | `flagd` (4) |
-| S18 deploy | Compose and Kubernetes snippets | 7.8 | `deploy` (2) |
-| S19 Glas | the whole flow on Glas v0.1.0, and the demo | all | `e2e-glas` (2), UX tests U13 to U15 |
+Planned on 2026-12-13, before the first tier 2 session (D-066), with every script, fixture and
+golden file read against the spec. Ten cards, one session each, in the priority order of
+"Tier 2 priority" above; the dates are in "Sprint 2 schedule" below. Each is sized as D-047 and
+D-053 say, by S8 to S10-2's numbers: a command of about 200 lines whose card names its traps took
+26 to 49 minutes (S10-2, S8), and one that had to dig its reuse out of a 300-line function took
+three hours (S9b). The cards carry at most two earlier defects each (D-053). The stop rule holds:
+about two hours without the card's first script passing, three if it committed in the last half
+hour (D-025); then commit what is there and the next session goes on with the same card.
 
-**S16 first carries Q20** (D-060), with a unit test for each command, before `provider add`: a
-`flagwire.toml` that doesn't parse, or gives a key the wrong type, fails every command that reads
-it with exit 1 and `flagwire: flagwire.toml: <the parser's message>` (5.1). Today `scan` and
-`propose` drop `config.Load`'s error (`scan.flagsPackageRel`, `cli.modelConfigured`), so scan
-stops seeing flagwire's flags package and propose ignores `[llm]` without a word, and `apply`
-and `status` say `parse flagwire.toml: ...`.
+How a tier 2 card reads (S10-2's card showed the way, D-064):
 
-**S17 carries D-064's two `status` defects**, each with a unit test, before the `flagd` field it
-adds to `status` (6.8): `undeclared` lists only keys checked through `flagwire` or `openfeature`
-(`statusUses` in `internal/cli/status.go` records every key before it filters by SDK, and
-`TestStatusUses` asserts that for a LaunchDarkly and an Unleash key: change that assertion); and the
-plain line gives a non-boolean default as one line of compact JSON (`json.Compact`), where an
-object default spread over lines in `flags.json` now prints over several.
+- **Needs** says what the session needs from the owner's machine. A script marked `[net]` runs
+  `go get`, so only the owner's machine runs it; every unit test stays offline (fakes: `httptest`
+  servers, a stand-in program on `PATH` in `t.TempDir()`, apply's `stopAfterStep5`).
+- **Reuse** names the functions to call, with their signatures as the code has them on
+  2026-12-13. Call them; read a file by `grep -n '^func '` and the lines you change, never whole.
+- **Traps** are the mistakes tier 1 made that this card invites. Each is a rule, not a hint.
+- **First** is the unit test to write before anything else.
+- Spec gaps found while planning were answered (Q23 to Q34, D-065) and are in the spec now.
 
-**S12 carries D-063's route-table defect**, with a unit test, before the chi and gin scripts: a
-route-table entry under a pointer element type (`[]*Route{{...}}`) or typed through an alias
-(`type R = Route`) counts, as 6.3.2 says; `routeTableEntry` takes `types.Unalias` of the literal's
-type, then a pointer's element.
+### S16 provider
+- **Goal:** first Q20 (D-060): a `flagwire.toml` that doesn't parse, or gives a key the wrong
+  type, fails every command that reads it before any change, exit 1,
+  `flagwire: flagwire.toml: <the parser's message>`. Then `flagwire provider add ofrep` and
+  `flagwire provider list`.
+- **Spec:** 5.1 (the last bullet, and `providers`), 7.6, 8.3; 6.5 (preconditions, steps 3, 6 to 8,
+  "Commit") for what `provider add` shares with `apply`.
+- **Tests:** `provider/basic-add-ofrep` (1). Before it, "the test" in `AGENTS.md`'s steps is a unit
+  test per command for Q20.
+- **Needs:** the network: the script runs `apply admin` and `provider add ofrep`, both `go get`
+  (go-sdk v1.20.0, ofrep v0.1.7). Unit tests offline.
+- **Reuse** (package `cli` unless named): `config.Load(dir string) (config.Config, error)` and
+  `Config.OFREP() bool`; `manifest.Load(dir string) (*manifest.Manifest, error)` and
+  `(*Manifest).Keys() []string`; `gen.ValidateKeys(keys []string) error`;
+  `gitx.CheckApplyPreconditions(dir string, allowDirty, noCommit bool) error`;
+  `verifyPrecheck(dir string) (config.Config, error)`; `newBackup() *backup` and
+  `(*backup).record(path string) error`; `applyGen(dir string, b *backup, m *manifest.Manifest)
+  (string, []string, error)`, which reads `flagwire.toml` again and writes `setup_ofrep.go` when
+  `ofrep` is a provider; `applyStep6(dir string, ofrep bool) error`;
+  `verifyCommandsOf(cfg config.Config) []string`; `applyStep7(dir string, commands []string)
+  (string, error)`; `commitStep(dir string, b *backup, subject string, keys, branchKeys,
+  verifyCommands []string, verified bool, cs *commitState) (string, string, string, error)`;
+  `rollback(dir string, b *backup, cs *commitState, code int, err error) int`; `warnf`, `failf`,
+  `registerDir`. A command is a `command{name, desc, flags, needsModule, needsInit, run}` in
+  `commands()` (`commands.go`); `provider` needs the module and `init`.
+- **Q20 first, one commit with its tests:** `config.Load` returns `flagwire.toml: <message>` for a
+  parse or type error (no "parse" prefix), and every caller prints it as it is. Today
+  `scan.flagsPackageRel` (`internal/scan/flags.go`) and `cli.modelConfigured` (`commands.go`) drop
+  the error: `scan.BuildDoc` has to return it (scan exits 1), and `modelConfigured` becomes
+  `(bool, error)` (propose exits 1). `apply`, `adopt` and `status` say `parse flagwire.toml: ...`
+  today. A missing file stays a zero `Config` (scan works without `init`), and `init --force`
+  still never reads the file (`runInit` doesn't call `config.Load`; keep it so). The unit tests:
+  `scan`, `propose`, `apply`, `adopt` and `status` on a module whose `flagwire.toml` says
+  `providers = "env"` exit 1 with that message and change nothing.
+- **Then `provider add ofrep`, in a new file `internal/cli/provider.go`**, in this order:
+  `add` with any name but `ofrep` is a usage error (exit 2); read `flagwire.toml` (Q20); when
+  `ofrep` is already a provider print `provider ofrep is already enabled` and exit 0 (nothing to
+  change, so before the git checks); the manifest's keys through section 8's check (exit 2); the
+  git preconditions and `verifyPrecheck` as `apply` has them; back up `flagwire.toml`, add `ofrep`
+  to `providers`; `applyGen` (it writes `setup_ofrep.go`; `flags.go` and `setup.go` don't change);
+  record `go.mod` and `go.sum`, `applyStep6(dir, true)`; verify unless `--no-verify` or an empty
+  `commands`; commit unless `--no-commit`, subject `feat(flags): add the ofrep flag provider`,
+  `branchKeys` `[]string{"provider-ofrep"}` (so `flagwire/provider-ofrep`, or the current
+  `flagwire/` branch). Output: `added provider ofrep`, then the `generated`, `verified` and
+  `committed` lines (Q33). `list` prints `env`, then `ofrep` when it is there.
+- **Traps:**
+  - Don't rewrite `flagwire.toml` by encoding a `Config` with the TOML library: that drops the
+    comments and the commented `[llm]` block and reorders keys. Change only the `providers` value:
+    a function in `internal/config`, `AddProvider(data []byte, name string) ([]byte, error)`, that
+    finds the top-level `providers` key (before the first `[table]`), replaces its array, one line
+    or several, keeps a comment after it, adds `providers = ["env", "<name>"]` after the
+    `flags_package` line when the key is missing, then parses the result to check it lists `name`.
+    The script greps `providers\s*=\s*\["env",\s*"ofrep"\]`. Unit-test the template's file, a
+    multi-line array, a trailing comment, a missing key and a commented `# providers` line.
+  - The commit has no `Flags:` line (Q23): `commitMessageBody` (`apply_commit.go`) always writes
+    one; make it leave the line out when `keys` is empty, and test that `apply`'s message is
+    unchanged.
+  - A failure in steps 6 to 8 goes through `rollback`, which also restores `flagwire.toml`: record
+    it in the backup before editing it.
+  - The second `provider add ofrep` in the script runs on a clean tree, but "already enabled"
+    changes nothing and needs no git check, so it comes first.
+- **First:** `TestConfigLoadParseError` (`internal/config`): a file with `providers = "env"` gives
+  an error that starts `flagwire.toml: `.
+- **Done when** `provider/basic-add-ofrep` and `make check` pass, and the tier 1 scripts still do.
 
-S13's prompt (`prompts/propose.v1.md`) is written by the agent and reviewed by the owner; the
-tests check the request and the validation, not the prompt's wording.
+### S17 flagd
+- **Goal:** first D-064's two `status` defects (INT-067). Then `flagwire sync flagd`, the `flagd`
+  field of `status`, and `flagwire toggle`, with `--k8s-configmap`.
+- **Spec:** 7.7, 6.8 (the `flagd` field, the plain line), 5.1 (`flagd_file`), 4 (warnings on
+  stderr, exit codes).
+- **Tests:** `flagd/basic-sync`, then `flagd/standard-keep-and-remove` (it runs `status --json`
+  too), `flagd/standard-toggle-in-place`, `flagd/advanced-k8s-configmap` (4).
+- **Needs:** nothing from the network. The scripts need `ln` and `sh` (both on macOS).
+- **The two defects first, each with a unit test, one commit each:** `undeclared` lists only keys
+  checked through `flagwire` or `openfeature` (`statusUses` in `internal/cli/status.go` sets
+  `keys[f.Key]` before its SDK filter; `TestStatusUses` asserts the wrong thing for a LaunchDarkly
+  and an Unleash key: change that assertion, it is the defect, not the spec); and
+  `defaultText(raw json.RawMessage) string` gives a non-boolean default as one line of compact
+  JSON (`json.Compact`), where an object default that `flags.json` spreads over lines now prints
+  over several.
+- **Then a new package `internal/flagd`** (spec 9.1), pure functions on bytes, each unit-tested:
+  `Sync(manifestFlags map[string]json.RawMessage, existing []byte) (out []byte, lines []Line,
+  err error)` and `Toggle(data []byte, key, variant string) ([]byte, error)`, with the commands in
+  `internal/cli/sync.go` and `internal/cli/toggle.go` (both need `init`, Q30). Basic first.
+- **Reuse:** `config.Load` (`FlagdFile` is `""` when the file lacks it: the default is
+  `flags.flagd.json`); `manifest.Load` and the raw `Flags` map (a flag may be of any type: decode
+  `flagType` and `defaultValue` yourself, as `status` does; `manifest.FlagOf` fails on a string
+  flag); `statusFlag` and `printStatus(sd statusDoc)` for the new field.
+- **Traps:**
+  - The written file must be byte for byte what the scripts `cmp`: two-space indent, keys sorted,
+    final newline. Write it as `manifest.Write` does: top level and flags as
+    `map[string]json.RawMessage`, `json.MarshalIndent(v, "", "  ")`, then `'\n'`. A new flag's
+    entry is a struct whose fields are in sorted order (`defaultVariant`, `state`, `variants`) and
+    whose variants map is `{"off": false, "on": true}`. Always write `$schema`.
+  - A flag already in the file keeps its whole entry, and other top-level keys stay (Q25): keep
+    them as `json.RawMessage`, never decode them into a struct that drops fields.
+  - Write in place (`os.WriteFile` truncates the same file), never a temporary file and a rename:
+    the toggle script checks a hard link sees the change, and the demo's flagd reads the file
+    through a Docker bind mount. That holds for `sync` too.
+  - A non-boolean manifest flag: the warning on stderr only (Q24); `! stdout 'banner-text'`.
+  - Lines in key order (9.4): `added admin (on)`, `kept admin (off)`, `removed old-flag`, then
+    `wrote <path>` with the path as given (`--file deploy/flags.json` prints
+    `wrote deploy/flags.json`). `--dry-run`: `would add`, `would keep`, `would remove`, no `wrote`
+    line, no write.
+  - `status`'s `flagd` field only when the file exists (`omitempty` on a string that is otherwise
+    never empty); its value is the entry's `defaultVariant` or `missing`; the plain line ends
+    `  flagd <value>` (Q26). Every list stays `[]`.
+  - `toggle`: check the value first (`on` or `off`, else exit 2), then the file (missing: exit 1,
+    Q30's message), then the key (exit 1, 7.7's message). Output `<key>: <on|off> in <path>`.
+    It changes only that flag's `defaultVariant`: decode the entry as `map[string]json.RawMessage`,
+    set the one key, and write the file as `sync` does.
+  - `--k8s-configmap`: two `exec.Command` runs, no shell, arguments exactly as 7.7 writes them,
+    `--context CTX` first and only when given, `--namespace` defaulting to `default`; the first
+    one's stdout is the second one's stdin; pass the file's absolute path in
+    `--from-file=flags.flagd.json=<path>`. A failing `kubectl` exits 1 with its stderr.
+- **First:** `TestStatusUndeclaredSDKs` for the first defect (the changed `TestStatusUses` can be
+  it). Then `TestSyncNew` in `internal/flagd`: the basic script's manifest in, its `want.flagd.json`
+  out, byte for byte.
+- **Done when** the four `flagd` scripts, the two `status` scripts and `make check` pass.
+
+### S18 deploy
+- **Goal:** `flagwire deploy snippet compose|k8s` prints the text in `tests/golden/deploy/`.
+- **Spec:** 7.8 (the golden files are part of it), Q29's paragraph.
+- **Tests:** `deploy/basic-compose`, `deploy/standard-k8s` (2).
+- **Needs:** nothing from the network.
+- **Reuse:** `config.Load` (`FlagdFile`, default `flags.flagd.json`); `registerDir`; the command
+  needs `init` (Q30). Code in `internal/flagd/snippet.go` (9.1), the command in
+  `internal/cli/deploy.go`.
+- **Traps:**
+  - The output is compared with `cmp stdout`: every space, comment and the final newline. Build
+    the templates from the golden files (they are the spec), with `--app`, `--image` and the file
+    as the only parameters; the program must never read `tests/` at run time. A unit test may read
+    the golden files to compare (S7b's did).
+  - Compose: the service is `  <app>:`, the volume source `./<file>`, and the first comment line
+    names `<file>` (Q29); the in-container path stays `/etc/flagd/flags.flagd.json`.
+  - Kubernetes: the ConfigMap is `<app>-flags`, its key `flags.flagd.json`; the second comment line
+    names `<app>-flags` too; each line of the file's current content is indented four spaces, and
+    the file's final newline must not become a line of four spaces. A missing file: exit 1,
+    `flagwire: <file> does not exist; run flagwire sync flagd`, before printing anything.
+- **First:** `TestComposeSnippet`: defaults in, `tests/golden/deploy/compose-app.yaml` out.
+- **Done when** both `deploy` scripts and `make check` pass.
+
+### S19 Glas
+- **Goal:** the whole flow on Glas v0.1.0: `e2e-glas` (2). Then the demo is the owner's (UX tests
+  U13 and U15, Q1).
+- **Spec:** everything the scripts touch: 6.3, 6.4, 6.5, 6.8, 7.8.
+- **Tests:** `e2e-glas/standard-scan-and-propose`, `e2e-glas/advanced-apply-admin` (2). The advanced
+  script first adds go-sdk's row to Glas's `docs/LICENSES.md`, since Glas's own
+  `TestModulesHaveLicenceEntries` fails on a module in `go.mod` without one (INT-069).
+- **Needs:** a Glas checkout at tag `v0.1.0` that the agent may read, so under `/tmp` (D-049):
+  before starting OpenCode the owner runs
+  `git clone --branch v0.1.0 https://github.com/bjaksic84/glas.git /tmp/glas-v0.1.0` and
+  `export FLAGWIRE_GLAS_DIR=/tmp/glas-v0.1.0`, in the same shell. The network (Glas's modules,
+  go-sdk). Glas's `go test ./...` runs its unit tests only (integration tests are behind a build
+  tag), so no Docker. Without `FLAGWIRE_GLAS_DIR` both scripts are skipped, not failed: check the
+  first `make test T=e2e-glas` says `PASS` or `FAIL`, not `SKIP`.
+- **Expected:** the standard script needs nothing new (tier 1's scan and propose, checked against
+  Glas's files: `GET /admin/users` at `internal/auth/admin.go:37`, `GET /login` at
+  `cmd/glas/serve.go:99`, six `/admin` routes). The advanced one needs S18's `deploy snippet` and
+  the fixed script. If both pass on the first run, the session is step 9.
+- **Traps:**
+  - Glas is never edited by hand to make a script pass, and nothing Glas-specific goes into `src/`
+    (no file names, routes or module paths of Glas). A failure that needs either is a question for
+    `STATUS.md`.
+  - `apply` on Glas runs Glas's own `go test ./...` as verification, a few minutes; it isn't a
+    hang. Read the failing command's last 30 lines in flagwire's output before anything else.
+- **First:** no new unit test unless a failure needs a fix; then a unit test that reproduces it on
+  a small module in `t.TempDir()`, never on Glas.
+- **Done when** both `e2e-glas` scripts and `make check` pass with `FLAGWIRE_GLAS_DIR` set.
+
+### S15 pr
+- **Goal:** `flagwire pr` pushes the `flagwire/` branch and opens a pull request whose body is 7.5's
+  text.
+- **Spec:** 7.5, 7.4 (`FLAGWIRE_GITHUB_TOKEN`, `FLAGWIRE_GITHUB_API_URL`), 8.2 (`env`).
+- **Tests:** `pr/basic-opens-pr`, `pr/standard-preconditions-and-options`,
+  `pr/advanced-several-commits` (3).
+- **Needs:** nothing from the network: a fake GitHub (`fakegithub`) and a local bare remote.
+- **Order, each step committed with its tests:** (1) the body: from the branch's commits and a
+  scan, a pure function `prBody(...) string`; (2) `internal/github`: `New(apiURL, token string)
+  *Client`, `(*Client).DefaultBranch(owner, repo string) (string, error)`,
+  `(*Client).CreatePull(owner, repo string, p Pull) (htmlURL string, err error)`, tested against
+  an `httptest` server; (3) the token: `internal/auth.Token() (token string, ok bool, err error)`
+  reads `FLAGWIRE_GITHUB_TOKEN`, else `$FLAGWIRE_CONFIG_DIR/credentials.json` when
+  `FLAGWIRE_KEYRING=file` (S14 adds the keychain); (4) the command in `internal/cli/pr.go`,
+  basic, standard, advanced.
+- **Reuse:** `freshScan(dir string) (*load.Module, *scan.ScanDoc, error)` for the sites (its
+  `Flags` with `SDK == "flagwire"`); `manifest.Load`, `config.Load` and `gen.EnvName(key,
+  envPrefix string) string` (`FLAG_` when `env_prefix` is unset, as `status` does);
+  `gitx.Current(dir string) (string, error)`; the rest of git goes in new `internal/gitx`
+  functions beside it (its unexported `run(dir string, args ...string) (string, error)` runs git).
+- **Traps:**
+  - Commits and trailers: one `git log --format=%H%x00%B%x01 <range>` (newest first), split by the
+    separators. A flagwire commit has both `Generated-by:` and `Flags:` (Q23); `docs: add notes` has
+    neither. Title, `Verified:` and the version come from the newest flagwire commit; the flags are
+    the union of every one's `Flags:` (comma-separated), sorted.
+  - The range (Q27): `<remote>/<base>..HEAD` if `git rev-parse --verify --quiet` finds that ref,
+    else `<base>..HEAD` if it finds that one, else `HEAD`. The standard script's `--base develop`
+    has neither and must still succeed.
+  - `GET /repos/OWNER/NAME` only without `--base` (the standard script greps that it didn't
+    happen). Owner and name from the remote's fetch URL (`git remote get-url <remote>`), both
+    shapes, `.git` or not; the push uses the remote, whose push URL may differ.
+  - Preconditions in 7.5's order, each with its exact message. pr's dirty-tree message has no
+    ", or pass --allow-dirty": don't reuse `CheckApplyPreconditions`' text; add a
+    `gitx.CheckClean(dir string) error` with pr's message and let `CheckApplyPreconditions` keep
+    its own.
+  - The body is compared with `cmp`: `Default` is `on` or `off`; `Sites` is the number of uses;
+    the Sites line lists `` `file:line` `` joined by `, `; the example variable is the first row's;
+    the final newline. The sites come from the scan of the code as it is now, so line numbers are
+    the gated file's (16 and 17 in the scripts, not 6.5's 15 and 16).
+  - The scan of the scripts' modules doesn't type-check (go-sdk isn't in their `go.sum`); the
+    `flagwire` uses are syntactic (6.3.3) and still found. The loader's warning on stderr is fine;
+    don't fail on it.
+  - The request: `Authorization: Bearer <token>`; JSON with `title`, `head`, `base`, `body` and
+    `"draft"` always present, `false` included (no `omitempty`). Print only
+    `opened <html_url>`; never the token, in output or in an error.
+- **First:** `TestPRBodyBasic`: the basic script's commit message and manifest, the site lines
+  16 and 17, give its `want-body.md` byte for byte.
+- **Done when** the three `pr` scripts and `make check` pass.
+
+### S14 auth
+- **Goal:** `flagwire auth login github [--token-stdin] [--with-gh]`, `auth status`,
+  `auth logout github`, with storage in a file or the OS keychain.
+- **Spec:** 7.4, 4 (never print a token), 9.2 (`github.com/zalando/go-keyring`).
+- **Tests:** `auth/basic-token-stdin`, `auth/advanced-gh-and-env`, then
+  `auth/standard-device-flow` (3; its grep was fixed, INT-068).
+- **Needs:** the network once, for `go get github.com/zalando/go-keyring@v0.2.8` (MIT; it requires
+  `github.com/godbus/dbus/v5`, BSD-2-Clause, `github.com/danieljoos/wincred`, MIT, and
+  `golang.org/x/sys`, BSD-3-Clause): rows in `docs/LICENSES.md` first, each licence read at its
+  version. The scripts are offline (fake GitHub, a fake `gh`). The default client id is Q4's,
+  once the owner has pasted it into D-065; until then the device flow without
+  `FLAGWIRE_GITHUB_CLIENT_ID` gives Q31's error.
+- **Order:** (1) storage in `internal/auth`: `Load() (Cred, bool, error)`, `Save(Cred) error`,
+  `Delete() error`, with `Cred{Token, Login string}`; the file when `FLAGWIRE_KEYRING=file`, the
+  keychain (service `flagwire`, account `github`) otherwise; S15's `Token()` reads through it;
+  (2) `internal/github`: `(*Client).User() (login string, err error)`, a 401 its own error;
+  (3) `auth login --token-stdin`, `status`, `logout` (basic); (4) `--with-gh` (advanced);
+  (5) the device flow (standard): `RequestDeviceCode` and the polling.
+- **Reuse:** S15's `internal/github` client and `auth.Token()`; `failf`.
+- **Traps:**
+  - `auth` reads no module: its `command` has `needsModule: false` and no `--dir`. The scripts run
+    it in a folder without `go.mod`.
+  - Unit tests never touch the real keychain: each sets `FLAGWIRE_KEYRING=file` and
+    `FLAGWIRE_CONFIG_DIR` to `t.TempDir()` with `t.Setenv`.
+  - `credentials.json` is `{"github": {"token": "...", "login": "..."}}`, mode 0600 (create it so;
+    `os.WriteFile` keeps the mode of a file that exists), its folder created when missing.
+  - No token in any output: not in `logged in` lines, not in errors (don't wrap an HTTP body or a
+    request that holds it), not in `status`. A rejected token stores nothing.
+  - `status` reads storage only, and `FLAGWIRE_GITHUB_TOKEN` comes first (`github: using
+    FLAGWIRE_GITHUB_TOKEN`). `logout` succeeds when nothing is stored (Q31).
+  - The device flow posts forms (`application/x-www-form-urlencoded`) with
+    `Accept: application/json`; GitHub answers 200 with an `error` field while waiting: keep
+    polling on `authorization_pending`, add 5 seconds on `slow_down`, stop with exit 1 on
+    `expired_token`, `access_denied` or after `expires_in` seconds. Wait `interval` seconds
+    before each poll, the first included (the fake answers `interval: 1`).
+  - `--with-gh` runs `gh auth token` (no shell) and trims the newline; a failure exits 1 with gh's
+    stderr.
+- **First:** `TestFileStoreRoundTrip` in `internal/auth`: save, load, the file's mode, delete.
+- **Done when** the three `auth` scripts and `make check` pass.
+
+### S13 propose with a model
+- **Goal:** `propose` asks the configured model (5.1), checks its answer, asks again with the
+  problems, falls back to the heuristic after three invalid answers, and fails clearly when the
+  model can't be reached.
+- **Spec:** 7.3, 6.4 (the document and the heuristic), 5.1 (`[llm]` and `FLAGWIRE_LLM_*`).
+- **Tests:** `propose-llm/basic-valid-reply`, `propose-llm/standard-retry`,
+  `propose-llm/advanced-fallback-and-errors` (3).
+- **Needs:** nothing from the network: a fake chat server (`fakellm`). After the session the owner
+  runs UX test U10 with LM Studio (EXPERIMENT.md's fifth question); the prompt the agent writes in
+  `internal/propose/prompts/propose.v1.md` is reviewed by the owner.
+- **Order:** `internal/llm`: `Chat(ctx context.Context, baseURL, apiKey string, req Request)
+  (content string, err error)`, tested against an `httptest` server; `internal/propose`:
+  `StripFence(s string) string` and `Validate(doc scan.ScanDoc, content string) ([]scan.Feature,
+  []string)` (features, problems), each table-tested; then the loop in `runPropose`.
+- **Reuse:** `scan.ProposeHeuristic(doc scan.ScanDoc) scan.ProposalsDoc` for the fallback;
+  `scan.ProposalsDoc` (its `Model` is `omitempty`); `writeProposalsJSON(dir string, data []byte)
+  error`; `modelConfigured` as S16 left it; `config.Config.LLM` (`BaseURL`, `Model`), overridden by
+  `FLAGWIRE_LLM_BASE_URL`, `FLAGWIRE_LLM_MODEL`, `FLAGWIRE_LLM_API_KEY`.
+- **Traps:**
+  - `--no-llm` sends nothing at all (the script checks the fake saw no request).
+  - The request body: `"temperature": 0` present (no `omitempty` on a zero); `response_format` with
+    `json_schema`, `name` `flagwire_proposals`, `strict` true, a schema with every property
+    required and `additionalProperties: false`; `Authorization: Bearer <key>` only when a key is
+    set. The user message is the scan document with the candidates and only the boolean toggles:
+    `SHOP_ADDR` (a string toggle) must appear nowhere in the request, the prompt included.
+  - A retry resends the conversation: the model's reply as an assistant message, then one user
+    message with each problem on its own line (Q32). The standard script greps
+    `unknown candidate "route:GET /nope"` in it, so use that wording.
+  - At most three requests: the advanced script's fourth answer is valid and must never be asked
+    for. After three invalid answers: 7.3's warning on stderr, the heuristic's document, exit 0.
+  - An HTTP error or no answer: exit 1 with 7.3's message, `<base_url>` as configured
+    (`http://127.0.0.1:N/v1`), never the key. A 5-minute timeout per request (Q32).
+  - Valid output: `source` `llm`, `model` the configured model's name, features sorted by key,
+    their ids sorted, descriptions from the model; `.flagwire/proposals.json` written as now.
+- **First:** `TestStripFence`: the standard script's fenced answer and three edge cases.
+- **Done when** the three `propose-llm` scripts, the three `propose` scripts and `make check` pass.
+
+### S11a scan jobs
+- **Goal:** `scan` reports `go` statements as job candidates (7.1), and the heuristic makes a
+  feature of each named job (6.4 rules 2 and 5).
+- **Spec:** 7.1, 6.3 (common fields, what is read), 6.4 (rules 2, 4, 5).
+- **Tests:** `scan-jobs/basic-named`, `scan-jobs/standard-propose`, `scan-jobs/advanced-duplicates`
+  (3).
+- **Needs:** nothing from the network.
+- **Reuse:** `fnLabel(f *load.File, node ast.Node) string` for `func`; `numberCandidates(raw
+  []Candidate) []Candidate`'s way of numbering (`#2` in file, then line order), but for jobs it
+  numbers by target; `scan.Slug(s string) string`; `scan.Describe(paths []string, toggleIDs
+  []string) string`, which gains the jobs (`Describe(paths, jobTargets, toggleIDs []string)`):
+  update its caller in `runApply` (`apply.go`, the `--key` form's description).
+- **Traps:**
+  - JSON: a job is `id`, `kind`, `target`, `anonymous`, `file`, `line`, `func`, with `anonymous`
+    present when false (the basic script's `jsonmatch` asks for `"anonymous": false`); a route
+    keeps 6.3.2's fields. One `scan.Candidate` with a `MarshalJSON` that writes each kind's fields
+    does it; keep `HandlerOff` and `HandlerEnd`, and for a job make them the `go` statement's byte
+    span (S11b gates from them; document it in `model.go`).
+  - `target` needs type information: the called `*types.Func` (through `Uses` or `Selections`), as
+    `<package name>.<Func>` or `<package name>.<Type>.<Method>` with the receiver's `*` dropped
+    (`w.Cleanup` with `w *jobs.Worker` is `jobs.Worker.Cleanup`). A function value gives the
+    expression as written (Q34). Without types, no named jobs.
+  - Anonymous jobs are numbered per enclosing named function, counting only anonymous `go`
+    statements, in source order: `main.main.func1`, `main.main.func2`, `main.other.func1`. Not
+    Go's own closure numbering, which counts every function literal.
+  - `_test.go` files are already left out by the loader: the fixture's test has a `go` statement
+    that must not appear.
+  - One sorted list of candidates by id, routes and jobs together (`job:` sorts before `route:`),
+    and the plain listing's heading counts both (`Candidates (4)` on worker); a job's row is
+    `job  <target>  <file>:<line>`.
+  - Propose: the key is the target's last name through `Slug` (`SendDigests` is
+    `send-digests`); anonymous jobs are left out; a job's description is
+    `Background job <target>`, several `N background jobs`, after the routes part when mixed.
+- **First:** `TestJobsWorker`: `load.Load` and `BuildDoc` on `tests/fixtures/worker` in place (a
+  scan writes nothing there; `repoRoot` as `internal/rewrite`'s tests find it), and compare its
+  four job candidates with the basic script's `want.json`.
+- **Done when** the three `scan-jobs` scripts, the tier 1 `scan` and `propose` scripts and
+  `make check` pass.
+
+### S11b apply jobs
+- **Goal:** `apply` gates a job by wrapping its `go` statement (6.5's table), with the context 6.5
+  chooses, and counts jobs in its output (7.1).
+- **Spec:** 6.5 (the site table's job row, the context `C`, "Idempotence", "Output"), 7.1.
+- **Tests:** `apply-jobs/basic-cleanup`, `apply-jobs/advanced-background-context` (2).
+- **Needs:** the network (both scripts `go get`). Unit tests offline.
+- **Reuse:** `rewrite.GateFile(src []byte, sites []rewrite.Site, flagsPath string, pkg
+  rewrite.Pkg) ([]byte, error)` gates every site of a file in one pass: a job site (`Site.C.Kind
+  == "job"`) gets its own edit there; `rewrite.ApplyEdits(src []byte, edits []rewrite.Edit)`;
+  for `C`, `pkg.Context(rel string, off int) (string, bool)` (filled by `pkgOf` in
+  `apply_gate.go` from `load.File.ContextAt`), else `contextFromParams(path []ast.Node, ctxPkg,
+  httpPkg string) string`, else `context.Background()` under the file's name for `context`
+  (`importedAs(f *ast.File, path string) string`, `addImport(src []byte, path string) ([]byte,
+  error)` when missing), as `AdoptFile`'s `context` method does: share that code, don't copy it;
+  `addFlagsImport`, which ends with gofmt.
+- **Traps:**
+  - The edit wraps the whole statement: `if flags.Enabled(C, flags.Cleanup, true) {` + newline +
+    the statement + newline + `}`, then gofmt; the golden files show the result.
+  - Idempotence: a `go` statement that is already the only statement of an `if` whose condition is
+    `flags.Enabled(_, flags.K, true)` for the same key is left alone (a rerun prints
+    `nothing to apply`).
+  - Output (6.5, 7.1): `gated cleanup: 1 job`, `N jobs`, and `N routes, M jobs` for a mix;
+    `applyGate`'s line says `routes` for everything today. A job's row under it is
+    `  <file>:<line>  <target>`.
+  - Step 5 needs nothing new: `reports` is in `internal/jobs`, which `cmd/worker` imports, so main
+    gets `flags.Setup()` (the advanced script checks it).
+- **First:** `TestGateJobCleanup` in `internal/rewrite`: the worker's `cmd/worker/main.go` for
+  `cleanup`, compared with `tests/golden/worker-cleanup/cmd/worker/main.go` through `normalizeGo`
+  (`gate_test.go`), as `cmpgo` compares; the golden has step 5's `flags.Setup()`, which
+  `GateFile` doesn't add, so compare after `rewrite.BootstrapMain` or leave that line out.
+- **Done when** both `apply-jobs` scripts, the tier 1 `apply` scripts and `make check` pass.
+
+### S12 routers
+- **Goal:** first D-063's route-table defect. Then chi and gin routes from syntax (7.2), and
+  `apply` gates chi routes and refuses gin ones (Q28).
+- **Spec:** 7.2, 6.3.2 (the route-table rules for the defect).
+- **Tests:** `routers/standard-chi-and-gin`, `routers/advanced-chi-apply` (2).
+- **Needs:** the advanced script needs the network (`go get`, and `go mod tidy` fetches chi
+  v5.5.0). The standard script is offline. Unit tests offline.
+- **The defect first, with a unit test:** a route-table entry under a pointer element type
+  (`[]*Route{{...}}`) or typed through an alias (`type R = Route`) counts (6.3.2):
+  `routeTableEntry` (`internal/scan/routes.go`) takes `types.Unalias` of the literal's type, then
+  a pointer's element, before its switch. The test loads a small module with types through
+  `loadModule(t *testing.T, files map[string]string) *load.Module` (`routes_test.go`), as the
+  route tests do.
+- **Reuse:** `candidateFor(f *load.File, pattern string, handler ast.Expr, via string, node
+  ast.Node, takesFunc bool) Candidate`; `constString(f *load.File, e ast.Expr) (string, bool)`;
+  scan's `importNames(f *ast.File) map[string]string` for the files that import chi or gin; code in
+  a new file `internal/scan/routers.go` (`routes.go` is 386 lines already).
+- **Traps:**
+  - Reported once (7.2). Without types, `findSyntaxRoutes` takes any `x.Handle` or
+    `x.HandleFunc` as `ServeMux`'s, so chi's `r.Handle("/files/*", ...)` would come out twice
+    (`route:/files/*` and `#2`); with types, chi's `Get` matches the registrar signature. Collect
+    the calls the chi and gin rules match first, and have both other paths skip those call nodes.
+  - Prefixes: chi's `X.Route(prefix, func(r chi.Router) {...})` nests (a stack while walking the
+    literal's body); gin's `g := X.Group(prefix)` is tracked by variable name within one function,
+    a group of a group adding both. Join without doubling `/`. gin's `:id` and `*path` stay.
+  - `handler` is the last handler argument as `types.ExprString` prints it; `line` the call's;
+    `func` the enclosing named function (`api.Router`), also inside `Route`'s function literal.
+  - `takesFunc` for chi: `Handle` false (`Gate`), every other method true (`GateFunc`), Q28;
+    the golden gates `stats` and `deleteItem` with `GateFunc`.
+  - `apply` with a gin candidate exits 1 before any change, with Q28's message.
+  - The typed path is tested offline with a stub module: a `t.TempDir()` module whose `go.mod`
+    requires `github.com/go-chi/chi/v5 v5.5.0` and has `replace github.com/go-chi/chi/v5 =>
+    ./chistub`, with a few lines of `Router`, `Mux`, `Get`, `Route` and `Handle` in the stub.
+    `loadModule` writes its own `go.mod`, so write this one in a variant of it.
+- **First:** `TestRouteTablePointerAndAlias` for the defect.
+- **Done when** both `routers` scripts, the `scan-routes` scripts and `make check` pass.
+
+S13's prompt (`internal/propose/prompts/propose.v1.md`) is written by the agent and reviewed by the
+owner; the tests check the request and the validation, not the prompt's wording.
 
 ## Tier 3 (only if tier 2 is done early)
 

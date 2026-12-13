@@ -153,9 +153,14 @@ its test passing.
 
 ## 8. Sprint 2
 
-Tier 2, 25 tests, in the plan's priority order: the OFREP provider, flagd and `toggle`, deploy
-snippets and the Glas demo first (what Demo Day needs), then pull requests and GitHub sign-in,
-then the model-backed `propose`, then jobs and chi/gin routers. Each slice is a card sized to one
-stretch, with its traps named, and the defects carried from tier 1 placed on the cards that touch
-their code. The dated schedule, what is done by the 21 Dec review and what is cut first are in
-`docs/PLAN.md`.
+Tier 2, 25 tests, planned on 13 Dec as ten cards (`docs/PLAN.md`, D-066), in the plan's priority
+order: the OFREP provider (S16), flagd and `toggle` (S17), the deploy snippets (S18) and Glas end
+to end (S19) first, since Demo Day needs them; then pull requests (S15) and GitHub sign-in (S14);
+then the model-backed `propose` (S13); then jobs (S11a, S11b) and chi/gin routers (S12). Each card
+names the functions to reuse, the traps tier 1 fell into and the unit test to write first, and
+carries at most two defects from earlier slices. Planning found twelve spec gaps (answered, Q23 to
+Q34) and two locked scripts that could never pass (fixed as logged interventions, D-065).
+
+By the sprint review on 21 Dec: S16 to S19, 40 of 56 if on time, with the Glas demo (UX test U15)
+run live. If time runs short, S12 is cut first, then S11b, S11a and S13; goal G2 (20 of 25) holds
+as long as S11a is done.

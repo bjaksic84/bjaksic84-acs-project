@@ -1547,3 +1547,43 @@ flagd v0.18.2 and go-keyring v0.2.8 exist as tags; `scan-jobs`, `apply-jobs`, `r
 `$FAKEGITHUB_LOG` and `$FAKELLM_LOG` grep against the fakes' key order included. The scripts lint
 (`TestScripts`) and the runner's own tests pass on a scratch copy.
 
+## D-066 Tier 2 is planned: ten cards and Sprint 2's schedule (2026-12-13)
+
+Tier 2's table became ten cards in `docs/PLAN.md`, written as S10's was (D-064): the functions to
+reuse with their real signatures, read in the code as it is now (D-061), the traps tier 1 fell
+into, the unit test to write first, what each session needs from the owner's machine and which
+scripts run offline. The reviewing model proposed thirteen, splitting S17, S15 and S14 as S7 and
+S9 had to be split after the fact; the owner chose fewer, bigger cards: S16, S17, S18, S19, S15,
+S14 and S13 whole, S11 split into S11a (scan) and S11b (apply), as D-063 advised, and S12. The
+sizes rest on S8 to S10-2: a command of about 200 lines whose card names its reuse and traps took
+26 to 49 minutes (S10-2, S8); S9b's three hours came from digging its reuse out of a 300-line
+function, which the cards now do for the agent. S17 (four scripts and two defects) is the
+largest; its card orders the work so a stop at two hours leaves whole steps committed.
+
+Carried defects, at most two a card (D-053): Q20 on S16 (D-060); D-064's two `status` defects on
+S17; D-063's route-table defect on S12. The S10-2 review listed no others.
+
+Predicted errors, planned away in the cards: writing `flagwire.toml` back through the TOML library
+(it drops the comments) instead of editing the `providers` line; the flagd file replaced by a
+rename (the toggle script's hard link and Docker's bind mount both need it rewritten in place);
+`"draft": false` and `"temperature": 0` dropped by `omitempty`; chi's `r.Handle` reported twice,
+once by the old syntactic `ServeMux` rule; a job's `anonymous` left out when false; anonymous jobs
+numbered as Go numbers closures; `GET /repos/...` sent when `--base` is given; the real keychain
+touched by a unit test; `auth` asking for a `go.mod`; a stale scan (D-062); one call per name
+where an API takes them all (D-061).
+
+The schedule is in PLAN.md: S16 to S19 by the sprint review on Mon 21 Dec, the demo path (40 of
+56 if on time); S15, S14, S13, S11a, S11b and S12 from 22 to 30 Dec, with 24 to 26 Dec free and
+31 Dec to 3 Jan as buffer. Cut first: S12, then S11b, then S11a, then S13; G2 (20 of 25) holds
+while S11a is done. INT-071.
+
+## D-067 The Sprint 1 checkpoint's finding (2026-12-13)
+
+For the milestone, the checkpoint talk and the written deliverable (`docs/course/`), the owner
+chose one finding made of three: fit every step to the about 34K tokens between two checkpoints,
+through the load and inference settings (D-013, D-016, D-024, D-026, D-031, D-032, D-037), the
+harness (D-027, D-032, D-048, D-062) and the slice size (D-047, D-053). The numbers come from
+`score.csv`, `INTERVENTIONS.md` and the twenty session files: the four sessions sized by the
+feature took 926 of 1,830 minutes and made 6 of the 31 tests pass; the owner stepped into a session
+12 times in the first eight sessions and the three discarded starts, and 4 times in the twelve
+since S7a.
