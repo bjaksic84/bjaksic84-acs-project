@@ -1,4 +1,4 @@
-# Sprint 1 milestone (self-submitted on Moodle by Sun 13 Dec)
+# Sprint 1 milestone
 
 **flagwire**, Agentic Computer Science, UL FRI 2026/27. Bojan Jakšić.
 
