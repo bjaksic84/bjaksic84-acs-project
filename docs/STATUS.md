@@ -1,16 +1,15 @@
 # Status
 
-Updated 2026-12-13 (tier 2 planned; S16 is next).
+Updated 2026-12-19 (S16 done; S17 is next).
 
 ## Current slice
 
-**S16 provider** (`docs/PLAN.md`), the first of tier 2's ten cards: first Q20 (a `flagwire.toml`
-that doesn't parse fails every command that reads it), then `provider add ofrep` and
-`provider list`. Tier 1 is done, 31 of 31.
+**S17 flagd** (`docs/PLAN.md`), the second of tier 2's ten cards. S16 provider is done
+(first Q20, then `provider add ofrep` and `provider list`); score is 32 of 56.
 
 ## Score
 
-31 of 56 locked tests pass (tier 1: 31/31, tier 2: 0/25); 3 tier 3 drafts aren't counted.
+32 of 56 locked tests pass (tier 1: 31/31, tier 2: 1/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -204,6 +203,19 @@ that doesn't parse fails every command that reads it), then `provider add ofrep`
 - 2026-12-13: tier 2 planned (D-066): ten cards with their reuse and traps, and Sprint 2's
   schedule. Q1, Q5 and Q23 to Q34 answered and written into the spec (D-065, INT-070); two
   locked scripts that couldn't pass were fixed (INT-068, INT-069). Score unchanged: 31 of 56.
+- 2026-12-19: S16 done (`docs/sessions/2026-12-19-S16-1.md`). First Q20 (`93bea06`):
+  `config.Load` returns `flagwire.toml: <message>` for parse and type errors, and every
+  caller prints it as is, so a `flagwire.toml` that doesn't parse fails every command
+  that reads it. Then `flagwire provider add ofrep` and `flagwire provider list`
+  (`52eff0a`, `4d480aa`): `AddProvider` edits the raw TOML bytes (comments and key order
+  kept); `provider add` checks the preconditions in order — already enabled (exit 0),
+  the manifest's keys, git preconditions and `verifyPrecheck` — then backs up
+  `flagwire.toml`, adds `ofrep`, regenerates the flags package (with `setup_ofrep.go`),
+  records go.mod and go.sum, runs step 6 and verification, and commits on
+  `flagwire/provider-ofrep` with subject `feat(flags): add the ofrep flag provider` and no
+  Flags trailer; `provider list` prints the configured providers one per line.
+  `provider/basic-add-ofrep` passes; score is 32 of 56 (tier 2: 1/25).
+  Committed `93bea06`, `52eff0a`, `4d480aa`, `56c7253`.
 
 ## Next
 
