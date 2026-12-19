@@ -112,17 +112,17 @@ func commitMessage(keys, verifyCommands []string, verified bool) string {
 }
 
 // commitMessageBody is a commit's trailers after its subject: the Flags,
-// Verified and Generated-by lines (spec 6.5, shared by adopt).
+// Verified and Generated-by lines (spec 6.5, shared by adopt). The Flags
+// line is omitted when there are no keys (spec 7.6, provider add).
 func commitMessageBody(subject string, keys, verifyCommands []string, verified bool) string {
 	verifiedLine := "skipped"
 	if verified {
 		verifiedLine = strings.Join(verifyCommands, " && ")
 	}
-	return strings.Join([]string{
-		subject,
-		"",
-		"Flags: " + strings.Join(keys, ", "),
-		"Verified: " + verifiedLine,
-		"Generated-by: flagwire " + Version,
-	}, "\n")
+	lines := []string{subject, ""}
+	if len(keys) > 0 {
+		lines = append(lines, "Flags: "+strings.Join(keys, ", "))
+	}
+	lines = append(lines, "Verified: "+verifiedLine, "Generated-by: flagwire "+Version)
+	return strings.Join(lines, "\n")
 }
