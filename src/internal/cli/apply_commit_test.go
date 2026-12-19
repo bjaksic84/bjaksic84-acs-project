@@ -58,6 +58,19 @@ func TestCommitMessage(t *testing.T) {
 	}
 }
 
+func TestCommitMessageBodyOmitsFlagsWhenNoKeys(t *testing.T) {
+	// provider add commits with no keys: the Flags line is absent, the
+	// Verified and Generated-by lines stay (spec 7.6).
+	got := commitMessageBody("feat(flags): add the ofrep flag provider",
+		nil, []string{"go build ./..."}, true)
+	want := "feat(flags): add the ofrep flag provider\n\n" +
+		"Verified: go build ./...\n" +
+		"Generated-by: flagwire " + Version
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestChangedFiles(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
