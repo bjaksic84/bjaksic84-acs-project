@@ -216,12 +216,16 @@ Updated 2026-12-19 (S16 done; S17 is next).
   Flags trailer; `provider list` prints the configured providers one per line.
   `provider/basic-add-ofrep` passes; score is 32 of 56 (tier 2: 1/25).
   Committed `93bea06`, `52eff0a`, `4d480aa`, `56c7253`.
+  The check (D-068): it ended at step 9 and matches 7.6, `provider add`'s rollback included;
+  `apply`, `adopt` and `status` still say `scan module: flagwire.toml: ...`, and `provider list`
+  doesn't print `env` without a `providers` key; both go to S18 (INT-072). S17's "Done when" names
+  its unit tests (INT-073).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S17 flagd, S18 deploy,
-S19 Glas by the sprint review on Mon 21 Dec; then S15 pr, S14 auth, S13 propose with a model,
-S11a and S11b jobs, S12 routers.
+The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S17 flagd, S18 deploy
+(with S16's two defects first), S19 Glas by the sprint review on Mon 21 Dec; then S15 pr,
+S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers.
 
 ## Blocked
 

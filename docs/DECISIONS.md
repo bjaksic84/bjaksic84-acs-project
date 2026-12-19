@@ -1587,3 +1587,69 @@ harness (D-027, D-032, D-048, D-062) and the slice size (D-047, D-053). The numb
 feature took 926 of 1,830 minutes and made 6 of the 31 tests pass; the owner stepped into a session
 12 times in the first eight sessions and the three discarded starts, and 4 times in the twelve
 since S7a.
+
+## D-068 S16's check: `provider` passes and matches 7.6; two misses go to S18; S17's unit tests are part of its card (2026-12-19)
+
+From the export (`ddada78`) and the owner's copy of the chat: 80 minutes (14:28:33 to 15:48:17),
+eight checkpoints, 230 tool calls with four failed (three edits whose old text didn't match, one
+read) and no denial, 62% of the generated tokens reasoning, two budget cuts. The card fit: Q20
+committed 17 minutes in (`93bea06`), `AddProvider` at 45 (`52eff0a`), and
+`provider/basic-add-ofrep` passed on its first run about 65 minutes in (`4d480aa` at 70);
+unit tests
+(`56c7253`), one `make score` (32 of 56), Result and `STATUS.md` (`c1da469`), the Notes
+(`93d8c9a`). It ended at step 9. Four checkpoints said "Git is ahead of your Next step": each
+came between writing code and updating the Notes, and the agent caught up from git each time. Six
+thoughts ran over two minutes and both budget cuts came while it designed `AddProvider` and
+`provider.go` in its reasoning, code included, against `AGENTS.md`; both built first time. It
+copied the card's Reuse list into its Notes, every call matches it, and it still read `runApply` by
+range four times and five other `apply_*.go` files to confirm the order and the output, about one
+stretch.
+
+| | S10-2 | S16-1 |
+|---|---|---|
+| Minutes | 26 | 80 |
+| Checkpoints | 2 | 8 |
+| Thoughts over 2 minutes, budget cuts | 1, 0 | 6, 2 |
+| Reasoning share of generated | 60% | 62% |
+| Tool calls (failed) | 85 (1) | 230 (4) |
+| Lines changed (src, with tests) | about 300 | 752 |
+| Score after | 31 | 32 |
+| Interventions (in, after) | 0, 1 | 0, 2 |
+
+Checked on the pushed commits with Go 1.24.7, the stand-in for `load.Load` and
+`docs/review/fakego.sh` for steps 6 to 8: each commit alone is gofmt-clean, vets and passes its
+unit tests; no fixture names or expected values in `src/`, no assertion weakened, no locked file.
+On the binary: a `flagwire.toml` that doesn't parse, or says `providers = "env"`, makes every
+command that reads it exit 1 before any change; `scan` works without the file and `init --force`
+rewrites a broken one. `AddProvider` changes only the `providers` line, also for a multi-line
+array, a comment after it, no spaces, single quotes, CRLF, a missing key and a commented line, and
+fails before writing on what it can't place. `provider add ofrep` follows the card's order; its
+preconditions, flags, branch rule, commit message (no `Flags:`), `setup_ofrep.go` and rollback
+(verify exit 3, `go get` exit 1, a pre-commit hook exit 1) are right, and `apply`'s message is
+unchanged.
+
+Two misses, neither in a script:
+
+- `apply`, `adopt` and `status` print `flagwire: scan module: flagwire.toml: ...`, where 5.1's line
+  is exact: `freshScan` and `adoptScan` wrap `BuildDoc`'s error. The card asked for a Q20 unit
+  test per command; the agent wrote two, for `config.Load` and `modelConfigured`, and the defect is
+  in the three it didn't test. Removing the wrap gives the exact line for all three and fails no
+  unit test (checked).
+- 5.1's "`env` always": `provider list` prints the array as it is, so a file without the key
+  prints nothing, though the card said "`list` prints `env`, then `ofrep`"; its own case "no
+  flagwire.toml prints nothing" asserts that (D-064's lesson: a new test can pin a defect). And
+  `AddProvider` turns `providers = []` into `["ofrep"]`.
+
+S17 already carries two defects (INT-067), so it is full; the owner put both on S18, the smallest
+card, each with a unit test, before the snippets (INT-072). And since S16 stopped at its script,
+S17's "Done when" now names the card's unit tests as well (INT-073), the one change for the next
+session, the owner's choice.
+
+S17 against what S16 showed: S16 did about 750 lines in 80 minutes with every function and trap
+named. S17 is about twice that (the two `status` fixes, `internal/flagd` with `Sync` and `Toggle`,
+`sync.go`, `toggle.go`, the `flagd` field, `--k8s-configmap`) and has four scripts, so expect two
+sessions: the first should reach `flagd/basic-sync` well inside the stop rule, and the second goes
+on with the same card (D-066). Its Reuse names (`statusUses`, `statusFlag`, `statusDoc`,
+`printStatus`, `defaultText`, `manifest.Write`, the raw `Flags` map, `config.FlagdFile`) all
+match the code at `ddada78`. Its traps already say how to write the JSON byte for byte, which is
+where S16 spent its long thoughts (`AddProvider`'s byte edits).

@@ -520,13 +520,32 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **First:** `TestStatusUndeclaredSDKs` for the first defect (the changed `TestStatusUses` can be
   it). Then `TestSyncNew` in `internal/flagd`: the basic script's manifest in, its `want.flagd.json`
   out, byte for byte.
-- **Done when** the four `flagd` scripts, the two `status` scripts and `make check` pass.
+- **Done when** the four `flagd` scripts, the two `status` scripts, the unit tests this card names
+  (`TestStatusUndeclaredSDKs` or the changed `TestStatusUses`, one for the one-line default,
+  `TestSyncNew`, one for `Toggle`) and `make check` pass. The unit tests are part of the card, not
+  extras after the scripts: S16 wrote two of the Q20 tests its card asked for, and the one defect
+  it left was in the commands it didn't test (D-068).
 
 ### S18 deploy
 - **Goal:** `flagwire deploy snippet compose|k8s` prints the text in `tests/golden/deploy/`.
 - **Spec:** 7.8 (the golden files are part of it), Q29's paragraph.
 - **Tests:** `deploy/basic-compose`, `deploy/standard-k8s` (2).
 - **Needs:** nothing from the network.
+- **First, two defects from S16 (D-068), each with its unit test, one commit each, before the
+  snippets:**
+  - 5.1's line for a bad `flagwire.toml` is exact, but `apply`, `adopt` and `status` print
+    `flagwire: scan module: flagwire.toml: ...`: `freshScan` (`internal/cli/apply.go`) and
+    `adoptScan` (`internal/cli/adopt.go`) wrap `scan.BuildDoc`'s error in `scan module: %w`.
+    Return `BuildDoc`'s error as it is (keep `load module: %w` on `load.Load`'s). The test:
+    `freshScan` and `adoptScan` on a module whose `flagwire.toml` says `providers = "env"` give an
+    error that starts `flagwire.toml: `.
+  - 5.1: `env` is always a provider. `runProviderList` (`internal/cli/provider.go`) prints the
+    array as it is, so a file without a `providers` key prints nothing; it prints `env` first,
+    then every other provider in the file's order (`env`, `ofrep`), whatever the array holds (no
+    key, `[]`, `["ofrep"]`). `config.AddProvider` (`internal/config/provider.go`) puts `"env"`
+    first when an existing array lacks it, so `providers = []` gives `["env", "ofrep"]`. The case
+    "no flagwire.toml prints nothing" in `TestRunProviderList` asserts the defect: change it to
+    `env`, and add a file without the key and one with `[]`; add `[]` to `TestAddProvider`.
 - **Reuse:** `config.Load` (`FlagdFile`, default `flags.flagd.json`); `registerDir`; the command
   needs `init` (Q30). Code in `internal/flagd/snippet.go` (9.1), the command in
   `internal/cli/deploy.go`.
@@ -541,8 +560,10 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     names `<app>-flags` too; each line of the file's current content is indented four spaces, and
     the file's final newline must not become a line of four spaces. A missing file: exit 1,
     `flagwire: <file> does not exist; run flagwire sync flagd`, before printing anything.
-- **First:** `TestComposeSnippet`: defaults in, `tests/golden/deploy/compose-app.yaml` out.
-- **Done when** both `deploy` scripts and `make check` pass.
+- **First:** the `freshScan`/`adoptScan` test above. Then, for the snippets,
+  `TestComposeSnippet`: defaults in, `tests/golden/deploy/compose-app.yaml` out.
+- **Done when** the two fixes' unit tests, both `deploy` scripts and `make check` pass, and the
+  `provider` and tier 1 scripts still do.
 
 ### S19 Glas
 - **Goal:** the whole flow on Glas v0.1.0: `e2e-glas` (2). Then the demo is the owner's (UX tests

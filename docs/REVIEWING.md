@@ -170,3 +170,15 @@ there as `wip(...)`, push, and send the chat (D-053).
 - Tier 2's cards are written; a defect a review finds goes to the next card that touches the same
   code, at most two a card (D-053), and a card that runs past the stop rule goes on in a second
   session of the same card.
+
+## What S16's review found (D-068)
+
+- The agent treats the card's script as the finish line: S16's card named five Q20 unit tests, the
+  agent wrote two, and the defect was in the commands it skipped. Probe every command a card names,
+  not only the ones its script runs; S17's "Done when" now names its unit tests (INT-073).
+- `fakego.sh`'s `go get` adds only go-sdk's line, whatever is asked: enough for `provider add`'s
+  steps 6 to 8 and its rollback (`git status` clean after), not for checking the ofrep line in
+  `go.mod`, which only the owner's `make test` sees.
+- A probe of a raw-bytes editor (`AddProvider`) is a scratch test that logs input and output for a
+  list of odd files (quoted keys, CRLF, strings holding `[x]`); a safe failure before any write is
+  fine, a silent wrong edit isn't.
