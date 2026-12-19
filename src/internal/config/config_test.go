@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -103,6 +104,32 @@ commands = ["go build ./...", "go test ./...", "false"]
 			}
 			if !reflect.DeepEqual(cfg, tt.want) {
 				t.Fatalf("Load = %+v, want %+v", cfg, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadErrorPrefix(t *testing.T) {
+	// Spec 5.1: a bad flagwire.toml fails every command that reads it with
+	// `flagwire: flagwire.toml: <the parser's message>`; Load carries the
+	// message after `flagwire.toml:` so callers print it as is.
+	tests := []struct {
+		name string
+		file string
+	}{
+		{name: "unparseable", file: "commands = [\n"},
+		{name: "wrong type", file: "module = 42\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, dir, "flagwire.toml", tt.file)
+			_, err := Load(dir)
+			if err == nil {
+				t.Fatal("Load: want error")
+			}
+			if !strings.HasPrefix(err.Error(), "flagwire.toml:") {
+				t.Fatalf("error = %q, want it to start with %q", err, "flagwire.toml:")
 			}
 		})
 	}

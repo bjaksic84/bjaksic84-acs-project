@@ -155,8 +155,14 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 	jsonOut := fs.Lookup("json").Value.String() == "true"
 	noLLM := fs.Lookup("no-llm").Value.String() == "true"
 
-	if !noLLM && modelConfigured(dir) {
-		return failf(ExitFail, "model-backed propose is not available in this build; use --no-llm")
+	if !noLLM {
+		configured, err := modelConfigured(dir)
+		if err != nil {
+			return failf(ExitFail, "%v", err)
+		}
+		if configured {
+			return failf(ExitFail, "model-backed propose is not available in this build; use --no-llm")
+		}
 	}
 
 	mod, err := load.Load(dir)
@@ -193,13 +199,14 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 
 // modelConfigured reports whether a model is configured (spec 5.1): an
 // [llm] table in flagwire.toml, or the FLAGWIRE_LLM_BASE_URL environment
-// variable, which overrides the file.
-func modelConfigured(dir string) bool {
+// variable, which overrides the file. It returns the Load error for a bad
+// flagwire.toml (spec 5.1), which the caller prints as is.
+func modelConfigured(dir string) (bool, error) {
 	cfg, err := config.Load(dir)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return cfg.ModelConfigured()
+	return cfg.ModelConfigured(), nil
 }
 
 // writeProposalsJSON writes .flagwire/proposals.json with the exact bytes

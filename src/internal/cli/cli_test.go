@@ -122,7 +122,11 @@ func TestModulePreconditions(t *testing.T) {
 
 func TestModelConfigured(t *testing.T) {
 	t.Run("no flagwire.toml", func(t *testing.T) {
-		if modelConfigured(t.TempDir()) {
+		ok, err := modelConfigured(t.TempDir())
+		if err != nil {
+			t.Fatalf("modelConfigured: %v", err)
+		}
+		if ok {
 			t.Fatal("modelConfigured = true without flagwire.toml")
 		}
 	})
@@ -132,7 +136,11 @@ func TestModelConfigured(t *testing.T) {
 			[]byte("module = \"example.com/x\"\n\n# [llm]\n# base_url = \"http://127.0.0.1:1234/v1\"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if modelConfigured(dir) {
+		ok, err := modelConfigured(dir)
+		if err != nil {
+			t.Fatalf("modelConfigured: %v", err)
+		}
+		if ok {
 			t.Fatal("modelConfigured = true with only a commented [llm] table")
 		}
 	})
@@ -142,14 +150,36 @@ func TestModelConfigured(t *testing.T) {
 			[]byte("module = \"example.com/x\"\n\n[llm]\nbase_url = \"http://127.0.0.1:1234/v1\"\nmodel = \"qwen3.8-27b-gsq-rco\"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if !modelConfigured(dir) {
+		ok, err := modelConfigured(dir)
+		if err != nil {
+			t.Fatalf("modelConfigured: %v", err)
+		}
+		if !ok {
 			t.Fatal("modelConfigured = false with an [llm] table")
 		}
 	})
 	t.Run("environment variable", func(t *testing.T) {
 		t.Setenv("FLAGWIRE_LLM_BASE_URL", "http://127.0.0.1:1234/v1")
-		if !modelConfigured(t.TempDir()) {
+		ok, err := modelConfigured(t.TempDir())
+		if err != nil {
+			t.Fatalf("modelConfigured: %v", err)
+		}
+		if !ok {
 			t.Fatal("modelConfigured = false with FLAGWIRE_LLM_BASE_URL set")
+		}
+	})
+	t.Run("bad flagwire.toml", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "flagwire.toml"),
+			[]byte("module = \n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ok, err := modelConfigured(dir)
+		if err == nil {
+			t.Fatalf("modelConfigured: expected an error for a bad flagwire.toml, got %v", ok)
+		}
+		if !strings.HasPrefix(err.Error(), "flagwire.toml:") {
+			t.Errorf("error = %q, want it to start with %q", err, "flagwire.toml:")
 		}
 	})
 }

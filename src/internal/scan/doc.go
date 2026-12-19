@@ -3,13 +3,18 @@ package scan
 import (
 	"sort"
 
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 )
 
 // BuildDoc assembles the full scan document for a loaded module: toggles,
 // route candidates and flags in use (spec 6.3). Every list is present even
-// when empty.
+// when empty. A bad flagwire.toml is returned as is (spec 5.1) before any
+// finding is made.
 func BuildDoc(dir string, mod *load.Module) (ScanDoc, error) {
+	if _, err := config.Load(dir); err != nil {
+		return ScanDoc{}, err
+	}
 	skip := flagsPackageSkip(dir, mod)
 	toggles := append(envToggles(mod, skip), flagToggles(mod, skip)...)
 	return ScanDoc{

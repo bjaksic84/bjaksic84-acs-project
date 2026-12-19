@@ -49,7 +49,9 @@ func Load(dir string) (Config, error) {
 	}
 	var cfg Config
 	if err := toml.Unmarshal(data, &cfg); err != nil {
-		return Config{}, fmt.Errorf("parse flagwire.toml: %w", err)
+		// Spec 5.1: the caller prints the message as `flagwire:
+		// flagwire.toml: <the parser's message>`.
+		return Config{}, fmt.Errorf("flagwire.toml: %w", err)
 	}
 	return cfg, nil
 }
