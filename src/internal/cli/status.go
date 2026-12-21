@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -37,6 +39,9 @@ type statusFlag struct {
 	Description string          `json:"description"`
 	Env         string          `json:"env"`
 	Uses        []statusUse     `json:"uses"`
+	// Flagd is the flag's defaultVariant in the flagd file: set only when
+	// that file exists, "missing" when the flag is not in it (spec 6.8).
+	Flagd string `json:"flagd,omitempty"`
 }
 
 // statusDoc is the document printed by `flagwire status --json` (spec 6.8).
@@ -72,6 +77,14 @@ func runStatus(fs *flag.FlagSet, args []string) int {
 	if cfg.EnvPrefix == "" {
 		cfg.EnvPrefix = "FLAG_"
 	}
+	if cfg.FlagdFile == "" {
+		cfg.FlagdFile = "flags.flagd.json"
+	}
+
+	flagdVariants, flagdFile, err := loadFlagdVariants(dir, cfg.FlagdFile)
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
 
 	uses, codeKeys := statusUses(doc)
 
@@ -92,13 +105,21 @@ func runStatus(fs *flag.FlagSet, args []string) int {
 		if u == nil {
 			u = []statusUse{}
 		}
-		sd.Flags = append(sd.Flags, statusFlag{
+		sf := statusFlag{
 			Key:         key,
 			Default:     entry.DefaultValue,
 			Description: m.Description(key),
 			Env:         gen.EnvName(key, cfg.EnvPrefix),
 			Uses:        u,
-		})
+		}
+		if flagdFile {
+			if v, ok := flagdVariants[key]; ok {
+				sf.Flagd = v
+			} else {
+				sf.Flagd = "missing"
+			}
+		}
+		sd.Flags = append(sd.Flags, sf)
 		if len(u) == 0 {
 			sd.Unused = append(sd.Unused, key)
 		}
@@ -157,6 +178,10 @@ func statusUses(doc *scan.ScanDoc) (map[string][]statusUse, map[string]bool) {
 // not empty.
 func printStatus(sd statusDoc) {
 	for _, f := range sd.Flags {
+		if f.Flagd != "" {
+			fmt.Printf("%s  default %s  %d uses  flagd %s\n", f.Key, defaultText(f.Default), len(f.Uses), f.Flagd)
+			continue
+		}
 		fmt.Printf("%s  default %s  %d uses\n", f.Key, defaultText(f.Default), len(f.Uses))
 	}
 	if len(sd.Unused) > 0 {
@@ -165,6 +190,32 @@ func printStatus(sd statusDoc) {
 	if len(sd.Undeclared) > 0 {
 		fmt.Printf("undeclared: %s\n", strings.Join(sd.Undeclared, ", "))
 	}
+}
+
+// loadFlagdVariants reads the flagd file (spec 6.8) and returns each flag's
+// defaultVariant as written, true when the file exists and an error of the
+// form <path>: <parser message> when it is not valid JSON.
+func loadFlagdVariants(dir, path string) (map[string]string, bool, error) {
+	data, err := os.ReadFile(filepath.Join(dir, path))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("read %s: %w", path, err)
+	}
+	var doc struct {
+		Flags map[string]struct {
+			DefaultVariant string `json:"defaultVariant"`
+		} `json:"flags"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, false, fmt.Errorf("%s: %w", path, err)
+	}
+	v := make(map[string]string, len(doc.Flags))
+	for k, e := range doc.Flags {
+		v[k] = e.DefaultVariant
+	}
+	return v, true, nil
 }
 
 // defaultText renders a defaultValue for the plain report (spec 6.8): on or

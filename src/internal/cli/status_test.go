@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
@@ -90,6 +92,48 @@ func TestPrintStatusOmitsEmptyLists(t *testing.T) {
 	want := "a  default off  0 uses\n"
 	if got != want {
 		t.Fatalf("printStatus = %q, want %q", got, want)
+	}
+}
+
+func TestPrintStatusFlagd(t *testing.T) {
+	sd := statusDoc{
+		Flags: []statusFlag{
+			{Key: "admin", Default: json.RawMessage("true"), Uses: []statusUse{}, Flagd: "on"},
+			{Key: "catalog", Default: json.RawMessage("true"), Uses: []statusUse{}, Flagd: "missing"},
+			{Key: "plain", Default: json.RawMessage("false"), Uses: []statusUse{}},
+		},
+		Unused:     []string{},
+		Undeclared: []string{},
+	}
+	got := captureStdout(t, func() { printStatus(sd) })
+	want := "admin  default on  0 uses  flagd on\n" +
+		"catalog  default on  0 uses  flagd missing\n" +
+		"plain  default off  0 uses\n"
+	if got != want {
+		t.Fatalf("printStatus = %q, want %q", got, want)
+	}
+}
+
+func TestLoadFlagdVariants(t *testing.T) {
+	dir := t.TempDir()
+	if _, exists, err := loadFlagdVariants(dir, "flags.flagd.json"); err != nil || exists {
+		t.Fatalf("missing file: err=%v exists=%v", err, exists)
+	}
+	valid := `{"flags":{"admin":{"defaultVariant":"off"}}}`
+	if err := os.WriteFile(filepath.Join(dir, "flags.flagd.json"), []byte(valid), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v, exists, err := loadFlagdVariants(dir, "flags.flagd.json")
+	if err != nil || !exists || v["admin"] != "off" {
+		t.Fatalf("valid file: v=%v exists=%v err=%v", v, exists, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "flags.flagd.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists, err := loadFlagdVariants(dir, "flags.flagd.json"); err == nil || exists {
+		t.Fatalf("invalid file: exists=%v err=%v", exists, err)
+	} else if !strings.Contains(err.Error(), "flags.flagd.json:") {
+		t.Fatalf("invalid file error = %q, want it to name the path", err)
 	}
 }
 
