@@ -12,6 +12,13 @@ creates the app (GitHub, Settings, Developer settings, OAuth Apps, New, "Enable 
 pastes its client id, which is public; it goes into D-065 and S14's card before S14 starts.
 Until then spec 7.4's "no GitHub OAuth client id" error stands in for the default (Q31).
 
+**Q35. A non-boolean manifest flag that is already in the flagd file: kept or removed?** (open,
+2026-12-21, the S17 review) 7.7 says boolean manifest flags only, each other one "skipped" with a
+warning, and that flags not in the manifest are removed. A string flag whose key is also in the
+flagd file is neither: `sync flagd` keeps its entry as it is and prints only the warning. flagwire
+never writes such an entry, so only a hand-edited file has one. The reviewing model's lean: keep
+it (skipped means untouched) and say so in 7.7; no card changes. D-069.
+
 ## Answered
 
 **Q1. Docker Compose or Kubernetes for the flagd demo on Glas?** flagd in Docker beside Glas's

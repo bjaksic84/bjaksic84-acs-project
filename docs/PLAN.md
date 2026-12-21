@@ -560,10 +560,17 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     names `<app>-flags` too; each line of the file's current content is indented four spaces, and
     the file's final newline must not become a line of four spaces. A missing file: exit 1,
     `flagwire: <file> does not exist; run flagwire sync flagd`, before printing anything.
+- **Reuse for the file:** resolve it as `runToggle` does (`internal/cli/toggle.go`): `--file`, else
+  `cfg.FlagdFile`, else `flags.flagd.json`; read `filepath.Join(dir, file)`; name `file` as given
+  in messages. Its missing-file message is the same text as `toggle`'s.
 - **First:** the `freshScan`/`adoptScan` test above. Then, for the snippets,
-  `TestComposeSnippet`: defaults in, `tests/golden/deploy/compose-app.yaml` out.
-- **Done when** the two fixes' unit tests, both `deploy` scripts and `make check` pass, and the
-  `provider` and tier 1 scripts still do.
+  `TestComposeSnippet`: defaults in, `tests/golden/deploy/compose-app.yaml` out; and
+  `TestK8sSnippet`: `tests/golden/deploy/k8s-flags.flagd.json` in as it is, final newline
+  included, `--app glas`, `k8s-glas.yaml` out. A unit test takes the script's own input whole:
+  S17's `TestSyncNew` left out the string flag's `defaultValue`, so it passed over the bug the
+  basic script then hit (`e33f676`, D-069).
+- **Done when** the two fixes' unit tests, `TestComposeSnippet`, `TestK8sSnippet`, both `deploy`
+  scripts and `make check` pass, and the `provider`, `flagd` and tier 1 scripts still do.
 
 ### S19 Glas
 - **Goal:** the whole flow on Glas v0.1.0: `e2e-glas` (2). Then the demo is the owner's (UX tests
@@ -572,6 +579,25 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Tests:** `e2e-glas/standard-scan-and-propose`, `e2e-glas/advanced-apply-admin` (2). The advanced
   script first adds go-sdk's row to Glas's `docs/LICENSES.md`, since Glas's own
   `TestModulesHaveLicenceEntries` fails on a module in `go.mod` without one (INT-069).
+- **First, two defects from S17 (D-069), each with its unit test, one commit each, before the
+  scripts.** Both are in `internal/flagd/flagd.go`, which the demo's `sync flagd` and `toggle` run:
+  - JSON `null` makes `Sync` and `Toggle` panic (exit 2 and a Go stack trace, against "no panics
+    on bad input"): a file that is `null`, `{"flags": null}` (`json.Unmarshal` sets a map to nil
+    on `null`), or a flag whose entry is `null` (`Toggle` assigns into its nil map). `parseExisting`
+    refuses a top level, a `flags` value or a flag entry that isn't a JSON object, with an error,
+    so `sync flagd` and `toggle` exit 1 with `flagwire: ` and a message that names the file. The
+    test: `TestSyncNull` and `TestToggleNull`, those three files each give an error and no panic.
+  - `json.Marshal` and `json.MarshalIndent` escape `<`, `>` and `&` as `\u003c`, `\u003e` and
+    `\u0026`, inside a `json.RawMessage` too, so a kept entry's targeting (JSONLogic's `<` and `>`)
+    and other top-level keys such as `$evaluators` aren't kept as written (7.7), and `toggle`
+    changes lines besides the one `defaultVariant`. Encode through one helper:
+    `json.NewEncoder` with `SetEscapeHTML(false)`, plus `SetIndent("", "  ")` for the whole file
+    (`Encode` adds the final newline), and the same encoder for the `flags` map and the toggled
+    entry. The test: `TestSyncKeepsTargeting`: a file in flagwire's own format (two-space indent,
+    keys sorted, as `Sync` writes it) whose `admin` has
+    `"targeting": {"if": [{"<": [{"var": "age"}, 18]}, "on", "off"]}` and which has a
+    `$evaluators` key holding `"a&b"`: `Sync` with `admin` in the manifest gives the same bytes
+    back, and `Toggle` to the other variant changes only `admin`'s `defaultVariant` line.
 - **Needs:** a Glas checkout at tag `v0.1.0` that the agent may read, so under `/tmp` (D-049):
   before starting OpenCode the owner runs
   `git clone --branch v0.1.0 https://github.com/bjaksic84/glas.git /tmp/glas-v0.1.0` and
@@ -589,9 +615,12 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     `STATUS.md`.
   - `apply` on Glas runs Glas's own `go test ./...` as verification, a few minutes; it isn't a
     hang. Read the failing command's last 30 lines in flagwire's output before anything else.
-- **First:** no new unit test unless a failure needs a fix; then a unit test that reproduces it on
-  a small module in `t.TempDir()`, never on Glas.
-- **Done when** both `e2e-glas` scripts and `make check` pass with `FLAGWIRE_GLAS_DIR` set.
+- **First:** `TestSyncNull`, then `TestSyncKeepsTargeting` (above). After them, no new unit test
+  unless a failure needs a fix; then a unit test that reproduces it on a small module in
+  `t.TempDir()`, never on Glas.
+- **Done when** the two fixes' unit tests (`TestSyncNull`, `TestToggleNull`,
+  `TestSyncKeepsTargeting`), both `e2e-glas` scripts with `FLAGWIRE_GLAS_DIR` set, and
+  `make check` pass, and the `flagd` scripts still do.
 
 ### S15 pr
 - **Goal:** `flagwire pr` pushes the `flagwire/` branch and opens a pull request whose body is 7.5's

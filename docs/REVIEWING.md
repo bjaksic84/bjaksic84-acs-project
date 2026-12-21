@@ -182,3 +182,19 @@ there as `wip(...)`, push, and send the chat (D-053).
 - A probe of a raw-bytes editor (`AddProvider`) is a scratch test that logs input and output for a
   list of odd files (quoted keys, CRLF, strings holding `[x]`); a safe failure before any write is
   fine, a silent wrong edit isn't.
+
+## What S17's review found (D-069)
+
+- A card's coding advice carries its own defects: S17's trap said to write the file as
+  `manifest.Write` does, and `json.MarshalIndent` escapes `<`, `>` and `&`, even inside a
+  `json.RawMessage`. Before writing a library call into a card, run it on the input the spec
+  promises to keep (here, flagd targeting with `<`).
+- Probe every JSON reader with `null` at each level (the whole file, a map field, an entry):
+  `json.Unmarshal` sets a map to nil on `null`, and the first assignment panics. A scratch
+  `probe_test.go` that recovers and prints each case shows them all in one run.
+- A unit test can pass over the bug its script hits when its input is a reduced copy of the
+  script's: `TestSyncNew` left out the string flag's `defaultValue`. Compare a new test's input
+  with the script's, not only its assertions.
+- A fake that stands in for a command (`kubectl`) must end with `exit 0`: a shell script whose
+  last command is a false `[ -n "$X" ] && ...` exits 1. Log each call to its own file by role, not
+  by a count, since piped runs start together.

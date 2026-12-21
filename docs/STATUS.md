@@ -232,11 +232,16 @@ Updated 2026-12-21 (S17 done; S18 is next).
   `os.WriteFile` (same inode), and `--k8s-configmap NAME` pipes `kubectl create configmap
   ... --dry-run=client -o yaml` into `kubectl apply -f -`. All four `flagd` tests pass and
   both `status` tests still pass; score is 36 of 56 (tier 2: 5/25).
+  The check (D-069): it ended at step 9 in 87 minutes and matches 7.7 and 6.8; JSON `null` in the
+  flagd file makes `sync` and `toggle` panic, and the file's encoding escapes `<`, `>` and `&` in
+  kept targeting; both go to S19 (INT-074). S18's first unit tests take the scripts' own inputs
+  (INT-075). Q35 is open.
 
 ## Next
 
 The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S18 deploy
-(with S16's two defects first), S19 Glas by the sprint review on Mon 21 Dec; then S15 pr,
+(with S16's two defects first), S19 Glas (with S17's two defects first) by the sprint review on
+Mon 21 Dec; then S15 pr,
 S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers.
 
 ## Blocked

@@ -1653,3 +1653,84 @@ on with the same card (D-066). Its Reuse names (`statusUses`, `statusFlag`, `sta
 `printStatus`, `defaultText`, `manifest.Write`, the raw `Flags` map, `config.FlagdFile`) all
 match the code at `ddada78`. Its traps already say how to write the JSON byte for byte, which is
 where S16 spent its long thoughts (`AddProvider`'s byte edits).
+
+## D-069 S17's check: `flagd` passes and matches 7.7 and 6.8; two JSON misses go to S19; S18's tests take the scripts' inputs whole (2026-12-21)
+
+From the export (`6d80225`) and the owner's copy of the chat: 87 minutes (08:54:22 to 10:21:13),
+seven checkpoints, 226 tool calls with five failed (all edits whose old text didn't match, four of
+them while trimming the Notes) and no denial, 59% of the generated tokens reasoning, four budget
+cuts. The largest card fit in one session: the two `status` defects at 10 and 12 minutes
+(`3a35d5d`, `49d6a18`), `internal/flagd` at 40 (`6778975`), `status`'s `flagd` field at 53
+(`3f94158`), `flagd/basic-sync` passing at about 68 (`e33f676`, `83fb7ae`), `toggle` and the other
+three scripts at 80 (`770b426`), one `make score` (36 of 56), Result and `STATUS.md` (`c5f3589`)
+and the score row (`97f86ae`). It ended at step 9, with no intervention. It wrote every unit test
+the card's "Done when" names (INT-073) and eight more. Against the card's Reuse list, it still
+read `status.go` whole twice and `manifest.go` and `config.go` whole. Three of the four budget cuts
+came while it designed `Sync`, `sync.go` and `toggle.go` with code in its reasoning, as in S16;
+the fourth while it retyped its Notes, which went over the checkpoint's 6,000 characters three
+times (about ten minutes of trimming, one rewrite of the session file).
+
+| | S16-1 | S17-1 |
+|---|---|---|
+| Minutes | 80 | 87 |
+| Checkpoints | 8 | 7 |
+| Thoughts over 2 minutes, budget cuts | 6, 2 | 8, 4 |
+| Reasoning share of generated | 62% | 59% |
+| Tool calls (failed) | 230 (4) | 226 (5) |
+| Lines changed (src, with tests) | 752 | 1,014 |
+| Score after | 32 | 36 |
+| Interventions (in, after) | 0, 2 | 0, 2 |
+
+Checked on the pushed commits with Go 1.24.7 and the stand-in for `load.Load`: each commit alone
+is gofmt-clean, vets and passes its unit tests; no fixture names or expected values in `src/`, the
+only assertion removed is `TestStatusUses`'s old loop (the card's change), no locked file. The
+`flagd`, `status` and `cli` scripts pass on the binary. Probes, on the binary and the package:
+`undeclared` on the `sdks` fixture lists only the OpenFeature keys; an object default is one line;
+`sync flagd` writes the bytes 7.7 asks for, keeps a known entry whole (targeting included) and
+other top-level keys, removes stale flags, writes in place (sync too: same inode, a hard link sees
+it), warns on stderr only, prints the lines in key order and `wrote <path>` as given, and with
+`--dry-run` writes nothing; `status`'s field and plain line follow 6.8 and Q26; `toggle`'s checks
+come in the card's order with Q30's and 7.7's messages, and it changes one line of a file it wrote;
+a fake `kubectl` that logs its arguments and stdin sees two runs, no shell, `--context` first and
+only when given, `--namespace default`, the absolute path, the first run's stdout as the second's
+stdin, and a failing run exits 1 with its stderr. Mutation checks kill each defect fix and most of
+the new tests' targets; `sync`'s in-place write and the command's sort of the lines aren't pinned
+by any test.
+
+Two misses, neither in a script, both `go-api`:
+
+- JSON `null` makes `Sync` and `Toggle` panic (exit 2, a stack trace): `json.Unmarshal` sets a map
+  to nil on `null`, so a `null` file and `"flags": null` panic in `sync`, and a flag entry `null`
+  panics in `toggle`. `AGENTS.md`: no panics on bad input.
+- `json.Marshal` and `json.MarshalIndent` escape `<`, `>` and `&`, also inside a `json.RawMessage`,
+  so a kept entry's targeting (JSONLogic's `{"<": ...}`) comes back as `"\u003c"` and `$evaluators`
+  strings as `\u0026`: 7.7 keeps the entry "as it is", and `toggle` then changes lines besides the
+  one `defaultVariant`. Semantically the JSON is the same, so flagd still reads it; a person who
+  edits targeting by hand gets it back escaped. The card's own trap said to write the file as
+  `manifest.Write` does, and `manifest.Write` has the same escaping for a description with `&`:
+  the reviewing model's advice carried it in. `manifest.Write` isn't carried (no card has room);
+  the fix's helper can serve it later. An encoder with `SetEscapeHTML(false)` and
+  `SetIndent("", "  ")` keeps both (tried before writing it into the card).
+
+Not a defect but a gap: a non-boolean manifest flag already in the flagd file keeps its entry, with
+only the warning; Q35 asks the owner whether 7.7 should say so.
+
+S18 already carries S16's two defects (INT-072) and no later card touches `internal/flagd`, so,
+the owner's choice, S19 carries both first, each with a unit test, one commit each (INT-074): S19
+has no code planned if its scripts pass, and the demo's `sync flagd` and `toggle` run this code.
+
+And one finding about tests: `6778975`'s `Sync` decoded `defaultValue` as a bool before checking
+`flagType`, so the basic script's string flag would have failed; `TestSyncNew` passed because its
+manifest left out the string flag's `defaultValue`, though the card said to use the basic
+script's manifest. The agent's own `TestRunSyncFlagd` found it 27 minutes later (`e33f676`). So
+S18's card names `TestK8sSnippet` on the script's own flagd file, its final newline included (the
+trap the snippet has), and says a unit test takes the script's input whole; it also points at
+`runToggle`'s way of resolving the file, which S18's command repeats (INT-075). This is the one
+change for the next session.
+
+S18 against what S17 showed: S17 did about 1,000 lines in 87 minutes with every function and trap
+named; S18 is two small fixes (the card names the lines) and two templates compared with `cmp`,
+about half that, so one session. Its Reuse (`freshScan`, `adoptScan`, `runProviderList`,
+`config.AddProvider`, `config.Load`, `registerDir`, and now `runToggle`) matches the code at
+`6d80225`. The schedule slipped four days (S17 ran on the sprint review's day); the review's 40 of
+56 needs S18 and S19.
