@@ -1,15 +1,15 @@
 # Status
 
-Updated 2026-12-19 (S16 done; S17 is next).
+Updated 2026-12-21 (S17 done; S18 is next).
 
 ## Current slice
 
-**S17 flagd** (`docs/PLAN.md`), the second of tier 2's ten cards. S16 provider is done
-(first Q20, then `provider add ofrep` and `provider list`); score is 32 of 56.
+**S18 deploy** (`docs/PLAN.md`), the third of tier 2's ten cards. S17 flagd is done
+(`sync flagd` and `toggle`); score is 36 of 56.
 
 ## Score
 
-32 of 56 locked tests pass (tier 1: 31/31, tier 2: 1/25); 3 tier 3 drafts aren't counted.
+36 of 56 locked tests pass (tier 1: 31/31, tier 2: 5/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -220,10 +220,22 @@ Updated 2026-12-19 (S16 done; S17 is next).
   `apply`, `adopt` and `status` still say `scan module: flagwire.toml: ...`, and `provider list`
   doesn't print `env` without a `providers` key; both go to S18 (INT-072). S17's "Done when" names
   its unit tests (INT-073).
+- 2026-12-21: S17 done (`docs/sessions/2026-12-21-S17-1.md`). First the two status defect
+  fixes (D-064), each with a unit test: `statusUses` counts only `flagwire`/`openfeature`
+  uses (`3a35d5d`), and `defaultText` prints object defaults on one line (`49d6a18`). Then
+  `internal/flagd` (`6778975`) and the `flagd` field in `status` (`3f94158`), non-boolean
+  manifest flags skipped with a warning instead of an error (`e33f676`, spec 788),
+  `flagwire sync flagd` (`83fb7ae`) — boolean flags only, existing entries and top-level
+  keys kept as-is, stale flags removed, `$schema` always, one line per flag in key order,
+  `wrote <path>` or `would ...` with `--dry-run` — and `flagwire toggle` (`770b426`): value,
+  file then key checks in that order, changes only `defaultVariant` by in-place
+  `os.WriteFile` (same inode), and `--k8s-configmap NAME` pipes `kubectl create configmap
+  ... --dry-run=client -o yaml` into `kubectl apply -f -`. All four `flagd` tests pass and
+  both `status` tests still pass; score is 36 of 56 (tier 2: 5/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S17 flagd, S18 deploy
+The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S18 deploy
 (with S16's two defects first), S19 Glas by the sprint review on Mon 21 Dec; then S15 pr,
 S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers.
 
