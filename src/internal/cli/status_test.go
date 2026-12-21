@@ -29,10 +29,13 @@ func TestStatusUses(t *testing.T) {
 	if len(uses["b"]) != 0 || len(uses["c"]) != 0 {
 		t.Fatalf("non-flagwire/openfeature keys have uses: b=%+v c=%+v", uses["b"], uses["c"])
 	}
-	// every checked key is tracked, whatever its SDK.
-	for _, k := range []string{"a", "b", "c"} {
-		if !keys[k] {
-			t.Fatalf("key %q not tracked", k)
+	// only flagwire and openfeature keys are tracked.
+	if !keys["a"] {
+		t.Fatalf("key %q not tracked", "a")
+	}
+	for _, k := range []string{"b", "c"} {
+		if keys[k] {
+			t.Fatalf("key %q tracked, want not tracked", k)
 		}
 	}
 }

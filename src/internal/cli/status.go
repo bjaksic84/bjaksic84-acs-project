@@ -126,16 +126,16 @@ func runStatus(fs *flag.FlagSet, args []string) int {
 
 // statusUses merges a scan doc's flag uses by key (spec 6.8), keeping only
 // the flagwire and openfeature uses, each reduced to file and line and
-// sorted by file, then line. The second value holds every key the code
-// checks, whatever its SDK.
+// sorted by file, then line. The second value holds the keys the code checks
+// through flagwire or openfeature, whatever the SDK of the rest.
 func statusUses(doc *scan.ScanDoc) (map[string][]statusUse, map[string]bool) {
 	uses := map[string][]statusUse{}
 	keys := map[string]bool{}
 	for _, f := range doc.Flags {
-		keys[f.Key] = true
 		if f.SDK != "flagwire" && f.SDK != "openfeature" {
 			continue
 		}
+		keys[f.Key] = true
 		for _, u := range f.Uses {
 			uses[f.Key] = append(uses[f.Key], statusUse{File: u.File, Line: u.Line})
 		}
