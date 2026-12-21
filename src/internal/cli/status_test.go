@@ -51,6 +51,8 @@ func TestDefaultText(t *testing.T) {
 		{`3`, "3"},
 		{`1.5`, "1.5"},
 		{`"off"`, `"off"`},
+		{`{"a": 1,
+  "b": true}`, `{"a":1,"b":true}`},
 	}
 	for _, tt := range tests {
 		if got := defaultText(json.RawMessage(tt.raw)); got != tt.want {

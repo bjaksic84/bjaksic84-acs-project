@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -167,7 +168,7 @@ func printStatus(sd statusDoc) {
 }
 
 // defaultText renders a defaultValue for the plain report (spec 6.8): on or
-// off for a boolean, the value's JSON for any other type.
+// off for a boolean, the value as one line of compact JSON for any other type.
 func defaultText(raw json.RawMessage) string {
 	var b bool
 	if err := json.Unmarshal(raw, &b); err == nil {
@@ -176,5 +177,9 @@ func defaultText(raw json.RawMessage) string {
 		}
 		return "off"
 	}
-	return strings.TrimSpace(string(raw))
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		return strings.TrimSpace(string(raw))
+	}
+	return buf.String()
 }
