@@ -14,6 +14,10 @@ apply/standard-route-tables
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
+flagd/advanced-k8s-configmap
+flagd/basic-sync
+flagd/standard-keep-and-remove
+flagd/standard-toggle-in-place
 init/advanced-existing-manifest
 init/basic-creates-files
 init/standard-flags-dir-and-gitignore
