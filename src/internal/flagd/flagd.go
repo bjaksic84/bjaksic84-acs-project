@@ -35,10 +35,11 @@ type Line struct {
 // ErrFlagNotFound is returned by Toggle for a key that is not in the file.
 var ErrFlagNotFound = errors.New("flag not found")
 
-// flagDef is what sync reads from a manifest flag entry (spec 5.2).
+// flagDef is what sync reads from a manifest flag entry (spec 5.2). The
+// default value stays raw: only boolean flags' values are ever decoded.
 type flagDef struct {
-	FlagType     string `json:"flagType"`
-	DefaultValue bool   `json:"defaultValue"`
+	FlagType     string          `json:"flagType"`
+	DefaultValue json.RawMessage `json:"defaultValue"`
 }
 
 // Sync builds the flagd file's bytes from the manifest's flags and the
@@ -74,8 +75,14 @@ func Sync(manifestFlags map[string]json.RawMessage, existing []byte) ([]byte, []
 			continue
 		}
 		variant := "off"
-		if def.DefaultValue {
-			variant = "on"
+		if def.DefaultValue != nil {
+			var dv bool
+			if err := json.Unmarshal(def.DefaultValue, &dv); err != nil {
+				return nil, nil, fmt.Errorf("parse manifest flag %q: %w", key, err)
+			}
+			if dv {
+				variant = "on"
+			}
 		}
 		fileFlags[key] = json.RawMessage(fmt.Sprintf(`{"defaultVariant":%q,"state":"ENABLED","variants":{"off":false,"on":true}}`, variant))
 		lines = append(lines, Line{Kind: Added, Key: key, Variant: variant})
