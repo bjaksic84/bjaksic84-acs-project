@@ -22,8 +22,29 @@ owner's prompt says what to review; this file says how. Written after S7 (D-058)
 
 ## Setup where the Go proxy is blocked
 
-The real `internal/load` uses `golang.org/x/tools/go/packages`, which can't be fetched. The
-stand-in in `docs/review/load_standin.go.txt` has the same API: it parses with `go/parser` and
+First try the real thing (since S18's review, D-070): GitHub is usually reachable when
+`proxy.golang.org` isn't, and the Go at hand may be new enough (`go version`; `src/go.mod` needs
+1.27). `modproxy.py` packs the modules with other import paths from their GitHub repositories;
+github.com ones come with `direct`.
+
+```
+python3 docs/review/modproxy.py --glas /tmp/gp               # leave out --glas without a Glas checkout
+export GOPROXY=file:///tmp/gp,direct GONOSUMDB='*' GOTOOLCHAIN=local
+(cd src && go mod verify && go build -o /tmp/fw ./cmd/flagwire)       # "all modules verified"
+make check
+(cd tests && FLAGWIRE_RESULTS=/tmp/results.json go test -count=1 -run TestAcceptance . > /tmp/acc.log 2>&1; go run ./cmd/score -results /tmp/results.json -ratchet ../docs/metrics/ratchet.txt)
+```
+
+- That is the owner's score, `apply` and `provider add` included. Don't run `make score` in the
+  clone: it adds a row to `docs/metrics/score.csv`.
+- When a card or `go.mod` moves a version, change it in `modproxy.py`.
+- Each commit alone: a second clone, `git checkout <commit>`, then vet and the unit tests.
+- Glas is private: a checkout at `v0.1.0` in `/tmp/glas-v0.1.0` needs the owner's access. Its module
+  graph needs hosts that are blocked, so `docs/review/glasgo.sh` stands in for `go get`, `go mod
+  tidy` and one `go list`; its header has the commands.
+
+If GitHub is blocked too, use a stand-in for the loader. The real `internal/load` uses
+`golang.org/x/tools/go/packages`, which then can't be fetched. The stand-in in `docs/review/load_standin.go.txt` has the same API: it parses with `go/parser` and
 type-checks with `go/types`, the standard library through `importer.ForCompiler(fset, "source",
 nil)` and the module's own packages through an importer that checks them itself. Its type
 information (`Defs`, `Uses`, `Implicits`, `Types`) is what the real loader fills.
@@ -198,3 +219,17 @@ there as `wip(...)`, push, and send the chat (D-053).
 - A fake that stands in for a command (`kubectl`) must end with `exit 0`: a shell script whose
   last command is a false `[ -n "$X" ] && ...` exits 1. Log each call to its own file by role, not
   by a count, since piped runs start together.
+
+## What S18's review found (D-070)
+
+- `make test` prints `ok` for a script that was skipped; only `go test -v` or the score table's
+  `skipped:` line shows it. A card whose scripts need a variable puts it in front of the command.
+- Run the next card's scripts on the code as it is before sizing it: S19's already passed, which
+  is why it could take a third defect.
+- Write a card's fix and its tests in a scratch clone before writing the card: `go vet` and the
+  existing tests then find the advice that doesn't work (a helper whose two string arguments meant
+  something else to an existing test). Throw the code away; the agent writes its own.
+- Mutate the command's file, not only the package's: every mutant in `deploy.go` that no script
+  covers survived, since the card named only the package's tests. `AGENTS.md` asks for a
+  `_test.go` per new file; the agent writes what "Done when" names.
+- Give each path flag an absolute path once.

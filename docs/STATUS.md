@@ -4,8 +4,9 @@ Updated 2026-12-22 (S18 done; S19 is next).
 
 ## Current slice
 
-**S19 Glas** (`docs/PLAN.md`), the fourth of tier 2's ten cards, with S17's two JSON
-defects first. S18 deploy is done (`deploy snippet compose|k8s`); score is 38 of 56.
+**S19 Glas** (`docs/PLAN.md`), the fourth of tier 2's ten cards. Its two scripts pass already; its
+work is three defects: S17's two JSON ones and an absolute `--file`. S18 deploy is done
+(`deploy snippet compose|k8s`); score is 38 of 56.
 
 ## Score
 
@@ -236,24 +237,29 @@ defects first. S18 deploy is done (`deploy snippet compose|k8s`); score is 38 of
   flagd file makes `sync` and `toggle` panic, and the file's encoding escapes `<`, `>` and `&` in
   kept targeting; both go to S19 (INT-074). S18's first unit tests take the scripts' own inputs
   (INT-075). Q35 is open.
- - 2026-12-22: S18 done (`docs/sessions/2026-12-22-S18-1.md`). First the two carried
-   defects from S16 (D-068), each with a unit test: `freshScan`/`adoptScan` return
-   `flagwire.toml`'s error as is (`576151f`), and `env` is always a provider — `provider list`
-   prints `env` first then the configured ones in file order, and `AddProvider` puts `env`
-   first in an array that lacks it (`78e133a`). Then `flagwire deploy snippet compose|k8s`
-   (`676372a`): `ComposeSnippet`/`K8sSnippet` in `internal/flagd/snippet.go` (templates
-   built from the golden files), the command in `internal/cli/deploy.go` (needs `init`,
-   resolves `--app`/`--image`/`--file` like `toggle`; the k8s form reads the flagd file and
-   exits 1 on the missing file before printing anything); `TestComposeSnippet` and
-   `TestK8sSnippet` compare byte-for-byte against the goldens, the k8s test taking the
-   script's own inputs (the flagd file as-is, final newline included, `--app glas`). Both
-   `deploy` tests pass; score is 38 of 56 (tier 2: 7/25).
+- 2026-12-22: S18 done (`docs/sessions/2026-12-22-S18-1.md`). First the two carried
+  defects from S16 (D-068), each with a unit test: `freshScan`/`adoptScan` return
+  `flagwire.toml`'s error as is (`576151f`), and `env` is always a provider — `provider list`
+  prints `env` first then the configured ones in file order, and `AddProvider` puts `env`
+  first in an array that lacks it (`78e133a`). Then `flagwire deploy snippet compose|k8s`
+  (`676372a`): `ComposeSnippet`/`K8sSnippet` in `internal/flagd/snippet.go` (templates
+  built from the golden files), the command in `internal/cli/deploy.go` (needs `init`,
+  resolves `--app`/`--image`/`--file` like `toggle`; the k8s form reads the flagd file and
+  exits 1 on the missing file before printing anything); `TestComposeSnippet` and
+  `TestK8sSnippet` compare byte-for-byte against the goldens, the k8s test taking the
+  script's own inputs (the flagd file as-is, final newline included, `--app glas`). Both
+  `deploy` tests pass; score is 38 of 56 (tier 2: 7/25).
+  The check (D-070): 36 minutes, step 9, no intervention, and it matches 7.8 and 5.1. The whole
+  suite now also runs at the review (38 of 56 there too), and both `e2e-glas` scripts pass on this
+  code. `deploy.go` has no unit test, and an absolute `--file` lands under the module (S17's code,
+  and the card's advice); both go to S19 (INT-076). Q35 and Q36 are answered.
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S19 Glas
-(with S17's two JSON defects first), then S15 pr,
-S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers.
+The rest of tier 2, in `docs/PLAN.md`'s order: S19 Glas (with its three defects first), then S15 pr,
+S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" had
+S15 on Tue 22 Dec: with S19 that day instead and S15 on Wed 23, S12 ends on Thu 31, the first buffer
+day; each further day's slip takes one more of the four.
 
 ## Blocked
 

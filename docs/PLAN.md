@@ -387,7 +387,7 @@ golden file read against the spec. Ten cards, one session each, in the priority 
 "Tier 2 priority" above; the dates are in "Sprint 2 schedule" below. Each is sized as D-047 and
 D-053 say, by S8 to S10-2's numbers: a command of about 200 lines whose card names its traps took
 26 to 49 minutes (S10-2, S8), and one that had to dig its reuse out of a 300-line function took
-three hours (S9b). The cards carry at most two earlier defects each (D-053). The stop rule holds:
+three hours (S9b). The cards carry at most two earlier defects each (D-053; S19, three, D-070). The stop rule holds:
 about two hours without the card's first script passing, three if it committed in the last half
 hour (D-025); then commit what is there and the next session goes on with the same card.
 
@@ -579,14 +579,21 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Tests:** `e2e-glas/standard-scan-and-propose`, `e2e-glas/advanced-apply-admin` (2). The advanced
   script first adds go-sdk's row to Glas's `docs/LICENSES.md`, since Glas's own
   `TestModulesHaveLicenceEntries` fails on a module in `go.mod` without one (INT-069).
-- **First, two defects from S17 (D-069), each with its unit test, one commit each, before the
-  scripts.** Both are in `internal/flagd/flagd.go`, which the demo's `sync flagd` and `toggle` run:
+- **The scripts pass already; the three defects are the work.** S18's check ran both scripts on
+  S18's code and the real Glas: they pass (D-070; only `go get`, `go mod tidy` and one `go list`
+  were stood in for). So the first run should pass, and that isn't the end of the session: fix the
+  defects below, run the scripts again, then step 9.
+- **First, three defects, each with its unit tests, one commit each.** The demo's `sync flagd` and
+  `toggle` run this code. The first two (S17, D-069) are in `internal/flagd/flagd.go`:
   - JSON `null` makes `Sync` and `Toggle` panic (exit 2 and a Go stack trace, against "no panics
     on bad input"): a file that is `null`, `{"flags": null}` (`json.Unmarshal` sets a map to nil
     on `null`), or a flag whose entry is `null` (`Toggle` assigns into its nil map). `parseExisting`
-    refuses a top level, a `flags` value or a flag entry that isn't a JSON object, with an error,
-    so `sync flagd` and `toggle` exit 1 with `flagwire: ` and a message that names the file. The
-    test: `TestSyncNull` and `TestToggleNull`, those three files each give an error and no panic.
+    refuses a top level, a `flags` value or a flag entry that isn't a JSON object. Each of its
+    errors wraps an exported `ErrBadFile` (beside `ErrFlagNotFound`), since the package doesn't
+    know the file's name and the commands print it (7.7): `runSyncFlagd` prints `<file>: <err>`
+    when `errors.Is(err, flagd.ErrBadFile)` and the error alone otherwise (a bad manifest);
+    `runToggle` prints `<file>: <err>` for every error but `ErrFlagNotFound`. The tests:
+    `TestSyncNull` and `TestToggleNull`, those three files each give an `ErrBadFile` and no panic.
   - `json.Marshal` and `json.MarshalIndent` escape `<`, `>` and `&` as `\u003c`, `\u003e` and
     `\u0026`, inside a `json.RawMessage` too, so a kept entry's targeting (JSONLogic's `<` and `>`)
     and other top-level keys such as `$evaluators` aren't kept as written (7.7), and `toggle`
@@ -598,29 +605,49 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     `"targeting": {"if": [{"<": [{"var": "age"}, 18]}, "on", "off"]}` and which has a
     `$evaluators` key holding `"a&b"`: `Sync` with `admin` in the manifest gives the same bytes
     back, and `Toggle` to the other variant changes only `admin`'s `defaultVariant` line.
+  - The third (D-070, Q36): an absolute `--file` or `flagd_file` lands under the module:
+    `sync flagd --file /tmp/x.json` writes `<dir>/tmp/x.json` and prints `wrote /tmp/x.json`. Add
+    `flagdPath(dir, file string) string` in `internal/cli/flagdfile.go`: `file` when
+    `filepath.IsAbs(file)`, else `filepath.Join(dir, file)`. Call it in place of that `Join` in
+    `sync.go`, `toggle.go`, `deploy.go` and `loadFlagdVariants` (`status.go`), and change nothing
+    else there: `loadFlagdVariants(dir, path)` keeps its arguments, its test calls it.
+    `ComposeSnippet` prints an absolute file as the volume's source without `./` (7.8). The tests:
+    `TestFlagdPath` (one relative, one absolute), and `TestRunDeploy` in
+    `internal/cli/deploy_test.go`, which S18 left out (`AGENTS.md`: every new file of code gets a
+    `_test.go`): a table that runs `runDeploy` as `captureSync` (`sync_test.go`) runs `runSync`,
+    on a module whose `flagwire.toml` has `flagd_file = "ops/f.json"`: the first comment and the
+    volume line for `flagd_file`, for `--file deploy/flags.json` and for an absolute `--file`;
+    `k8s` with the file's content; and exit 1 for a missing file, exit 2 for no kind, an unknown
+    kind and an extra argument, each with nothing on stdout.
 - **Needs:** a Glas checkout at tag `v0.1.0` that the agent may read, so under `/tmp` (D-049):
   before starting OpenCode the owner runs
   `git clone --branch v0.1.0 https://github.com/bjaksic84/glas.git /tmp/glas-v0.1.0` and
   `export FLAGWIRE_GLAS_DIR=/tmp/glas-v0.1.0`, in the same shell. The network (Glas's modules,
   go-sdk). Glas's `go test ./...` runs its unit tests only (integration tests are behind a build
-  tag), so no Docker. Without `FLAGWIRE_GLAS_DIR` both scripts are skipped, not failed: check the
-  first `make test T=e2e-glas` says `PASS` or `FAIL`, not `SKIP`.
+  tag), so no Docker. Without `FLAGWIRE_GLAS_DIR` both scripts are skipped, and `make test` still
+  prints `ok`, so write the variable in front of each command:
+  `FLAGWIRE_GLAS_DIR=/tmp/glas-v0.1.0 make test T=e2e-glas`, and at step 9
+  `FLAGWIRE_GLAS_DIR=/tmp/glas-v0.1.0 make score SUMMARY=../.score/score.md`, whose table must say
+  `e2e-glas 2/2` and `skipped: 0`. A run of the scripts that takes under two seconds was skipped.
 - **Expected:** the standard script needs nothing new (tier 1's scan and propose, checked against
   Glas's files: `GET /admin/users` at `internal/auth/admin.go:37`, `GET /login` at
   `cmd/glas/serve.go:99`, six `/admin` routes). The advanced one needs S18's `deploy snippet` and
-  the fixed script. If both pass on the first run, the session is step 9.
+  the fixed script. A failure here is most likely the real `go get` or `go mod tidy` on Glas, the
+  part S18's check couldn't run.
 - **Traps:**
   - Glas is never edited by hand to make a script pass, and nothing Glas-specific goes into `src/`
     (no file names, routes or module paths of Glas). A failure that needs either is a question for
     `STATUS.md`.
-  - `apply` on Glas runs Glas's own `go test ./...` as verification, a few minutes; it isn't a
-    hang. Read the failing command's last 30 lines in flagwire's output before anything else.
-- **First:** `TestSyncNull`, then `TestSyncKeepsTargeting` (above). After them, no new unit test
-  unless a failure needs a fix; then a unit test that reproduces it on a small module in
-  `t.TempDir()`, never on Glas.
-- **Done when** the two fixes' unit tests (`TestSyncNull`, `TestToggleNull`,
-  `TestSyncKeepsTargeting`), both `e2e-glas` scripts with `FLAGWIRE_GLAS_DIR` set, and
-  `make check` pass, and the `flagd` scripts still do.
+  - `apply` on Glas runs Glas's own `go test ./...` as verification: about half a minute with warm
+    caches, a few minutes the first time; it isn't a hang. Read the failing command's last 30 lines
+    in flagwire's output before anything else.
+- **First:** `TestSyncNull`, then `TestSyncKeepsTargeting`, then `TestFlagdPath` and
+  `TestRunDeploy` (above). After them, no new unit test unless a failure needs a fix; then a unit
+  test that reproduces it on a small module in `t.TempDir()`, never on Glas.
+- **Done when** the three fixes' unit tests (`TestSyncNull`, `TestToggleNull`,
+  `TestSyncKeepsTargeting`, `TestFlagdPath`, `TestRunDeploy`), both `e2e-glas` scripts with
+  `FLAGWIRE_GLAS_DIR` set, and `make check` pass, and the `flagd`, `deploy` and `status` scripts
+  still do.
 
 ### S15 pr
 - **Goal:** `flagwire pr` pushes the `flagwire/` branch and opens a pull request whose body is 7.5's

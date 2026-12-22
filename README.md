@@ -51,7 +51,7 @@ Every pinned version, and every change to one with its date and reason, is in
 | Tool | Model (pinned) | What it does |
 |---|---|---|
 | OpenCode (version: `docs/STACK.md`) | Qwen3.8 27B GSQ RCO IQ3_S, in LM Studio on the owner's PC (RX 7800 XT, 16 GiB), over Tailscale | writes `src/` and its unit tests, one slice per session (`AGENTS.md`) |
-| Claude Code (web) | Claude Opus 5.5 (`claude-opus-5-5`) | wrote the spec, the plan, the locked tests and these docs; reviews sessions; any change it makes later is a logged intervention |
+| Claude Code (web) | Claude Opus 5.5 (`claude-opus-5-5`); 5.6 (`claude-opus-5-6`) from S18's review | wrote the spec, the plan, the locked tests and these docs; reviews sessions; any change it makes later is a logged intervention |
 | flagwire `propose` (tier 2) | the same local model, through its OpenAI-compatible API | groups routes and toggles into named features |
 
 How the work is directed and measured: [`docs/EXPERIMENT.md`](docs/EXPERIMENT.md). What each

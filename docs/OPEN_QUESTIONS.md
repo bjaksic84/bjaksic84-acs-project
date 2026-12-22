@@ -12,14 +12,20 @@ creates the app (GitHub, Settings, Developer settings, OAuth Apps, New, "Enable 
 pastes its client id, which is public; it goes into D-065 and S14's card before S14 starts.
 Until then spec 7.4's "no GitHub OAuth client id" error stands in for the default (Q31).
 
-**Q35. A non-boolean manifest flag that is already in the flagd file: kept or removed?** (open,
-2026-12-21, the S17 review) 7.7 says boolean manifest flags only, each other one "skipped" with a
-warning, and that flags not in the manifest are removed. A string flag whose key is also in the
-flagd file is neither: `sync flagd` keeps its entry as it is and prints only the warning. flagwire
-never writes such an entry, so only a hand-edited file has one. The reviewing model's lean: keep
-it (skipped means untouched) and say so in 7.7; no card changes. D-069.
-
 ## Answered
+
+**Q36. What is `--file` relative to, and may it be absolute?** Relative to the module (`--dir`), as
+`flagd_file` is; an absolute path is used as it is, by `sync flagd`, `toggle`, `status` and
+`deploy snippet`, and Compose prints it without `./` (2026-12-22, the owner's choice, the reviewing
+model's lean). 7.7 and 7.8 say so now; S19 carries the fix. D-070, INT-076, INT-077. The question:
+the code joined every path to the module, so `sync flagd --file /tmp/x.json` wrote
+`<module>/tmp/x.json` and printed `wrote /tmp/x.json`.
+
+**Q35. A non-boolean manifest flag that is already in the flagd file: kept or removed?** Kept: its
+entry stays as it is, with the warning on stderr and no line of its own (2026-12-22, the owner's
+choice, the reviewing model's lean). 7.7 says so now; the code already does it. D-070, INT-077. The
+question: 7.7 skipped a non-boolean flag and removed flags not in the manifest, and such an entry,
+which only a hand-edited file has, was neither (the S17 review, D-069).
 
 **Q1. Docker Compose or Kubernetes for the flagd demo on Glas?** flagd in Docker beside Glas's
 `make run`, as UX test U13 does: `docker run` of the pinned image with `flags.flagd.json` mounted,

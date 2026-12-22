@@ -1734,3 +1734,69 @@ about half that, so one session. Its Reuse (`freshScan`, `adoptScan`, `runProvid
 `config.AddProvider`, `config.Load`, `registerDir`, and now `runToggle`) matches the code at
 `6d80225`. The schedule slipped four days (S17 ran on the sprint review's day); the review's 40 of
 56 needs S18 and S19.
+
+## D-070 S18's check: `deploy` passes and matches 7.8; S19 takes three defects, since its scripts pass already; the whole suite now runs at a review (2026-12-22)
+
+From the export (`3c82698`) and the owner's copy of the chat: 36 minutes (10:04:16 to 10:40:16),
+three checkpoints, 130 tool calls with five failed (two reads right after a checkpoint, three edits
+of `STATUS.md` whose old text had one space too many) and no denial, 52% of the generated tokens
+reasoning, no budget cut. The two D-068 defects were in at 10 and 15 minutes (`576151f`,
+`78e133a`), both snippets and the command at 28 (`676372a`), `TestK8sSnippet` at 30 (`aa3ad48`),
+one `make score` (38 of 56), Result and `STATUS.md` (`d6f2314`) and the score row (`d84ffbe`). It
+ended at step 9 with no intervention: the shortest tier 2 session, and the first with no budget cut.
+
+| | S16-1 | S17-1 | S18-1 |
+|---|---|---|---|
+| Minutes | 80 | 87 | 36 |
+| Checkpoints | 8 | 7 | 3 |
+| Thoughts over 2 minutes, budget cuts | 6, 2 | 8, 4 | 1, 0 |
+| Reasoning share of generated | 62% | 59% | 52% |
+| Tool calls (failed) | 230 (4) | 226 (5) | 130 (5) |
+| Lines changed (src, with tests) | 752 | 1,014 | 325 |
+| Score after | 32 | 36 | 38 |
+| Interventions (in, after) | 0, 2 | 0, 2 | 0, 2 |
+
+Checked on the pushed commits with the real loader (below): each commit alone is gofmt-clean, vets
+and passes its unit tests; no fixture names or expected values in `src/`; the only assertion
+changed is the "prints nothing" case the card names; no locked file. Probes on the binary: every
+command that reads a bad `flagwire.toml` prints 5.1's line and exits 1; `provider list` prints
+`env` first for no key, `[]`, `["ofrep"]` and `["ofrep", "env"]`; both snippets match the goldens
+byte for byte and parse as YAML, the ConfigMap's value equal to the file; `--file`, `flagd_file`
+and `--dir` work; a file with no final newline, a blank line, a tab or `%s` comes out as 7.8 says;
+a missing file, no `init` and wrong arguments give exits 1, 4 and 2 with nothing on stdout. A file
+whose first line starts with spaces gives a ConfigMap that isn't valid YAML (the golden's `|` has no
+indentation indicator); flagwire never writes such a file, so it stays.
+
+Two findings, neither in a script:
+
+- `deploy.go` has no unit test, against `AGENTS.md`'s "every new file of code gets a `_test.go`".
+  Mutants that ignore `--file`, `flagd_file` or `--dir`, or accept a third argument, pass every
+  test and script. The card's "Done when" named the package's two tests and not the command's, and
+  the agent wrote what it named, as in S16 (D-068).
+- An absolute `--file` lands under the module: `sync flagd --file /tmp/x.json` writes
+  `<module>/tmp/x.json` and prints `wrote /tmp/x.json`. It is S17's code, missed by its review; 7.7
+  didn't say, and S18's card told the agent to copy it. Q36: absolute paths are used as they are.
+
+The owner's rule for S19: it may carry a third defect if its own task is small. It is: both
+`e2e-glas` scripts pass on S18's code and the real Glas v0.1.0, with only `go get`, `go mod tidy`
+and one `go list` stood in for, and so do the demo's `provider add ofrep`, `sync flagd`, `toggle`
+and `status`. So S19 is the three defects (INT-076), about 250 lines with their tests in a scratch
+copy, less than S18. Writing them there first changed the card three times: the package's errors
+need an exported `ErrBadFile` for the commands to name the file; a helper that replaced
+`loadFlagdVariants`'s arguments compiled and broke its test, so the card keeps them; and the
+mutants above die to `TestRunDeploy`. None of that code is in the repository.
+
+The card also had a check that couldn't work: without `FLAGWIRE_GLAS_DIR` both scripts are skipped
+and `make test` prints `ok`, never `SKIP`, so a session started without the variable would have
+looked done. The card now puts the variable in front of each command and says what the score table
+must show. This, with `TestRunDeploy` named, is the one change for the next session.
+
+**The whole suite at a review.** `proxy.golang.org` is still blocked, but GitHub isn't:
+`docs/review/modproxy.py` packs the `golang.org/x`, `go.uber.org` and `go.yaml.in` modules from
+their own GitHub repositories into a file proxy, and `go mod verify` finds them equal to
+`go.sum`'s hashes. The real loader builds, and every acceptance script runs: 38 of 56, the owner's
+score with the same 16 failures. `docs/review/glasgo.sh` does the same for Glas.
+
+**The reviewing model changed:** this review is by Claude Opus 5.6 (`claude-opus-5-6`), the earlier
+ones by Opus 5.5 as their records say. It doesn't touch the coding agent's set-up, but reviews from
+S18 on may find different things (`docs/STACK.md`, `docs/AI-USE.md`).
