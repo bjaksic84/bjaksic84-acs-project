@@ -302,3 +302,18 @@ func TestRunApplyUnknownCandidateID(t *testing.T) {
 		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
 	}
 }
+
+// TestFreshScanBadConfig: a bad flagwire.toml is the error as is (spec 5.1),
+// without a scan-module wrapper (D-068).
+func TestFreshScanBadConfig(t *testing.T) {
+	dir := writeModule(t, map[string]string{
+		"flagwire.toml": "providers = \"env\"\n",
+	})
+	_, _, err := freshScan(dir)
+	if err == nil || !strings.HasPrefix(err.Error(), "flagwire.toml:") {
+		t.Fatalf("freshScan error = %v, want it to start with %q", err, "flagwire.toml:")
+	}
+	if strings.Contains(err.Error(), "scan module:") {
+		t.Errorf("error wraps the config error: %q", err)
+	}
+}

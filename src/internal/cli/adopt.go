@@ -66,7 +66,7 @@ func adoptScan(dir string) (*load.Module, scan.ScanDoc, error) {
 	}
 	doc, err := scan.BuildDoc(dir, mod)
 	if err != nil {
-		return nil, scan.ScanDoc{}, fmt.Errorf("scan module: %w", err)
+		return nil, scan.ScanDoc{}, err
 	}
 	return mod, doc, nil
 }

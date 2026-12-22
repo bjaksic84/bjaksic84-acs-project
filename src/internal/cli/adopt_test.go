@@ -85,6 +85,21 @@ func TestAdoptScan(t *testing.T) {
 	}
 }
 
+// TestAdoptScanBadConfig: a bad flagwire.toml is the error as is (spec 5.1),
+// without a scan-module wrapper (D-068).
+func TestAdoptScanBadConfig(t *testing.T) {
+	dir := writeModule(t, map[string]string{
+		"flagwire.toml": "providers = \"env\"\n",
+	})
+	_, _, err := adoptScan(dir)
+	if err == nil || !strings.HasPrefix(err.Error(), "flagwire.toml:") {
+		t.Fatalf("adoptScan error = %v, want it to start with %q", err, "flagwire.toml:")
+	}
+	if strings.Contains(err.Error(), "scan module:") {
+		t.Errorf("error wraps the config error: %q", err)
+	}
+}
+
 // TestAdoptNames: --all takes every boolean env toggle in the scan's order
 // and no names besides; names are kept once each, in argument order; a name
 // that isn't a boolean env toggle is refused.

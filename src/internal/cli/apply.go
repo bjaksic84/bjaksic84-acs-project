@@ -406,7 +406,7 @@ func freshScan(dir string) (*load.Module, *scan.ScanDoc, error) {
 	}
 	doc, err := scan.BuildDoc(dir, mod)
 	if err != nil {
-		return nil, nil, fmt.Errorf("scan module: %w", err)
+		return nil, nil, err
 	}
 	return mod, &doc, nil
 }
