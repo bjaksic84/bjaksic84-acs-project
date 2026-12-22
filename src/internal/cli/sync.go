@@ -65,7 +65,7 @@ func runSyncFlagd(fs *flag.FlagSet) int {
 		file = cfg.FlagdFile
 	}
 
-	path := filepath.Join(dir, file)
+	path := flagdPath(dir, file)
 	var existing []byte
 	if data, err := os.ReadFile(path); err == nil {
 		existing = data

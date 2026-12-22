@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -196,7 +195,7 @@ func printStatus(sd statusDoc) {
 // defaultVariant as written, true when the file exists and an error of the
 // form <path>: <parser message> when it is not valid JSON.
 func loadFlagdVariants(dir, path string) (map[string]string, bool, error) {
-	data, err := os.ReadFile(filepath.Join(dir, path))
+	data, err := os.ReadFile(flagdPath(dir, path))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, false, nil

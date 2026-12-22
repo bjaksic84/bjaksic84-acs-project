@@ -2,6 +2,7 @@ package flagd
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -19,7 +20,7 @@ services:
     image: %s
     command: ["start", "--uri", "file:/etc/flagd/flags.flagd.json"]
     volumes:
-      - ./%s:/etc/flagd/flags.flagd.json:ro
+      - %s:/etc/flagd/flags.flagd.json:ro
   %s:
     environment:
       FLAGWIRE_PROVIDER: ofrep
@@ -32,7 +33,11 @@ services:
 // service that mounts the flagd file and the app pointed at flagd. The
 // exact text is the golden tests/golden/deploy/compose-app.yaml.
 func ComposeSnippet(app, image, file string) string {
-	return fmt.Sprintf(composeTemplate, file, image, file, app)
+	vol := "./" + file
+	if filepath.IsAbs(file) {
+		vol = file
+	}
+	return fmt.Sprintf(composeTemplate, file, image, vol, app)
 }
 
 // k8sHeadTemplate is the Kubernetes snippet above the flagd file's

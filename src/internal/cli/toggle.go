@@ -60,7 +60,7 @@ func runToggle(fs *flag.FlagSet, args []string) int {
 	if file == "" {
 		file = cfg.FlagdFile
 	}
-	path := filepath.Join(dir, file)
+	path := flagdPath(dir, file)
 
 	data, err := os.ReadFile(path)
 	if err != nil {
