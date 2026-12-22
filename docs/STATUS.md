@@ -1,15 +1,15 @@
 # Status
 
-Updated 2026-12-21 (S17 done; S18 is next).
+Updated 2026-12-22 (S18 done; S19 is next).
 
 ## Current slice
 
-**S18 deploy** (`docs/PLAN.md`), the third of tier 2's ten cards. S17 flagd is done
-(`sync flagd` and `toggle`); score is 36 of 56.
+**S19 Glas** (`docs/PLAN.md`), the fourth of tier 2's ten cards, with S17's two JSON
+defects first. S18 deploy is done (`deploy snippet compose|k8s`); score is 38 of 56.
 
 ## Score
 
-36 of 56 locked tests pass (tier 1: 31/31, tier 2: 5/25); 3 tier 3 drafts aren't counted.
+38 of 56 locked tests pass (tier 1: 31/31, tier 2: 7/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -236,12 +236,23 @@ Updated 2026-12-21 (S17 done; S18 is next).
   flagd file makes `sync` and `toggle` panic, and the file's encoding escapes `<`, `>` and `&` in
   kept targeting; both go to S19 (INT-074). S18's first unit tests take the scripts' own inputs
   (INT-075). Q35 is open.
+ - 2026-12-22: S18 done (`docs/sessions/2026-12-22-S18-1.md`). First the two carried
+   defects from S16 (D-068), each with a unit test: `freshScan`/`adoptScan` return
+   `flagwire.toml`'s error as is (`576151f`), and `env` is always a provider — `provider list`
+   prints `env` first then the configured ones in file order, and `AddProvider` puts `env`
+   first in an array that lacks it (`78e133a`). Then `flagwire deploy snippet compose|k8s`
+   (`676372a`): `ComposeSnippet`/`K8sSnippet` in `internal/flagd/snippet.go` (templates
+   built from the golden files), the command in `internal/cli/deploy.go` (needs `init`,
+   resolves `--app`/`--image`/`--file` like `toggle`; the k8s form reads the flagd file and
+   exits 1 on the missing file before printing anything); `TestComposeSnippet` and
+   `TestK8sSnippet` compare byte-for-byte against the goldens, the k8s test taking the
+   script's own inputs (the flagd file as-is, final newline included, `--app glas`). Both
+   `deploy` tests pass; score is 38 of 56 (tier 2: 7/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S18 deploy
-(with S16's two defects first), S19 Glas (with S17's two defects first) by the sprint review on
-Mon 21 Dec; then S15 pr,
+The rest of tier 2, in `docs/PLAN.md`'s order and "Sprint 2 schedule": S19 Glas
+(with S17's two JSON defects first), then S15 pr,
 S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers.
 
 ## Blocked
