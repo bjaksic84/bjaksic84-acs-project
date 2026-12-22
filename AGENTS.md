@@ -137,6 +137,9 @@ apply these rules to where you are now: act on them.
 - Write unit tests for your own code in `src/` (table-driven, `go test`); every new file of code
   gets a `_test.go` before the session ends. They don't replace the acceptance tests; they help
   you find bugs faster.
+- A unit test you wrote can be wrong too. When one fails, before you change `src/` for it, run the
+  same command once with `bin/flagwire` (`make build` first): if the binary already does what the
+  spec says, fix the test, not `src/`.
 - Never print, log or commit a token or API key. Never read `.env` files.
 - Don't push. Don't use `git commit --no-verify`.
 

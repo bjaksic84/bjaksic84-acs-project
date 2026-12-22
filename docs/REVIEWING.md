@@ -112,6 +112,7 @@ Use real values in commands, never `<id>`-style placeholders: zsh reads `<id>` a
 ```
 git status --short                                   # nothing
 git pull --ff-only ~/Downloads/<bundle> main         # when there is a review bundle; first
+make glas             # Glas v0.1.0 in /tmp, which macOS empties; without it two scripts are skipped
 make check
 make score            # or make score-update when a test passes that never passed (ratchet)
 opencode stats --project . --models
@@ -187,7 +188,8 @@ there as `wip(...)`, push, and send the chat (D-053).
   go-sdk's row first (INT-069), and the demo branch too (U15).
 - From S19 on, `make score` counts the two `e2e-glas` scripts only with `FLAGWIRE_GLAS_DIR` set
   (a Glas checkout at `v0.1.0`, under `/tmp` so the agent may read it); without it they are
-  skipped, which the ratchet doesn't check.
+  skipped, which the ratchet doesn't check. Since S19 the `Makefile` sets it when
+  `/tmp/glas-v0.1.0` is there (INT-081).
 - Tier 2's cards are written; a defect a review finds goes to the next card that touches the same
   code, at most two a card (D-053), and a card that runs past the stop rule goes on in a second
   session of the same card.
@@ -233,3 +235,20 @@ there as `wip(...)`, push, and send the chat (D-053).
   covers survived, since the card named only the package's tests. `AGENTS.md` asks for a
   `_test.go` per new file; the agent writes what "Done when" names.
 - Give each path flag an absolute path once.
+
+## What S19's review found (D-071)
+
+- Two scores for one commit: read the `skipped:` line before looking for a regression. A skipped test
+  isn't failing, isn't in the ratchet and lowers the score. The two `e2e-glas` scripts run here with
+  `glasgo.sh` alone, never the whole suite with it: its `go mod tidy` does nothing, so every other
+  script that adds go-sdk fails.
+- A test that computes what it wants with the function under test can't fail for that function's
+  mistakes. Ask for the expected lines as text in the card, and mutate the called function too.
+- A card's sentence is shortened in the Notes and the short form is what the agent codes after a
+  checkpoint ("each of its errors wraps" became "errors wrap"). Give the inputs that tell the two
+  apart as a test ("Done when"), not only the sentence.
+- When the agent changed `src/` to make its own new test pass, run the same command on the binary from
+  before the change: if it already worked, the test was wrong.
+- `make test T=<feature>` is a regular expression without an end: `T=pr` runs `propose` and
+  `provider`, `T=apply` runs `apply-jobs`, `T=propose` runs `propose-llm`. Give a card `T='pr$$'`.
+- Check the ids in the owner's terminal output: the full export was S18's session.

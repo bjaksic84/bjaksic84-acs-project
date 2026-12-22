@@ -712,19 +712,22 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   with `flagwire/` (`flagwire: not on a flagwire branch`); a clean tree, untracked files included,
   outside `.flagwire/` (`flagwire: working tree has uncommitted changes; commit or stash them`).
 - `--remote` defaults to `origin`. `--repo` defaults to the owner and name parsed from the remote's
-  fetch URL (`https://github.com/OWNER/NAME(.git)` or `git@github.com:OWNER/NAME(.git)`); without
-  either, exit 1: `flagwire: no remote "<remote>"; pass --repo OWNER/NAME`, or, when the fetch URL
-  is neither shape, `flagwire: remote "<remote>" (<url>) is not a GitHub repository; pass --repo
-  OWNER/NAME`. `--base` defaults to the repository's `default_branch` (GET
-  `<api>/repos/OWNER/NAME`, only when `--base` isn't given), else `main`.
+  fetch URL (`https://github.com/OWNER/NAME(.git)` or `git@github.com:OWNER/NAME(.git)`; a user name
+  and password in an `https` URL are ignored and never printed); without either, exit 1:
+  `flagwire: no remote "<remote>"; pass --repo OWNER/NAME`, or, when the fetch URL is neither shape,
+  `flagwire: remote "<remote>" (<url>) is not a GitHub repository; pass --repo OWNER/NAME`.
+  `--base` defaults to the repository's `default_branch` (GET `<api>/repos/OWNER/NAME`, only when
+  `--base` isn't given), else `main`.
 - Pushes with `git push -u <remote> <branch>`, then POST `<api>/repos/OWNER/NAME/pulls` with
   `title`, `head` (the branch), `base`, `body`, `draft`.
 - The branch's commits are those of `git log <base>..HEAD`, with `<remote>/<base>` when that ref
   exists and the local `<base>` otherwise; when neither exists, every commit reachable from `HEAD`.
   Its *flagwire commits* are those with both a `Generated-by: flagwire <version>` and a `Flags:`
   trailer (so `provider add`'s commit, 7.6, isn't one). The title is the subject of the newest one.
-  The flags are the union of their `Flags:` trailers; the sites come from a scan (`flagwire` uses
-  of those keys).
+  The flags are the union of their `Flags:` trailers, without the keys that `flags.json` no longer
+  has; the sites come from a scan (`flagwire` uses of those keys). When no flag is left, or the
+  branch has no flagwire commit, `pr` exits 1 and pushes nothing:
+  `flagwire: no flagwire flags on <branch>`.
 - The body is exactly this text, with a final newline. The table has one row per flag and the
   Sites list one line per flag, both sorted by key; `Default` is the manifest's `defaultValue` as
   `on` or `off`; `Sites` counts the flag's uses; the example variable in "Switching a flag" is the

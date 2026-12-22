@@ -652,38 +652,77 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 ### S15 pr
 - **Goal:** `flagwire pr` pushes the `flagwire/` branch and opens a pull request whose body is 7.5's
   text.
-- **Spec:** 7.5, 7.4 (`FLAGWIRE_GITHUB_TOKEN`, `FLAGWIRE_GITHUB_API_URL`), 8.2 (`env`).
+- **Spec:** 7.5, 7.4 (`FLAGWIRE_GITHUB_TOKEN`, `FLAGWIRE_GITHUB_API_URL`), 8.2 (`env`); 7.7 for the
+  two defects.
 - **Tests:** `pr/basic-opens-pr`, `pr/standard-preconditions-and-options`,
-  `pr/advanced-several-commits` (3).
+  `pr/advanced-several-commits` (3). Run them with `make test T='pr$$'` (and `T='pr$$/basic'`): `T` is
+  a regular expression, so `T=pr` also runs `propose`, `propose-llm` and `provider`, whose failures
+  belong to S13.
 - **Needs:** nothing from the network: a fake GitHub (`fakegithub`) and a local bare remote.
-- **Order, each step committed with its tests:** (1) the body: from the branch's commits and a
-  scan, a pure function `prBody(...) string`; (2) `internal/github`: `New(apiURL, token string)
-  *Client`, `(*Client).DefaultBranch(owner, repo string) (string, error)`,
+- **First, two small defects S19 left (D-071), each with its unit tests, one commit each:**
+  - `internal/flagd/flagd.go`: `sync flagd` on a file whose JSON is broken (`{"flags": {`, `{} x`) or
+    whose entry has the wrong shape (`"defaultVariant": 3`) prints `flagwire: parse flagd file: ...`
+    without the file's name (7.7). `runSyncFlagd` adds the name to an `ErrBadFile`, so wrap it in the
+    errors of `parseExisting`'s two `json.Unmarshal` calls and in `Sync`'s `parse flagd entry`:
+    `fmt.Errorf("%w: %v", ErrBadFile, err)`. And check the entries in `sortedKeys(flags)` order: with
+    two bad entries the message changes from run to run now. The tests: `TestSyncBadJSON`, those three
+    files each give an `ErrBadFile`, and `{"flags": {"c": 1, "a": null}}` names `"a"` twenty times in
+    a row; and `TestToggleKeepsTargeting`: a file as `Sync` writes it (two-space indent, keys sorted)
+    with a `$evaluators` key holding `"a&b"` and an `admin` whose targeting is
+    `{"if": [{"<": [{"var": "age"}, 18]}, "on", "off"]}`: `Sync` gives the same bytes back, and
+    `Toggle` to `off` the same bytes but for `admin`'s `defaultVariant` line. Compare whole files;
+    no test fails today when `Toggle` escapes `<`.
+  - `internal/cli/deploy.go`: delete `splitArgs`. `Run` (`cli.go`) has already called `splitFlags`,
+    which takes flags anywhere, so `runDeploy` gets `snippet` and the kind alone and reads `args` as
+    before S19. The mistake was in `deploy_test.go`: `captureDeploy` calls
+    `pos, err := splitFlags(fs, args)`, as `Run` does, and passes `pos`. The tests:
+    `TestDeployComposeLines`, the comment, volume, app and image lines written out as text for
+    `flagd_file` and for `--file /abs/f.json --app web --image img:1` (`TestRunDeploy` compares with
+    `flagd.ComposeSnippet`, the function it tests, so a `./` before an absolute path passes); and
+    `TestAbsoluteFlagdFile` in `flagdfile_test.go`: a module whose `flagd_file` is an absolute path
+    in a second `t.TempDir()`, which `captureSync`, `captureToggle`, `loadFlagdVariants` and
+    `captureDeploy` with `snippet k8s` all use. Then `make test T=flagd` and `T=deploy`.
+- **Order, each step committed with its tests:** (1) the body, in `internal/cli/pr_body.go`: the
+  flagwire commits out of the branch's messages, and a pure function
+  `prBody(flags []prFlag, verified, version string) string`; (2) `internal/github`:
+  `New(apiURL, token string) *Client`,
+  `(*Client).DefaultBranch(owner, repo string) (string, error)`,
   `(*Client).CreatePull(owner, repo string, p Pull) (htmlURL string, err error)`, tested against
   an `httptest` server; (3) the token: `internal/auth.Token() (token string, ok bool, err error)`
   reads `FLAGWIRE_GITHUB_TOKEN`, else `$FLAGWIRE_CONFIG_DIR/credentials.json` when
-  `FLAGWIRE_KEYRING=file` (S14 adds the keychain); (4) the command in `internal/cli/pr.go`,
-  basic, standard, advanced.
+  `FLAGWIRE_KEYRING=file` (S14 adds the keychain); (4) git, in a new `internal/gitx/pr.go`; (5) the
+  command in `internal/cli/pr.go` (`needsModule` and `needsInit` true), basic, standard, advanced.
+- **Size:** about 450 lines of code in those five files, none over about 170, and about as many of tests
+  (D-071). One file a step.
 - **Reuse:** `freshScan(dir string) (*load.Module, *scan.ScanDoc, error)` for the sites (its
   `Flags` with `SDK == "flagwire"`); `manifest.Load`, `config.Load` and `gen.EnvName(key,
   envPrefix string) string` (`FLAG_` when `env_prefix` is unset, as `status` does);
   `gitx.Current(dir string) (string, error)`; the rest of git goes in new `internal/gitx`
-  functions beside it (its unexported `run(dir string, args ...string) (string, error)` runs git).
+  functions. Its unexported `run` returns stdout and stderr together: for output you parse (`log`,
+  `remote get-url`, `status`) use stdout alone (`cmd.Output()`), or a warning of git's ends up in a
+  title or a URL.
 - **Traps:**
-  - Commits and trailers: one `git log --format=%H%x00%B%x01 <range>` (newest first), split by the
-    separators. A flagwire commit has both `Generated-by:` and `Flags:` (Q23); `docs: add notes` has
-    neither. Title, `Verified:` and the version come from the newest flagwire commit; the flags are
-    the union of every one's `Flags:` (comma-separated), sorted.
+  - Commits and trailers: one `git log --format=%B%x01 <range>` (newest first), split by the
+    separator. A flagwire commit has both `Generated-by: flagwire <version>` and `Flags:` (Q23);
+    `docs: add notes` has neither. Title, `Verified:` and the version come from the newest flagwire
+    commit; the flags are the union of every one's `Flags:` (comma-separated), sorted.
   - The range (Q27): `<remote>/<base>..HEAD` if `git rev-parse --verify --quiet` finds that ref,
     else `<base>..HEAD` if it finds that one, else `HEAD`. The standard script's `--base develop`
     has neither and must still succeed.
+  - A key that `flags.json` no longer has stays out of the body; with none left, or no flagwire
+    commit at all, exit 1 with 7.5's `no flagwire flags on <branch>` (Q37). Work out the title and
+    the body before the push: a refused `pr` pushes nothing.
   - `GET /repos/OWNER/NAME` only without `--base` (the standard script greps that it didn't
     happen). Owner and name from the remote's fetch URL (`git remote get-url <remote>`), both
     shapes, `.git` or not; the push uses the remote, whose push URL may differ.
-  - Preconditions in 7.5's order, each with its exact message. pr's dirty-tree message has no
-    ", or pass --allow-dirty": don't reuse `CheckApplyPreconditions`' text; add a
-    `gitx.CheckClean(dir string) error` with pr's message and let `CheckApplyPreconditions` keep
-    its own.
+  - A remote's URL can hold a token (`https://x-access-token:TOKEN@github.com/octo/shop.git`). Drop
+    the user and password before you match or print it: `url.Parse`, `u.User = nil`, `u.String()`;
+    when it doesn't parse (`git@github.com:...`), keep it as it is.
+  - Preconditions in 7.5's order, each with its exact message. The standard script checks only the
+    exit code for the dirty tree and the missing remote, so `TestRunPRRefuses` checks the texts.
+    pr's dirty-tree message has no ", or pass --allow-dirty": don't reuse
+    `CheckApplyPreconditions`' text; add a `gitx.CheckClean(dir string) error` with pr's message and
+    let `CheckApplyPreconditions` keep its own.
   - The body is compared with `cmp`: `Default` is `on` or `off`; `Sites` is the number of uses;
     the Sites line lists `` `file:line` `` joined by `, `; the example variable is the first row's;
     the final newline. The sites come from the scan of the code as it is now, so line numbers are
@@ -692,11 +731,19 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     `flagwire` uses are syntactic (6.3.3) and still found. The loader's warning on stderr is fine;
     don't fail on it.
   - The request: `Authorization: Bearer <token>`; JSON with `title`, `head`, `base`, `body` and
-    `"draft"` always present, `false` included (no `omitempty`). Print only
-    `opened <html_url>`; never the token, in output or in an error.
-- **First:** `TestPRBodyBasic`: the basic script's commit message and manifest, the site lines
-  16 and 17, give its `want-body.md` byte for byte.
-- **Done when** the three `pr` scripts and `make check` pass.
+    `"draft"` always present, `false` included (no `omitempty`). An answer that isn't 2xx: exit 1
+    with the status, GitHub's `message` and its `errors[].message`, which is where "A pull request
+    already exists for ..." comes. Print only `opened <html_url>`; never the token, in output or in
+    an error.
+- **First, after the defects:** `TestPRBodyBasic`: the basic script's commit message and manifest,
+  the site lines 16 and 17, give its `want-body.md` byte for byte, written out in the test.
+- **Done when** these pass: the defects' four tests; `TestPRBodyBasic`; `TestFlagwireCommits` (the
+  advanced script's three messages, and one with `Generated-by:` alone, left out); `TestClient`
+  (the header, `"draft":false`, the default branch, a 422's message, no token in an error);
+  `TestToken` (the variable, the file, neither); `TestPRRepo` (both URL shapes with and without
+  `.git`, one with a token, a GitLab URL with a token, whose message doesn't hold it, no remote); `TestRunPRRefuses` (each of 7.5's refusals
+  with its exact text on a repository in `t.TempDir()`, and no request sent); the three `pr` scripts
+  and `make check`; and the `flagd` and `deploy` scripts still do.
 
 ### S14 auth
 - **Goal:** `flagwire auth login github [--token-stdin] [--with-gh]`, `auth status`,

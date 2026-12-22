@@ -14,6 +14,13 @@ Until then spec 7.4's "no GitHub OAuth client id" error stands in for the defaul
 
 ## Answered
 
+**Q37. What does `pr` do on a `flagwire/` branch without flags to list?** With no flagwire commit it
+exits 1 before it pushes, `flagwire: no flagwire flags on <branch>`; a key in a `Flags:` trailer that
+`flags.json` no longer has stays out of the body, and when none is left the same
+refusal applies (2026-12-22, the owner's choices, the reviewing model's leans). 7.5 says so now, and
+S15's card. D-071, INT-078, INT-079. The question: 7.5 took the title, the version and the table from
+the newest flagwire commit and the defaults from the manifest, and said nothing for either missing.
+
 **Q36. What is `--file` relative to, and may it be absolute?** Relative to the module (`--dir`), as
 `flagd_file` is; an absolute path is used as it is, by `sync flagd`, `toggle`, `status` and
 `deploy snippet`, and Compose prints it without `./` (2026-12-22, the owner's choice, the reviewing

@@ -1800,3 +1800,72 @@ score with the same 16 failures. `docs/review/glasgo.sh` does the same for Glas.
 **The reviewing model changed:** this review is by Claude Opus 5.6 (`claude-opus-5-6`), the earlier
 ones by Opus 5.5 as their records say. It doesn't touch the coding agent's set-up, but reviews from
 S18 on may find different things (`docs/STACK.md`, `docs/AI-USE.md`).
+
+## D-071 S19's check: Glas passes and the three defects are fixed, but for one message; a skipped run read as a lost score; S15 carries two small fixes (2026-12-22)
+
+From the export (`2521208`) and the owner's copy of the chat: 66 minutes (11:18:04 to 12:23:56),
+five checkpoints, 170 tool calls with two failed (edits of `STATUS.md` with one space too many) and
+no denial, 67% of the generated tokens reasoning, one budget cut. The defects first, one commit
+each: JSON `null` at 20 minutes (`60e0a4e`), HTML escaping at 30 (`4836515`), absolute paths with
+`TestRunDeploy` at 53 (`3bbfbcf`); then both `e2e-glas` scripts (15 seconds, so they ran), `make
+score` (40 of 56), Result and `STATUS.md` (`a18793f`). It ended at step 9 with no intervention.
+
+| | S17-1 | S18-1 | S19-1 |
+|---|---|---|---|
+| Minutes | 87 | 36 | 66 |
+| Checkpoints | 7 | 3 | 5 |
+| Thoughts over 2 minutes, budget cuts | 8, 4 | 1, 0 | 3, 1 |
+| Reasoning share of generated | 59% | 52% | 67% |
+| Tool calls (failed) | 226 (5) | 130 (5) | 170 (2) |
+| Lines changed (src, with tests) | 1,014 | 325 | 451 |
+| Score after | 36 | 38 | 40 |
+| Interventions (in, after) | 0, 2 | 0, 2 | 0, 4 |
+
+**38 or 40.** The owner's `make score-update` after the session said 38 with `skipped: 2`, the
+agent's `make score` 40 with `skipped: 0`, on the same code. `FLAGWIRE_GLAS_DIR` was exported in the
+shell that started OpenCode and not in the one that ran `make score-update`, so the two `e2e-glas`
+scripts were skipped. Run here both ways: 38 and `skipped: 2` without it, 40 and `skipped: 0` with
+it (the two scripts with `glasgo.sh`, 78 and 107 seconds), and the same 16 failures. So 40 stands.
+The variable depended on the owner's memory; now the `Makefile` finds `/tmp/glas-v0.1.0` by itself,
+says so before the table when it isn't there, and `make glas` puts it there (INT-081). The ratchet
+hadn't risen either, since a skipped test doesn't count as passed: `e2e-glas`'s two tests are in it
+now, written by the score tool from this review's results.
+
+Checked on the pushed commits with the real loader: each commit alone is gofmt-clean, vets and
+passes its unit tests; nothing of Glas in `src/`; no assertion removed; no locked file. The probes
+and what the tests miss are in the session file's Verdict. Two defects, neither in a script:
+
+- `sync flagd` doesn't name the file when its JSON is broken or an entry has the wrong shape (7.7).
+- `deploy.go` has a second flag parser, `splitArgs`. `TestRunDeploy`'s helper passed flags to
+  `runDeploy` without parsing them, which `Run` does before any command; the agent had found
+  `splitFlags` and chosen to call it when a checkpoint came, with Notes 16 minutes old. Then it
+  changed `src/` to make its own test pass. Nothing a user sees is wrong: the parser never finds a flag,
+  except after `--`.
+
+No later card touches this code. The owner's choice: S15 carries both, first, with the tests that
+S19's survivors ask for (INT-078).
+
+**The one change for the next session** is a rule in `AGENTS.md` (INT-080, the owner's choice): a unit
+test the agent wrote can be wrong, so before it changes `src/` for one, it runs the same command with
+`bin/flagwire`. In S19 that shows in a second that `deploy snippet compose --file x` already works.
+
+**S15 against what S19 showed.** The card's design was written out in a scratch clone and thrown
+away: all three `pr` scripts pass with it, in about 460 lines in five files. With tests and the two
+defects that is about 900 by estimate, near S17's size: one session, with less room than S18 or S19
+had. It changed the card in these places:
+
+- `make test T=pr` isn't only `pr`: `T` is a regular expression, so ten scripts of four features ran,
+  three of them S13's failures; S9a's agent took such failures for its own (INT-052). The card gives
+  `T='pr$$'`.
+- `gitx.run` mixes stderr into the output the card has the agent parse.
+- The scripts check two of 7.5's refusals by exit code only, so the card names a test for the texts.
+- Two gaps in 7.5, now Q37: a branch with no flagwire commit, and a flag that `flags.json` no longer
+  has. The owner's choices: refuse before pushing, and leave the flag out (INT-079).
+- A remote's URL may hold a token, which 7.5's message would have printed, against section 4. The
+  user and password are ignored now; the reviewing model settled this one, since section 4 already
+  decides it.
+
+Not carried, only noted: the harness's "Git is ahead of your Next step" also fires for a commit the
+Notes name, when Next step was rewritten just before the commit (40 seconds in S19), and a
+checkpoint doesn't carry Result, so the agent ran `make score` again (about two minutes and one more
+row).

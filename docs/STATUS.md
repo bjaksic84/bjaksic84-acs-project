@@ -4,9 +4,10 @@ Updated 2026-12-22 (S19 done; S15 is next).
 
 ## Current slice
 
-**S15 pr** (`docs/PLAN.md`): `flagwire pr` pushes the `flagwire/` branch and opens a pull
-request whose body is 7.5's text; no network — a fake GitHub (`fakegithub`) and a local
-bare remote. S19 Glas is done (its three defects); score is 40 of 56.
+**S15 pr** (`docs/PLAN.md`), the fifth of tier 2's ten cards: first two small defects S19 left
+(D-071), then `flagwire pr`, which pushes the `flagwire/` branch and opens a pull request whose body
+is 7.5's text; no network, a fake GitHub (`fakegithub`) and a local bare remote. Run its scripts with
+`make test T='pr$$'`. S19 Glas is done; score is 40 of 56.
 
 ## Score
 
@@ -264,13 +265,17 @@ bare remote. S19 Glas is done (its three defects); score is 40 of 56.
   `status`, the Compose volume printing an absolute source without `./` (`3bbfbcf`).
   Both `e2e-glas` scripts pass and `deploy` got its first unit tests (`TestRunDeploy`);
   score is 40 of 56 (tier 2: 9/25).
+  The check (D-071): 66 minutes, step 9, no intervention, and it matches 7.7 and 7.8 but for one
+  message: `sync flagd` doesn't name a file whose JSON is broken. `deploy.go`'s `splitArgs` repeats
+  `splitFlags`; both go to S15 (INT-078). A `make score-update` without `FLAGWIRE_GLAS_DIR` shows 38
+  with two skipped; the `Makefile` now finds the checkout itself (INT-081). Q37 is answered.
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S15 pr, S14 auth, S13 propose with a model,
-S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" had
-S15 on Tue 22 Dec: with S19 that day instead and S15 on Wed 23, S12 ends on Thu 31, the first buffer
-day; each further day's slip takes one more of the four.
+The rest of tier 2, in `docs/PLAN.md`'s order: S15 pr (with its two defects first), S14 auth (Q4's
+client id before it starts), S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2
+schedule" had S15 on Tue 22 Dec: with S19 that day instead and S15 on Wed 23, S12 ends on Thu 31, the
+first buffer day; each further day's slip takes one more of the four.
 
 ## Blocked
 
