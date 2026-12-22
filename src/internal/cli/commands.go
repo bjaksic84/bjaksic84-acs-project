@@ -34,6 +34,7 @@ func commands() []command {
 		providerCommand(),
 		syncCommand(),
 		toggleCommand(),
+		deployCommand(),
 		{name: "version", desc: "print the version", run: runVersion},
 		{name: "help", desc: "show this help text", run: runHelp},
 	}
