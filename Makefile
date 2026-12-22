@@ -5,11 +5,17 @@
 GO  ?= go
 BIN ?= bin/flagwire
 
+# The two e2e-glas scripts need a checkout of Glas v0.1.0 and are skipped without one. Every target
+# finds it here by itself; a FLAGWIRE_GLAS_DIR set in the shell comes first (D-071).
+GLAS_CHECKOUT     := /tmp/glas-v0.1.0
+FLAGWIRE_GLAS_DIR ?= $(wildcard $(GLAS_CHECKOUT))
+export FLAGWIRE_GLAS_DIR
+
 include tests/tests.mk
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build unit lint check fmt
+.PHONY: help build unit lint check fmt glas glas-note
 
 ## help: list the targets
 help:
@@ -37,3 +43,15 @@ fmt:
 
 ## check: lint, unit tests, the test harness and the lock (run before every commit)
 check: lint unit test-harness lock-verify
+
+## glas: put Glas v0.1.0 in /tmp for the e2e-glas scripts (the owner runs it: the repository is private)
+glas:
+	@test -d $(GLAS_CHECKOUT) || git -c advice.detachedHead=false clone -q --branch v0.1.0 https://github.com/bjaksic84/glas.git $(GLAS_CHECKOUT)
+	@if [ "$$(git -C $(GLAS_CHECKOUT) describe --tags 2>/dev/null)" = v0.1.0 ] && [ -z "$$(git -C $(GLAS_CHECKOUT) status --porcelain)" ]; then \
+		echo "Glas v0.1.0 is in $(GLAS_CHECKOUT)"; \
+	else echo "$(GLAS_CHECKOUT) is missing or isn't a clean v0.1.0 (macOS empties /tmp): delete it, then make glas"; exit 1; fi
+
+# make score's table then says "skipped: 2", which isn't a regression.
+score score-update: glas-note
+glas-note:
+	@test -d "$(FLAGWIRE_GLAS_DIR)" || echo "note: no Glas checkout, so the two e2e-glas scripts will be skipped (the owner: make glas)"

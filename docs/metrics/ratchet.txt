@@ -16,6 +16,8 @@ cli/basic-version-help
 cli/standard-usage-errors
 deploy/basic-compose
 deploy/standard-k8s
+e2e-glas/advanced-apply-admin
+e2e-glas/standard-scan-and-propose
 flagd/advanced-k8s-configmap
 flagd/basic-sync
 flagd/standard-keep-and-remove
