@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -178,6 +179,50 @@ func TestToggleNull(t *testing.T) {
 		_, err := Toggle([]byte(tc.doc), "admin", "on")
 		if !errors.Is(err, ErrBadFile) {
 			t.Errorf("%s: Toggle: got %v, want ErrBadFile", tc.name, err)
+		}
+	}
+}
+
+// TestSyncKeepsTargeting covers HTML escaping in the encoders: targeting and
+// $evaluators with <, > or & must survive a sync verbatim, unescaped
+// (spec 7.7).
+func TestSyncKeepsTargeting(t *testing.T) {
+	existing := []byte(`{
+  "$schema": "https://flagd.dev/schema/v0/flags.json",
+  "$evaluators": {
+    "small": ["a < b", "x & y", "z > w"]
+  },
+  "flags": {
+    "admin": {
+      "defaultVariant": "off",
+      "state": "ENABLED",
+      "variants": {"off": false, "on": true},
+      "targeting": {
+        "segment": {"user": "<50 & >5"}
+      }
+    }
+  }
+}
+`)
+	manifest := map[string]json.RawMessage{
+		"admin": json.RawMessage(`{"flagType":"boolean","defaultValue":true}`),
+	}
+	got, lines, err := Sync(manifest, existing)
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if lines[0].Kind != Kept {
+		t.Fatalf("admin: got %+v, want kept", lines)
+	}
+	out := string(got)
+	for _, want := range []string{`"a < b"`, `"x & y"`, `"z > w"`, `"<50 & >5"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing unescaped %s:\n%s", want, out)
+		}
+	}
+	for _, esc := range []string{`\u003c`, `\u003e`, `\u0026`} {
+		if strings.Contains(out, esc) {
+			t.Errorf("output contains HTML escape %s:\n%s", esc, out)
 		}
 	}
 }

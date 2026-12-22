@@ -5,6 +5,7 @@
 package flagd
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,16 +101,16 @@ func Sync(manifestFlags map[string]json.RawMessage, existing []byte) ([]byte, []
 		lines = append(lines, Line{Kind: Removed, Key: key})
 	}
 
-	flagsData, err := json.Marshal(fileFlags)
+	flagsData, err := encode(fileFlags)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode flags: %w", err)
 	}
 	top["flags"] = flagsData
-	data, err := json.MarshalIndent(top, "", "  ")
+	data, err := encode(top)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode flagd file: %w", err)
 	}
-	return append(data, '\n'), lines, nil
+	return data, lines, nil
 }
 
 // Toggle sets the flag's defaultVariant to on or off and returns the file's
@@ -129,21 +130,21 @@ func Toggle(data []byte, key, variant string) ([]byte, error) {
 		return nil, fmt.Errorf("parse flagd entry %q: %w", key, err)
 	}
 	fields["defaultVariant"] = json.RawMessage(`"` + variant + `"`)
-	entry, err := json.Marshal(fields)
+	entry, err := encode(fields)
 	if err != nil {
 		return nil, fmt.Errorf("encode flag %q: %w", key, err)
 	}
 	flags[key] = entry
-	flagsData, err := json.Marshal(flags)
+	flagsData, err := encode(flags)
 	if err != nil {
 		return nil, fmt.Errorf("encode flags: %w", err)
 	}
 	top["flags"] = flagsData
-	out, err := json.MarshalIndent(top, "", "  ")
+	out, err := encode(top)
 	if err != nil {
 		return nil, fmt.Errorf("encode flagd file: %w", err)
 	}
-	return append(out, '\n'), nil
+	return out, nil
 }
 
 // parseExisting reads the flagd file's top-level keys as raw values. A
@@ -202,4 +203,19 @@ func sortedKeys(m map[string]json.RawMessage) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// encode writes one value as a flagd document: two-space indentation, sorted
+// keys, no HTML escaping, and the final newline Encode adds (spec 7.7).
+// RawMessage values keep their bytes verbatim and get re-indented, so
+// targeting and $evaluators survive unescaped.
+func encode(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
