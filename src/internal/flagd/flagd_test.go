@@ -2,6 +2,7 @@ package flagd
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -136,5 +137,47 @@ func TestToggle(t *testing.T) {
 
 	if _, err := Toggle(file, "missing", "on"); err != ErrFlagNotFound {
 		t.Errorf("Toggle unknown key: got %v, want ErrFlagNotFound", err)
+	}
+}
+
+// TestSyncNull and TestToggleNull cover files that are not flagd files: the
+// top level, the flags value or a flag's entry is not a JSON object, null
+// included. Both must fail with ErrBadFile before any change (spec 7.7).
+func TestSyncNull(t *testing.T) {
+	manifest := map[string]json.RawMessage{
+		"admin": json.RawMessage(`{"flagType":"boolean","defaultValue":true}`),
+	}
+	bad := []struct {
+		name string
+		doc  string
+	}{
+		{"top level null", `null`},
+		{"flags null", `{"flags": null}`},
+		{"flag entry null", `{"flags": {"admin": null}}`},
+	}
+	for _, tc := range bad {
+		_, _, err := Sync(manifest, []byte(tc.doc))
+		if err == nil {
+			t.Errorf("%s: Sync succeeded, want ErrBadFile", tc.name)
+		} else if !errors.Is(err, ErrBadFile) {
+			t.Errorf("%s: Sync: got %v, want ErrBadFile", tc.name, err)
+		}
+	}
+}
+
+func TestToggleNull(t *testing.T) {
+	bad := []struct {
+		name string
+		doc  string
+	}{
+		{"top level null", `null`},
+		{"flags null", `{"flags": null}`},
+		{"flag entry null", `{"flags": {"admin": null}}`},
+	}
+	for _, tc := range bad {
+		_, err := Toggle([]byte(tc.doc), "admin", "on")
+		if !errors.Is(err, ErrBadFile) {
+			t.Errorf("%s: Toggle: got %v, want ErrBadFile", tc.name, err)
+		}
 	}
 }

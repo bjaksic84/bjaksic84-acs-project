@@ -154,6 +154,23 @@ func TestRunToggleErrors(t *testing.T) {
 			t.Fatalf("stderr = %q, want %q", errOut, want)
 		}
 	})
+
+	t.Run("not a flagd file", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(mod, "flags.flagd.json"), []byte("null"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := captureToggle(t, mod, []string{"admin", "on"})
+		if code != ExitFail {
+			t.Fatalf("exit code = %d, want %d (stdout %q, stderr %q)", code, ExitFail, out, errOut)
+		}
+		if out != "" {
+			t.Fatalf("stdout = %q, want none", out)
+		}
+		want := `flagwire: flags.flagd.json: not a JSON object: not a flagd file`
+		if errOut != want+"\n" {
+			t.Fatalf("stderr = %q, want %q", errOut, want)
+		}
+	})
 }
 
 func TestK8sArgs(t *testing.T) {

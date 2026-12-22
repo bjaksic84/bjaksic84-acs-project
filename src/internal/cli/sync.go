@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -74,6 +75,9 @@ func runSyncFlagd(fs *flag.FlagSet) int {
 
 	data, lines, err := flagd.Sync(m.Flags, existing)
 	if err != nil {
+		if errors.Is(err, flagd.ErrBadFile) {
+			return failf(ExitFail, "%s: %v", file, err)
+		}
 		return failf(ExitFail, "%v", err)
 	}
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Key < lines[j].Key })

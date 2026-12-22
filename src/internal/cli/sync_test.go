@@ -122,3 +122,37 @@ func TestRunSyncFlagd(t *testing.T) {
 		t.Fatalf("flagd file = %s, want %s", got, want)
 	}
 }
+
+func TestRunSyncFlagdBadFile(t *testing.T) {
+	mod := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(mod, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/x\n\ngo 1.27.0\n")
+	write("flagwire.toml", "module = \"example.com/x\"\n")
+	write("flags.json", `{"flags": {"admin": {"defaultValue": true, "flagType": "boolean"}}}`)
+	write("flags.flagd.json", "null")
+
+	code, out, errOut := captureSync(t, mod, []string{"flagd"})
+	if code != ExitFail {
+		t.Fatalf("exit code = %d, want %d (stdout %q, stderr %q)", code, ExitFail, out, errOut)
+	}
+	if out != "" {
+		t.Fatalf("stdout = %q, want none", out)
+	}
+	want := `flagwire: flags.flagd.json: not a JSON object: not a flagd file`
+	if errOut != want+"\n" {
+		t.Fatalf("stderr = %q, want %q", errOut, want)
+	}
+	// The failure happens before any change.
+	data, err := os.ReadFile(filepath.Join(mod, "flags.flagd.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "null" {
+		t.Fatalf("flagd file changed: %s", data)
+	}
+}

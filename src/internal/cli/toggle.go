@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -71,10 +72,10 @@ func runToggle(fs *flag.FlagSet, args []string) int {
 
 	out, err := flagd.Toggle(data, key, variant)
 	if err != nil {
-		if err == flagd.ErrFlagNotFound {
+		if errors.Is(err, flagd.ErrFlagNotFound) {
 			return failf(ExitFail, "flag %q is not in %s; run flagwire sync flagd", key, file)
 		}
-		return failf(ExitFail, "%v", err)
+		return failf(ExitFail, "%s: %v", file, err)
 	}
 	if err := os.WriteFile(path, out, 0o644); err != nil {
 		return failf(ExitFail, "write %s: %v", file, err)

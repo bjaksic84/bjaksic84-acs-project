@@ -35,6 +35,11 @@ type Line struct {
 // ErrFlagNotFound is returned by Toggle for a key that is not in the file.
 var ErrFlagNotFound = errors.New("flag not found")
 
+// ErrBadFile is wrapped by every error for a file that is not a flagd file:
+// the top level, the flags value or a flag's entry is not a JSON object,
+// null included (spec 7.7).
+var ErrBadFile = errors.New("not a flagd file")
+
 // flagDef is what sync reads from a manifest flag entry (spec 5.2). The
 // default value stays raw: only boolean flags' values are ever decoded.
 type flagDef struct {
@@ -143,12 +148,16 @@ func Toggle(data []byte, key, variant string) ([]byte, error) {
 
 // parseExisting reads the flagd file's top-level keys as raw values. A
 // missing or empty file is an empty document, which is what a fresh module
-// has before the first sync.
+// has before the first sync. A file that is not a flagd file fails with an
+// error wrapping ErrBadFile before anything is built on it (spec 7.7).
 func parseExisting(data []byte) (map[string]json.RawMessage, map[string]json.RawMessage, error) {
 	top := map[string]json.RawMessage{}
 	flags := map[string]json.RawMessage{}
 	if len(data) == 0 {
 		return top, flags, nil
+	}
+	if !isObject(data) {
+		return nil, nil, fmt.Errorf("not a JSON object: %w", ErrBadFile)
 	}
 	if err := json.Unmarshal(data, &top); err != nil {
 		return nil, nil, fmt.Errorf("parse flagd file: %w", err)
@@ -157,10 +166,33 @@ func parseExisting(data []byte) (map[string]json.RawMessage, map[string]json.Raw
 	if !ok {
 		return top, flags, nil
 	}
+	if !isObject(raw) {
+		return nil, nil, fmt.Errorf("flags is not a JSON object: %w", ErrBadFile)
+	}
 	if err := json.Unmarshal(raw, &flags); err != nil {
 		return nil, nil, fmt.Errorf("parse flagd file: %w", err)
 	}
+	for key, entry := range flags {
+		if !isObject(entry) {
+			return nil, nil, fmt.Errorf("flag %q is not a JSON object: %w", key, ErrBadFile)
+		}
+	}
 	return top, flags, nil
+}
+
+// isObject reports whether raw is a JSON object: the first non-whitespace
+// byte is {. JSON null, arrays, strings and numbers are not, and null is
+// the one that json.Unmarshal would silently accept into a map.
+func isObject(raw []byte) bool {
+	for _, b := range raw {
+		switch b {
+		case ' ', '\t', '\n', '\r':
+			continue
+		default:
+			return b == '{'
+		}
+	}
+	return false
 }
 
 func sortedKeys(m map[string]json.RawMessage) []string {
