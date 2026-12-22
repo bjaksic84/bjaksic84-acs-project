@@ -14,6 +14,8 @@ apply/standard-route-tables
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
+deploy/basic-compose
+deploy/standard-k8s
 flagd/advanced-k8s-configmap
 flagd/basic-sync
 flagd/standard-keep-and-remove
