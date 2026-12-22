@@ -1,16 +1,16 @@
 # Status
 
-Updated 2026-12-22 (S18 done; S19 is next).
+Updated 2026-12-22 (S19 done; S15 is next).
 
 ## Current slice
 
-**S19 Glas** (`docs/PLAN.md`), the fourth of tier 2's ten cards. Its two scripts pass already; its
-work is three defects: S17's two JSON ones and an absolute `--file`. S18 deploy is done
-(`deploy snippet compose|k8s`); score is 38 of 56.
+**S15 pr** (`docs/PLAN.md`): `flagwire pr` pushes the `flagwire/` branch and opens a pull
+request whose body is 7.5's text; no network — a fake GitHub (`fakegithub`) and a local
+bare remote. S19 Glas is done (its three defects); score is 40 of 56.
 
 ## Score
 
-38 of 56 locked tests pass (tier 1: 31/31, tier 2: 7/25); 3 tier 3 drafts aren't counted.
+40 of 56 locked tests pass (tier 1: 31/31, tier 2: 9/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -253,11 +253,22 @@ work is three defects: S17's two JSON ones and an absolute `--file`. S18 deploy 
   suite now also runs at the review (38 of 56 there too), and both `e2e-glas` scripts pass on this
   code. `deploy.go` has no unit test, and an absolute `--file` lands under the module (S17's code,
   and the card's advice); both go to S19 (INT-076). Q35 and Q36 are answered.
+- 2026-12-22: S19 done (`docs/sessions/2026-12-22-S19-1.md`). The three defects carried by
+  D-069 and D-070, each with unit tests: a file that is not a flagd file (top level, `flags`
+  or a flag entry not a JSON object, `null` included) now fails `sync` and `toggle` before
+  any change with exit 1 and `flagwire: <file>: <what is wrong>` wrapping `flagd.ErrBadFile`
+  (`60e0a4e`); the file encoding no longer HTML-escapes kept targeting and `$evaluators` —
+  one `json.Encoder` with `SetEscapeHTML(false)` writes the flags map, the toggled entry and
+  the whole file (`4836515`); and an absolute `--file`/`flagd_file` is used as it is while a
+  relative one stays under the module, via `flagdPath` in `sync`, `toggle`, `deploy` and
+  `status`, the Compose volume printing an absolute source without `./` (`3bbfbcf`).
+  Both `e2e-glas` scripts pass and `deploy` got its first unit tests (`TestRunDeploy`);
+  score is 40 of 56 (tier 2: 9/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S19 Glas (with its three defects first), then S15 pr,
-S14 auth, S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" had
+The rest of tier 2, in `docs/PLAN.md`'s order: S15 pr, S14 auth, S13 propose with a model,
+S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" had
 S15 on Tue 22 Dec: with S19 that day instead and S15 on Wed 23, S12 ends on Thu 31, the first buffer
 day; each further day's slip takes one more of the four.
 
