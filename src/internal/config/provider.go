@@ -101,6 +101,11 @@ func AddProvider(data []byte, name string) ([]byte, error) {
 		if !listContains(newList, name) {
 			newList = append(newList, name)
 		}
+		// env is always a provider (spec 5.1): an array that lacks it gets
+		// it first.
+		if !listContains(newList, "env") {
+			newList = append([]string{"env"}, newList...)
+		}
 		lines = replaceSpan(lines, keyIdx, endIdx, prefix+newArray(newList)+suffix)
 	} else {
 		// No providers key: add `providers = ["env", name]` after the

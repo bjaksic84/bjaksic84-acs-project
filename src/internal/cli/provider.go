@@ -62,8 +62,15 @@ func runProviderList(fs *flag.FlagSet) int {
 	if err != nil {
 		return failf(ExitFail, "%v", err)
 	}
+	// env is always a provider (spec 5.1): print it first, then every
+	// other provider in file order, once each.
+	printed := map[string]bool{"env": true}
+	fmt.Println("env")
 	for _, p := range cfg.Providers {
-		fmt.Println(p)
+		if !printed[p] {
+			printed[p] = true
+			fmt.Println(p)
+		}
 	}
 	return ExitOK
 }

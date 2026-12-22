@@ -86,6 +86,11 @@ commands = []
 			want: "module = \"shop\"\nproviders = [\"env\", \"ofrep\"] # done\n",
 		},
 		{
+			name: "empty array gets env first",
+			file: "module = \"shop\"\nflags_package = \"internal/flags\"\nproviders = []\n",
+			want: "module = \"shop\"\nflags_package = \"internal/flags\"\nproviders = [\"env\", \"ofrep\"]\n",
+		},
+		{
 			name:    "bad TOML in the input",
 			file:    "providers = [\"env\"\n",
 			wantErr: "flagwire.toml:",

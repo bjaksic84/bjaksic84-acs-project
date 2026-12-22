@@ -86,7 +86,7 @@ func TestRunProviderList(t *testing.T) {
 			t.Fatalf("stdout = %q, want %q", out, "env\nofrep\n")
 		}
 	})
-	t.Run("no flagwire.toml prints nothing", func(t *testing.T) {
+	t.Run("no flagwire.toml prints env", func(t *testing.T) {
 		mod := t.TempDir()
 		if err := os.WriteFile(filepath.Join(mod, "go.mod"),
 			[]byte("module example.com/x\n\ngo 1.27.0\n"), 0o644); err != nil {
@@ -96,8 +96,44 @@ func TestRunProviderList(t *testing.T) {
 		if code != ExitOK {
 			t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitOK, errOut)
 		}
-		if out != "" {
-			t.Fatalf("stdout = %q, want empty", out)
+		if out != "env\n" {
+			t.Fatalf("stdout = %q, want %q", out, "env\n")
+		}
+	})
+	t.Run("no providers key prints env", func(t *testing.T) {
+		mod := t.TempDir()
+		if err := os.WriteFile(filepath.Join(mod, "go.mod"),
+			[]byte("module example.com/x\n\ngo 1.27.0\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(mod, "flagwire.toml"),
+			[]byte("module = \"example.com/x\"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := captureProvider(t, mod, []string{"list"})
+		if code != ExitOK {
+			t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitOK, errOut)
+		}
+		if out != "env\n" {
+			t.Fatalf("stdout = %q, want %q", out, "env\n")
+		}
+	})
+	t.Run("empty providers array prints env", func(t *testing.T) {
+		mod := t.TempDir()
+		if err := os.WriteFile(filepath.Join(mod, "go.mod"),
+			[]byte("module example.com/x\n\ngo 1.27.0\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(mod, "flagwire.toml"),
+			[]byte("module = \"example.com/x\"\nproviders = []\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := captureProvider(t, mod, []string{"list"})
+		if code != ExitOK {
+			t.Fatalf("exit code = %d, want %d (stderr %q)", code, ExitOK, errOut)
+		}
+		if out != "env\n" {
+			t.Fatalf("stdout = %q, want %q", out, "env\n")
 		}
 	})
 }
