@@ -25,6 +25,9 @@ flagd/standard-toggle-in-place
 init/advanced-existing-manifest
 init/basic-creates-files
 init/standard-flags-dir-and-gitignore
+pr/advanced-several-commits
+pr/basic-opens-pr
+pr/standard-preconditions-and-options
 propose/advanced-merge-and-slugs
 propose/basic-heuristic
 propose/standard-glas-style
