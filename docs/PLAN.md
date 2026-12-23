@@ -829,9 +829,11 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     token stores nothing and leaves what was stored. An empty first line of stdin is exit 1.
   - `status` reads storage only, and `FLAGWIRE_GITHUB_TOKEN` comes first (`github: using
     FLAGWIRE_GITHUB_TOKEN`). `logout` succeeds when nothing is stored (Q31).
-  - The default client id is a constant `defaultClientID = ""` in `internal/cli/auth.go`, with a
-    comment naming Q4: the owner's app doesn't exist yet. Empty, and no
-    `FLAGWIRE_GITHUB_CLIENT_ID`, is 7.4's error.
+  - The default client id is the owner's OAuth app's (Q4, public): `var defaultClientID =
+    "Ov23lisKajwjYEp8f5xe"` in `internal/cli/auth.go`; `FLAGWIRE_GITHUB_CLIENT_ID` comes first. It
+    is a variable so that `TestRunAuth` can empty it for 7.4's missing-id error, and put it back.
+  - With a default id, `auth login github` alone talks to the real GitHub. Never run it by hand, and
+    in a test only with `FLAGWIRE_GITHUB_OAUTH_URL` set to an `httptest` server.
   - The device flow posts forms (`application/x-www-form-urlencoded`) with `Accept:
     application/json`; GitHub answers 200 with an `error` field while waiting: keep polling on
     `authorization_pending`, add 5 seconds on `slow_down`, stop with exit 1 on `expired_token`,
@@ -849,7 +851,7 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   folder is `flagwire`); `TestDeviceFlow` (an `httptest` server and a recorded `sleep`: pending, then
   `slow_down`, then a token waits 1, 1 and 6 seconds; denied; expired; never approved with
   `expires_in` 3; `device_flow_disabled`); `TestRunAuth` (through `capture`: the exit 2 cases, the
-  missing client id's text, a login, a rejected token after it with `status` still naming the first,
+  missing client id's text with `defaultClientID` emptied, a login, a rejected token after it with `status` still naming the first,
   a `gh` that fails, `logout` twice); the three `auth` scripts, the three `pr` scripts and `make
   check`.
 

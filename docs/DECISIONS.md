@@ -1525,8 +1525,8 @@ script couldn't (D-062):
 The owner's answers (OPEN_QUESTIONS.md):
 
 - **Q1:** flagd in Docker beside Glas's `make run`, as U13 does; Kubernetes (U14) is optional.
-- **Q4:** the owner creates the OAuth app and pastes its client id; it goes here, as the default
-  of 7.4, before S14. Until then 7.4's error for a missing client id stands in.
+- **Q4:** the owner's OAuth app `flagwire`, with device flow enabled; its client id, which is public,
+  is 7.4's default: `Ov23lisKajwjYEp8f5xe` (2026-12-23). No client secret is used or kept.
 - **Q5:** `ghcr.io/open-feature/flagd@sha256:a1b6de22ef4f8a4f10af2f9d0009ccef946d707d4211db342f0f2422778b764a`,
   from `docker buildx imagetools inspect` on the owner's Mac; spec section 10 names it. (v0.19.0
   exists too; the pin stays v0.18.2.)
@@ -1951,8 +1951,8 @@ It changed the card in these places (INT-082):
   isn't "not logged in". The reviewing model settled both, 7.4 says so now (INT-084).
 - `go mod tidy` drops the library until something imports it, and adds `golang.org/x/sys`; the four
   licences are read and in `docs/LICENSES.md`, so the agent doesn't have to.
-- Q4's app doesn't exist yet: the default client id stays empty, 7.4's error stands in, and Q4 has
-  the steps.
+- Q4's client id came after the check, before S14 started: it is in D-065 and in the card (INT-086).
+  With it, `auth login github` alone reaches the real GitHub, so the card says how tests avoid that.
 - `TestRunPR`, a table over a bare repository and an `httptest` server without any Go code, kills
   every surviving mutant of `runPR` but one, in 140 lines.
 

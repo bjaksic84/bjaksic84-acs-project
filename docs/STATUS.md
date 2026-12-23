@@ -7,7 +7,7 @@ Updated 2026-12-23 (S15 done; S14 is next).
 **S14 auth** (`docs/PLAN.md`), the sixth of tier 2's ten cards: first two small defects S15 left in
 `pr` (D-072), with a test for the command itself, then `flagwire auth` (login, status, logout; spec 7.4)
 with storage in a file or the OS keychain. The network is needed once, for the keychain library. The
-default client id stays empty for now (Q4). S15 pr is done; score is 43 of 56.
+default client id is in the card (Q4, D-065). S15 pr is done; score is 43 of 56.
 
 ## Score
 

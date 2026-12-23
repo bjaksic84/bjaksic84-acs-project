@@ -5,20 +5,16 @@ to "Answered" with the date and where the answer is recorded.
 
 ## Open
 
-**Q4. The GitHub OAuth app for the device flow.** (owner) `auth login github` needs an OAuth app
-with device flow enabled; its client id, which is public, goes into D-065 and becomes the default
-(`defaultClientID` in `internal/cli/auth.go`). Tests use a fake GitHub, so this blocks only the real UX
-test (U11) and the demo. 2026-12-23: the app doesn't exist yet; S14 goes on without it, and spec 7.4's
-"no GitHub OAuth client id" error stands in for the default (Q31). To create it, on GitHub:
-
-1. Settings, Developer settings, OAuth apps, New OAuth App.
-2. Application name `flagwire`; Homepage URL `https://github.com/bjaksic84/bjaksic84-acs-project`;
-   Authorization callback URL the same address (the form wants one, the device flow never uses it).
-3. Tick "Enable Device Flow", and untick "Expire user access tokens" if it is there: flagwire stores
-   one token and can't renew it.
-4. Register, and copy the Client ID. No client secret is needed: don't generate one.
+None.
 
 ## Answered
+
+**Q4. The GitHub OAuth app for the device flow.** The owner created it on 2026-12-23: its public client
+id is in D-065 and is 7.4's default (`defaultClientID` in `internal/cli/auth.go`, S14). INT-086. How it
+was made, should it be needed again: GitHub, Settings, Developer settings, OAuth apps, New OAuth App;
+homepage and callback both `https://github.com/bjaksic84/bjaksic84-acs-project` (the device flow never
+uses the callback); "Enable Device Flow" on; "Expire user access tokens" off, since flagwire stores one
+token and can't renew it; no client secret.
 
 **Q38. What does `pr` do when GitHub can't be asked for the default branch?** It exits 1 before it
 pushes, with GitHub's reason and `; pass --base BRANCH`; `main` stands in only when the answer names no
