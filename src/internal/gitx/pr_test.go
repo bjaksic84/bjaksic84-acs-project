@@ -90,6 +90,53 @@ func TestPRRepo(t *testing.T) {
 	})
 }
 
+// TestRefExists checks ref existence: local branches, branches that
+// appear later, and refs that do not exist.
+func TestRefExists(t *testing.T) {
+	dir := newRepo(t)
+	if !RefExists(dir, "main") {
+		t.Fatal("main should exist")
+	}
+	if RefExists(dir, "nope") {
+		t.Fatal("nope should not exist")
+	}
+	if RefExists(dir, "origin/main") {
+		t.Fatal("origin/main should not exist without a remote")
+	}
+	mustGit(t, dir, "checkout", "-b", "dev")
+	if !RefExists(dir, "dev") {
+		t.Fatal("dev should exist")
+	}
+}
+
+// TestPush pushes the branch to the remote and sets the upstream.
+func TestPush(t *testing.T) {
+	dir := newRepo(t)
+	bare := t.TempDir()
+	if out, err := exec.Command("git", "init", "--bare", bare).CombinedOutput(); err != nil {
+		t.Fatalf("git init --bare: %v\n%s", err, out)
+	}
+	mustGit(t, dir, "remote", "add", "origin", bare)
+	if err := Push(dir, "origin", "main"); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+	c := exec.Command("git", "cat-file", "-e", "refs/heads/main")
+	c.Dir = bare
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("bare repo has no main after push: %v\n%s", err, out)
+	}
+	upstream, err := run(dir, "rev-parse", "--abbrev-ref", "@{upstream}")
+	if err != nil {
+		t.Fatalf("no upstream after push: %v\n%s", err, upstream)
+	}
+	if strings.TrimSpace(upstream) != "origin/main" {
+		t.Fatalf("upstream = %q, want origin/main", upstream)
+	}
+	if err := Push(dir, "nope", "main"); err == nil {
+		t.Fatal("Push to an unknown remote should fail")
+	}
+}
+
 func mustGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)

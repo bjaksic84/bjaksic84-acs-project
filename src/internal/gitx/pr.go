@@ -105,3 +105,18 @@ func sanitizeURL(raw string) string {
 	u.User = nil
 	return u.String()
 }
+
+// RefExists reports whether rev names a commit in the repository at dir.
+func RefExists(dir, rev string) bool {
+	_, err := run(dir, "rev-parse", "--verify", "--quiet", rev)
+	return err == nil
+}
+
+// Push pushes branch to remote, setting the upstream (spec 7.5).
+func Push(dir, remote, branch string) error {
+	out, err := run(dir, "push", "-u", remote, branch)
+	if err != nil {
+		return fmt.Errorf("git push: %w\n%s", err, tailLines(out, 30))
+	}
+	return nil
+}
