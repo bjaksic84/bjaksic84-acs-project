@@ -75,7 +75,7 @@ func Sync(manifestFlags map[string]json.RawMessage, existing []byte) ([]byte, []
 				DefaultVariant string `json:"defaultVariant"`
 			}
 			if err := json.Unmarshal(raw, &kept); err != nil {
-				return nil, nil, fmt.Errorf("parse flagd entry %q: %w", key, err)
+				return nil, nil, fmt.Errorf("%w: parse flagd entry %q: %v", ErrBadFile, key, err)
 			}
 			lines = append(lines, Line{Kind: Kept, Key: key, Variant: kept.DefaultVariant})
 			continue
@@ -161,7 +161,7 @@ func parseExisting(data []byte) (map[string]json.RawMessage, map[string]json.Raw
 		return nil, nil, fmt.Errorf("not a JSON object: %w", ErrBadFile)
 	}
 	if err := json.Unmarshal(data, &top); err != nil {
-		return nil, nil, fmt.Errorf("parse flagd file: %w", err)
+		return nil, nil, fmt.Errorf("%w: parse flagd file: %v", ErrBadFile, err)
 	}
 	raw, ok := top["flags"]
 	if !ok {
@@ -171,10 +171,10 @@ func parseExisting(data []byte) (map[string]json.RawMessage, map[string]json.Raw
 		return nil, nil, fmt.Errorf("flags is not a JSON object: %w", ErrBadFile)
 	}
 	if err := json.Unmarshal(raw, &flags); err != nil {
-		return nil, nil, fmt.Errorf("parse flagd file: %w", err)
+		return nil, nil, fmt.Errorf("%w: parse flagd file: %v", ErrBadFile, err)
 	}
-	for key, entry := range flags {
-		if !isObject(entry) {
+	for _, key := range sortedKeys(flags) {
+		if !isObject(flags[key]) {
 			return nil, nil, fmt.Errorf("flag %q is not a JSON object: %w", key, ErrBadFile)
 		}
 	}

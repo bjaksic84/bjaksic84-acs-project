@@ -1,6 +1,7 @@
 package flagd
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -180,6 +181,78 @@ func TestToggleNull(t *testing.T) {
 		if !errors.Is(err, ErrBadFile) {
 			t.Errorf("%s: Toggle: got %v, want ErrBadFile", tc.name, err)
 		}
+	}
+}
+
+// TestSyncBadJSON covers files whose JSON is broken or whose entry has the
+// wrong shape: those must fail with ErrBadFile too, before any change
+// (spec 7.7). The entry check runs in sorted order, so a file with two bad
+// entries names the first key on every run.
+func TestSyncBadJSON(t *testing.T) {
+	manifest := map[string]json.RawMessage{
+		"admin": json.RawMessage(`{"flagType":"boolean","defaultValue":true}`),
+	}
+	bad := []struct {
+		name string
+		doc  string
+	}{
+		{"broken flags value", `{"flags": {`},
+		{"trailing garbage", `{} x`},
+		{"wrong entry shape", `{"flags": {"admin": {"defaultVariant": 3}}}`},
+	}
+	for _, tc := range bad {
+		_, _, err := Sync(manifest, []byte(tc.doc))
+		if !errors.Is(err, ErrBadFile) {
+			t.Errorf("%s: Sync: got %v, want ErrBadFile", tc.name, err)
+		}
+	}
+
+	two := []byte(`{"flags": {"c": 1, "a": null}}`)
+	for i := 0; i < 20; i++ {
+		_, _, err := Sync(manifest, two)
+		if !errors.Is(err, ErrBadFile) {
+			t.Fatalf("run %d: got %v, want ErrBadFile", i, err)
+		}
+		if !strings.Contains(err.Error(), `"a"`) {
+			t.Fatalf("run %d: error names the wrong entry: %v", i, err)
+		}
+	}
+}
+
+// TestToggleKeepsTargeting covers the whole file: one as Sync writes it, two
+// spaces, keys sorted, with a $evaluators key holding "a&b" and an admin
+// whose targeting holds <, > and &. Sync gives the same bytes back and
+// Toggle to off changes only admin's defaultVariant line (spec 7.7).
+func TestToggleKeepsTargeting(t *testing.T) {
+	doc := map[string]json.RawMessage{
+		"$evaluators": json.RawMessage(`{"a&b": ["x"]}`),
+		"$schema":     json.RawMessage(`"https://flagd.dev/schema/v0/flags.json"`),
+		"flags":       json.RawMessage(`{"admin": {"defaultVariant": "on", "state": "ENABLED", "targeting": {"if": [{"<": [{"var": "age"}, 18]}, "on", "off"]}, "variants": {"off": false, "on": true}}}`),
+	}
+	file, err := encode(doc)
+	if err != nil {
+		t.Fatalf("encode file: %v", err)
+	}
+	manifest := map[string]json.RawMessage{
+		"admin": json.RawMessage(`{"flagType":"boolean","defaultValue":true}`),
+	}
+	got, lines, err := Sync(manifest, file)
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if len(lines) != 1 || lines[0].Kind != Kept || lines[0].Variant != "on" {
+		t.Fatalf("Sync lines: got %+v", lines)
+	}
+	if !bytes.Equal(got, file) {
+		t.Errorf("Sync bytes:\n--- got\n%s--- want\n%s", got, file)
+	}
+	toggled, err := Toggle(file, "admin", "off")
+	if err != nil {
+		t.Fatalf("Toggle: %v", err)
+	}
+	wantToggled := strings.Replace(string(file), `"defaultVariant": "on"`, `"defaultVariant": "off"`, 1)
+	if !bytes.Equal(toggled, []byte(wantToggled)) {
+		t.Errorf("Toggle bytes:\n--- got\n%s--- want\n%s", toggled, wantToggled)
 	}
 }
 
