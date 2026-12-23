@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/flagd"
@@ -31,49 +30,14 @@ func deployFlags(fs *flag.FlagSet) {
 	fs.String("file", "", "the flagd file (default: flagd_file from flagwire.toml)")
 }
 
-// splitArgs moves deploy's flags out of args into fs, returning only the
-// positional arguments. Go's flag package stops at the first non-flag, so
-// without this a flag written after the subcommand or kind is lost (spec
-// 7.8 allows it anywhere).
-func splitArgs(fs *flag.FlagSet, args []string) ([]string, error) {
-	pos := make([]string, 0, len(args))
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if len(a) < 2 || a[0] != '-' {
-			pos = append(pos, a)
-			continue
-		}
-		name, val, hasVal := strings.Cut(a, "=")
-		name = strings.TrimLeft(name, "-")
-		l := fs.Lookup(name)
-		if l == nil {
-			return nil, fmt.Errorf("unknown flag: -%s", name)
-		}
-		if !hasVal {
-			i++
-			if i >= len(args) {
-				return nil, fmt.Errorf("flag needs an argument: -%s", name)
-			}
-			val = args[i]
-		}
-		if err := l.Value.Set(val); err != nil {
-			return nil, err
-		}
-	}
-	return pos, nil
-}
-
-// runDeploy dispatches deploy's subcommand (spec 7.8). Anything else is a
-// usage error (spec 4).
+// runDeploy dispatches deploy's subcommand (spec 7.8). Run has already
+// parsed the flags with splitFlags, so args holds only the positional
+// arguments. Anything else is a usage error (spec 4).
 func runDeploy(fs *flag.FlagSet, args []string) int {
-	pos, err := splitArgs(fs, args)
-	if err != nil {
-		return failf(ExitUsage, "%v", err)
-	}
-	if len(pos) != 2 || pos[0] != "snippet" {
+	if len(args) != 2 || args[0] != "snippet" {
 		return failf(ExitUsage, "deploy takes the \"snippet\" subcommand and a kind: compose or k8s")
 	}
-	kind := pos[1]
+	kind := args[1]
 	if kind != "compose" && kind != "k8s" {
 		return failf(ExitUsage, "deploy snippet takes a kind: compose or k8s")
 	}
