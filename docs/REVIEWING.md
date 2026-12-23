@@ -252,3 +252,25 @@ there as `wip(...)`, push, and send the chat (D-053).
 - `make test T=<feature>` is a regular expression without an end: `T=pr` runs `propose` and
   `provider`, `T=apply` runs `apply-jobs`, `T=propose` runs `propose-llm`. Give a card `T='pr$$'`.
 - Check the ids in the owner's terminal output: the full export was S18's session.
+
+## What S15's review found (D-072)
+
+- When the card names a unit test with its inputs, put the two side by side, one test at a time:
+  five of S15's ten had the name without all of the inputs, and `Done and committed` said they pass.
+- Mutate the command's own function apart: the scripts and unit tests looked full, and 13 of 21
+  mutants of `runPR` survived both. One table over a bare repository and an `httptest` server kills
+  them.
+- A card's "keep it as it is" needs the input where that goes wrong: a URL that doesn't parse
+  because its password has a `%`. Section 4's token rule comes before any advice.
+- Probe an extra argument for every command, not only the new one: six took one silently.
+- A fake whose answers can be set (a 401 on GET alone, a 500, a 201 without `html_url`) finds what
+  the locked fake can't: it answers every GET. Give the module a push URL on the disk before
+  anything else, so no probe reaches the real GitHub.
+- Probe `Token`, and all of `auth`, with `HOME` and `XDG_CONFIG_HOME` in a scratch folder and
+  `FLAGWIRE_CONFIG_DIR` unset: the harness always sets it, so no script sees the default folder.
+- Count the agent's commits with `git log --grep '^Model: local'`: a `Tests:` line that wraps
+  without an indent ends the trailer block, and `%(trailers)` misses eleven of its commits.
+- `modproxy.py` has go-keyring's modules since this review, for S14's `go.mod`. There is no keychain
+  here: `auth` without `FLAGWIRE_KEYRING=file` fails with `dbus-launch` not found, which is the
+  error path.
+- Read the owner's chat copy whole, about 600 lines at a time; `session_stats.py` gives no reasons.

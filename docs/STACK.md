@@ -93,7 +93,7 @@ curl -sS -H "Authorization: Bearer $LM_API_TOKEN" -H 'Content-Type: application/
 | Part | Pin | Since | What it did |
 |---|---|---|---|
 | Model | Claude Opus 5.5 (`claude-opus-5-5`) | 2026-11-09 | the spec, the locked tests and fixtures, the plan, these docs |
-| Model | Claude Opus 5.6 (`claude-opus-5-6`) | 2026-12-22, from S18's review | the review of S18, S19's card (D-070) |
+| Model | Claude Opus 5.6 (`claude-opus-5-6`) | 2026-12-22, from S18's review | the reviews from S18 on, and the cards and spec changes that follow from them (D-070 to D-072) |
 | Harness | Claude Code (web), on the owner's subscription | 2026-11-09 | |
 
 ## Toolchain

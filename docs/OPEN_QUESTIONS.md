@@ -6,13 +6,25 @@ to "Answered" with the date and where the answer is recorded.
 ## Open
 
 **Q4. The GitHub OAuth app for the device flow.** (owner) `auth login github` needs an OAuth app
-with device flow enabled; its client id goes in `DECISIONS.md` and becomes the default. Tests use
-a fake GitHub, so this blocks only the real UX test (U11) and the demo. 2026-12-13: the owner
-creates the app (GitHub, Settings, Developer settings, OAuth Apps, New, "Enable Device Flow") and
-pastes its client id, which is public; it goes into D-065 and S14's card before S14 starts.
-Until then spec 7.4's "no GitHub OAuth client id" error stands in for the default (Q31).
+with device flow enabled; its client id, which is public, goes into D-065 and becomes the default
+(`defaultClientID` in `internal/cli/auth.go`). Tests use a fake GitHub, so this blocks only the real UX
+test (U11) and the demo. 2026-12-23: the app doesn't exist yet; S14 goes on without it, and spec 7.4's
+"no GitHub OAuth client id" error stands in for the default (Q31). To create it, on GitHub:
+
+1. Settings, Developer settings, OAuth apps, New OAuth App.
+2. Application name `flagwire`; Homepage URL `https://github.com/bjaksic84/bjaksic84-acs-project`;
+   Authorization callback URL the same address (the form wants one, the device flow never uses it).
+3. Tick "Enable Device Flow", and untick "Expire user access tokens" if it is there: flagwire stores
+   one token and can't renew it.
+4. Register, and copy the Client ID. No client secret is needed: don't generate one.
 
 ## Answered
+
+**Q38. What does `pr` do when GitHub can't be asked for the default branch?** It exits 1 before it
+pushes, with GitHub's reason and `; pass --base BRANCH`; `main` stands in only when the answer names no
+default branch (2026-12-23, the owner's choice, the reviewing model's lean). 7.5 says so now, and S14
+carries the fix. D-072, INT-082, INT-084. The question: 7.5 said "else `main`", so S15's `pr` opened a
+pull request against `main` after a 500, and pushed the branch before it said that a token was rejected.
 
 **Q37. What does `pr` do on a `flagwire/` branch without flags to list?** With no flagwire commit it
 exits 1 before it pushes, `flagwire: no flagwire flags on <branch>`; a key in a `Flags:` trailer that

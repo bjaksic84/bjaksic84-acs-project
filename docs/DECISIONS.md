@@ -1869,3 +1869,95 @@ Not carried, only noted: the harness's "Git is ahead of your Next step" also fir
 Notes name, when Next step was rewritten just before the commit (40 seconds in S19), and a
 checkpoint doesn't carry Result, so the agent ran `make score` again (about two minutes and one more
 row).
+
+## D-072 S15's check: `pr` passes and matches 7.5 but for two small defects; its unit tests lost the card's inputs; the card may be re-read after a checkpoint (2026-12-23)
+
+From the export (`717725a`) and the owner's copy of the chat: 138 minutes (09:21:36 to 11:39:12),
+twelve checkpoints, 391 tool calls with nine failed (one denied `cd ..`, eight edits whose text
+didn't match), 61% of the generated tokens reasoning, one budget cut. The defects first, one commit
+each (`45c83cc` at 20 minutes, `c10aef3` at 33), then the card's five files in its order: the body
+(`4095281`), the client (`9fe047c`), the token (`0d57b44`), git (`b493135`), the command's refusals
+(`7c705b7`) and the command (`6fef2fe`, at 123 minutes). `make score`: 43 of 56, `skipped: 0`;
+Result and `STATUS.md` (`dc660c5`, `d06cd29`). It ended at step 9 with no intervention, the owner
+away for part of it. All three `pr` scripts passed at 11:18, three minutes before the two-hour mark,
+so D-053's stop rule didn't apply.
+
+| | S18-1 | S19-1 | S15-1 |
+|---|---|---|---|
+| Minutes | 36 | 66 | 138 |
+| Checkpoints | 3 | 5 | 12 |
+| Thoughts over 2 minutes, budget cuts | 1, 0 | 3, 1 | 8, 1 |
+| Reasoning share of generated | 52% | 67% | 61% |
+| Tool calls (failed) | 130 (5) | 170 (2) | 391 (9) |
+| Lines changed (src, with tests) | 325 | 451 | 1,350 |
+| Score after | 38 | 40 | 43 |
+| Interventions (in, after) | 0, 2 | 0, 4 | 0, 4 |
+
+It is tier 2's longest session and its largest: per changed line it was the quickest of the three.
+D-071 estimated 900 lines; the code came out as planned (630 in five files) and the tests larger
+(670).
+
+Checked on the pushed commits with the real loader: 43 of 56 here too (41 in the whole suite, the
+two `e2e-glas` scripts with `glasgo.sh`), the same 13 failures as the owner's, all of cards not
+started; each commit alone is gofmt-clean, vets and passes its unit tests; no assertion removed, no
+locked file, nothing of the fixtures in `src/`; CI is green. Both S19 defects are fixed as the card
+asked, and the mutants that survived S19 die: each of the five encodes escaping, `./` before an
+absolute path, an absolute path joined in the four commands, `--app` and `--image` ignored. The
+probes of `pr` are in the session file's Verdict. What they found:
+
+- **The GET's failure is swallowed.** `pr` takes `main` when GitHub can't be asked for the default
+  branch: after a 500 the pull request opens against `main` whatever the repository's branch is, and
+  with a rejected token the branch is pushed before anything says so. 7.5's "else `main`" allowed
+  it. The owner's choice (Q38): stop before the push, and `main` only when the answer names no
+  branch.
+- **A password can be printed.** `sanitizeURL` returns a URL that `url.Parse` refuses as it is
+  (`https://oauth2:glpat%SECRET@gitlab.com/...`), against section 4. The card said so itself ("when
+  it doesn't parse, keep it as it is"), written with `git@github.com:...` in mind: the reviewing
+  model's mistake, not the agent's.
+- `Token()` looks in `os.UserConfigDir()` without `flagwire/` (7.4). S14 rewrites it, so this is
+  part of its first step.
+- `flagwire pr foo` opens the pull request, where section 4 says exit 2. So do `init`, `scan`,
+  `propose`, `status` and `version` since tier 1, which no review had probed. It goes to S13, whose
+  `propose` is one of them.
+- `CheckClean` copies the loop of `apply`'s dirty check, which reads `git status` with stderr mixed
+  in: a warning of git's makes a clean tree dirty, in `apply` since S7g. It goes to S11b.
+
+**What the tests miss.** Of 52 mutants, 18 survive the unit tests and the scripts (one can't
+matter), 13 of them in the 21 of `runPR` alone: the remote's name, the commit range, `env_prefix`, a
+flag that is gone, a failed push or POST. The card had named the tests and their inputs. Five of the
+ten lost some: `TestPRBodyBasic` doesn't use the basic script's, `TestFlagwireCommits` has no commit
+with `Generated-by:` alone, `TestRunPRRefuses` checks three of six refusals and no request,
+`TestPRRepo` has no GitHub URL with a token, and `TestToken` tests a function with another
+signature. The Notes had most of these before the first checkpoint and lost them when they were cut
+to 6,000 characters; later the agent argued that after a checkpoint it may re-read the spec but not
+the card (at 09:55, for 81 seconds). The same cuts cost it the signatures the card gives: from 10:26
+to 10:55 it looked them up in three stretches, one of which made nothing and another only new Notes.
+Shortening the Notes took about 13 minutes of thinking.
+
+**The one change for the next session** (INT-085, the owner's choice): after a checkpoint the agent
+may read the card's lines its Notes cite, once, as it may the spec's; the Notes cite the card
+instead of copying it. `AGENTS.md` and the checkpoint's text say so. The text was tried by running
+the plugin's compaction hook on a scratch clone with this session's Notes.
+
+**S14 against what S15 showed.** The card's design was written out in a scratch clone and thrown
+away: the three `auth` scripts pass with it, in about 400 lines in four files, and `pr`'s still do.
+It changed the card in these places (INT-082):
+
+- `Token()` reading the keychain breaks two of S15's unit tests: neither sets
+  `FLAGWIRE_KEYRING=file`, so they would read the machine's own keychain, which CI doesn't have, and
+  a test of `logout` would delete the owner's login. go-keyring's `MockInit` in each package's tests
+  settles it; `TestMain(m *testing.M)` can't, since `cli_test.go` has a test of that name.
+- The keychain's entry must hold the login too, which 7.4 didn't say; and storage that can't be read
+  isn't "not logged in". The reviewing model settled both, 7.4 says so now (INT-084).
+- `go mod tidy` drops the library until something imports it, and adds `golang.org/x/sys`; the four
+  licences are read and in `docs/LICENSES.md`, so the agent doesn't have to.
+- Q4's app doesn't exist yet: the default client id stays empty, 7.4's error stands in, and Q4 has
+  the steps.
+- `TestRunPR`, a table over a bare repository and an `httptest` server without any Go code, kills
+  every surviving mutant of `runPR` but one, in 140 lines.
+
+Not carried, only noted: with `log.showSignature` set in the user's git configuration, a signed
+commit's title comes out as `No signature` (`gitx.Log`); the GitHub client has no timeout; a 201
+without `html_url` prints `opened `. In the script's failed `cmp`, the agent took the wanted lines
+(`+`) for its own for some minutes. Two commits wrap their `Tests:` line, which ends git's trailer
+block there.

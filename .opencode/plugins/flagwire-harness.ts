@@ -4,7 +4,8 @@
 // It does three things and nothing else:
 // 1. Checkpoints. When OpenCode compacts the conversation, the checkpoint is built from the agent's own
 //    session file (Plan and Notes), the owner's messages and git, instead of a summary the model writes.
-//    It allows one read of a spec section the Notes cite, for a rule they lack (D-041, Q14).
+//    It allows one read of the lines of the spec or of the slice's card that the Notes cite, for what they
+//    lack (D-041, Q14; the card since D-072: five of S15's tests lost inputs that its card gave).
 //    If the Notes are too thin to carry the work, or this session has no session file of its own yet (one
 //    git shows as new, changed or committed since the session started: D-040), OpenCode writes its usual
 //    summary. When src/ has changed since the Notes' "Next step" last changed, or a commit under src/ from
@@ -415,9 +416,11 @@ function checkpoint(
     "## How this checkpoint was made",
     `${TAG} The conversation before this point was replaced by your own session file, ${rel}, copied just now, ` +
       "and the repository state from git. Your Notes are your memory: trust them. Don't open the tests or the " +
-      "fixtures again unless a failing test's output names a line. If your next step needs a spec rule your Notes " +
-      "don't have, read the spec section your Notes cite, once, and add the rule to your Notes in the next call; " +
-      `never guess it (Q14). ${next} The other read allowed is a src/ file that you change in the very next tool call.`,
+      "fixtures again unless a failing test's output names a line. If your next step needs a spec rule, or a " +
+      "signature or a test's input from your slice's card, that your Notes don't have, read those lines of " +
+      "docs/SPEC.md or docs/PLAN.md, the ones your Notes cite, once, and add what you need to your Notes in the " +
+      `next call; never guess it (Q14). ${next} The other read allowed is a src/ file that you change in the ` +
+      "very next tool call.",
     "",
     OWNER_HEADING,
     ...(owner.length > 0 ? owner.map((message) => `- ${message}`) : ["(none)"]),

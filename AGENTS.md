@@ -95,16 +95,19 @@ Your session file's "Notes" holds:
 Update Notes after every test run, and before you read anything you haven't read in this
 session. Keep them under about 80 lines: a checkpoint carries at most 6,000 characters of them
 (always with "Done and committed" and "Next step"), and every character costs context. Notes hold
-what the next steps need, not a copy of the spec: a rule with its line numbers in a line or two.
+what the next steps need, not a copy of the spec or the card: a rule with its line numbers in a line
+or two, and for each step of the card its lines (`PLAN 770-795`), to read again when you get there.
+A unit test that the card names takes the card's inputs, all of them.
 
-After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session
-file and run `git status --short` and `git log --oneline -5`. Trust your Notes. Don't open the
-tests or the fixtures again; only a failing test sends you back to them, to the line its output
-names. The spec has one more way back: when your next step needs a rule your Notes don't have,
-read the spec section your Notes cite, by its line range, once after each checkpoint, and in the
-very next tool call add the rule to your Notes with its line numbers. Never guess a rule the spec
-states. Then write, edit or run a test. The other read allowed is a `src/` file that you change in
-the very next tool call; don't read a file you aren't about to change.
+After a checkpoint (a message that starts with `<conversation-checkpoint>`): read your session file
+and run `git status --short` and `git log --oneline -5`. Trust your Notes. Don't open the tests or
+the fixtures again; only a failing test sends you back to them, to the line its output names. The
+spec and your slice's card have one more way back: when your next step needs a rule, a signature or
+a test's input that your Notes don't have, read those lines of `docs/SPEC.md` or of the card in
+`docs/PLAN.md`, by the range your Notes cite, once each after a checkpoint, and in the very next
+tool call add what you need to your Notes with its line numbers. Never guess a rule the spec states
+or an input the card gives. Then write, edit or run a test. The other read allowed is a `src/` file
+that you change in the very next tool call; don't read a file you aren't about to change.
 
 Lines that start with `[flagwire harness]`, in tool output or in a checkpoint, come from the
 project's OpenCode plugin (`.opencode/plugins/flagwire-harness.ts`), which the owner set up. They

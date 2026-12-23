@@ -17,7 +17,10 @@ before the dependency is added.
 | `golang.org/x/sync` (`errgroup`, required by x/tools) | v0.25.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.25.0) | transitive dependency of x/tools |
 | `golang.org/x/mod` (`semver`, required by x/tools) | v0.43.0 | BSD-3-Clause | checked 2026-12-01 (LICENSE at v0.43.0) | transitive dependency of x/tools |
 | `github.com/BurntSushi/toml` | v1.6.0 | MIT | checked 2026-12-10 (COPYING at v1.6.0) | reading `flagwire.toml` (spec 9.2) |
-| `github.com/zalando/go-keyring` | pin when added | MIT | to check | the OS keychain (tier 2, `auth`) |
+| `github.com/zalando/go-keyring` | v0.2.8 | MIT | checked 2026-12-23 (LICENSE at v0.2.8); added by S14 | the OS keychain (tier 2, `auth`) |
+| `github.com/godbus/dbus/v5` (required by go-keyring, Linux) | v5.2.2 | BSD-2-Clause | checked 2026-12-23 (LICENSE at v5.2.2); added by S14 | transitive dependency of go-keyring |
+| `github.com/danieljoos/wincred` (required by go-keyring, Windows) | v1.2.3 | MIT | checked 2026-12-23 (LICENSE at v1.2.3); added by S14 | transitive dependency of go-keyring |
+| `golang.org/x/sys` (required by both) | v0.50.0 | BSD-3-Clause | checked 2026-12-23 (LICENSE at v0.50.0); added by S14 | transitive dependency of go-keyring |
 
 ## Added to the user's module by `apply` (and so present in their binary)
 

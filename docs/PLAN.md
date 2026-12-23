@@ -748,42 +748,110 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 ### S14 auth
 - **Goal:** `flagwire auth login github [--token-stdin] [--with-gh]`, `auth status`,
   `auth logout github`, with storage in a file or the OS keychain.
-- **Spec:** 7.4, 4 (never print a token), 9.2 (`github.com/zalando/go-keyring`).
+- **Spec:** 7.4, 4 (never print a token), 9.2 (`github.com/zalando/go-keyring`); 7.5 for the
+  defects.
 - **Tests:** `auth/basic-token-stdin`, `auth/advanced-gh-and-env`, then
-  `auth/standard-device-flow` (3; its grep was fixed, INT-068).
-- **Needs:** the network once, for `go get github.com/zalando/go-keyring@v0.2.8` (MIT; it requires
-  `github.com/godbus/dbus/v5`, BSD-2-Clause, `github.com/danieljoos/wincred`, MIT, and
-  `golang.org/x/sys`, BSD-3-Clause): rows in `docs/LICENSES.md` first, each licence read at its
-  version. The scripts are offline (fake GitHub, a fake `gh`). The default client id is Q4's,
-  once the owner has pasted it into D-065; until then the device flow without
-  `FLAGWIRE_GITHUB_CLIENT_ID` gives Q31's error.
-- **Order:** (1) storage in `internal/auth`: `Load() (Cred, bool, error)`, `Save(Cred) error`,
-  `Delete() error`, with `Cred{Token, Login string}`; the file when `FLAGWIRE_KEYRING=file`, the
-  keychain (service `flagwire`, account `github`) otherwise; S15's `Token()` reads through it;
-  (2) `internal/github`: `(*Client).User() (login string, err error)`, a 401 its own error;
-  (3) `auth login --token-stdin`, `status`, `logout` (basic); (4) `--with-gh` (advanced);
-  (5) the device flow (standard): `RequestDeviceCode` and the polling.
-- **Reuse:** S15's `internal/github` client and `auth.Token()`; `failf`.
+  `auth/standard-device-flow` (3; its grep was fixed, INT-068). `make test T=auth` runs these three
+  alone; `pr`'s are `make test T='pr$$'` (two dollar signs, single quotes).
+- **Needs:** the network once, for the keychain library (step 1). The scripts are offline (a fake
+  GitHub, a fake `gh`).
+- **First, two small defects S15 left in `pr` (D-072), one commit with its unit tests:**
+  - `internal/cli/pr.go`: when `client.DefaultBranch` fails, `pr` goes on with `main`: after a 500
+    the pull request opens against the wrong branch, and a rejected token shows only after the push.
+    An error is exit 1 before the push (7.5, Q38): `failf(ExitFail, "default branch of %s/%s: %v;
+    pass --base BRANCH", owner, name, err)`. `main` stays for an answer without `default_branch`.
+  - `internal/gitx/pr.go`: `sanitizeURL` returns a URL that `url.Parse` refuses as it is, with its
+    password (`https://oauth2:glpat%SECRET@gitlab.com/g/p.git`). Then, if it has `://`, drop what is
+    between `://` and the last `@`.
+  - `TestRunPR`, in a new `internal/cli/pr_run_test.go` (about 140 lines): S15's unit tests check
+    three of 7.5's refusals and nothing after them. A table that runs `capturePR` with `--remote up`
+    on `commitRepo` switched to `flagwire/two`: the remote `up` fetches from
+    `https://x-access-token:TOKEN@github.com/octo/shop.git` and pushes to a bare repository in a
+    second `t.TempDir()`; `flagwire.toml` has `env_prefix = "SHOP_"`; `flags.json` has `old` (true)
+    and `new` (false); two flagwire commits, `Flags: old, gone`, then `Flags: new`. No Go code is
+    needed (`Sites` is 0). An `httptest` server (`FLAGWIRE_GITHUB_API_URL`) records each request and answers `trunk` as the
+    default branch. Check the exit code, the output, the requests, whether the bare repository got
+    the branch, the body's rows and `base`:
+    - as it is: `opened ...`, rows `new` (off, `SHOP_NEW`) and `old` (on, `SHOP_OLD`), base `trunk`;
+    - `refs/remotes/up/main` set to `HEAD~1` with `--base main`: only `new`, and no GET;
+    - GET answers 500: exit 1, nothing pushed, no POST. POST answers 422: exit 1 with its message;
+    - the push URL is `/nonexistent.git`: exit 1 with git's message, no POST;
+    - `--base flagwire/two` (no commit in the range), and a third commit that empties `flags.json`:
+      `flagwire: no flagwire flags on flagwire/two`, nothing pushed;
+    - `--remote nope`; `up` fetching from the GitLab URL above; a branch `flagwire-two`: 7.5's
+      texts whole and no request. In every case neither `TOKEN`, `SECRET` nor flagwire's own token is
+      in the output.
+  - `TestFlagwireCommits` gains three messages that it must leave out: one with `Generated-by:
+    flagwire dev` alone, one with `Flags: beta` alone, one with `Flags: beta` and `Generated-by:
+    sometool 1.0`.
+- **Order, each step committed with its tests:**
+  1. Storage, in `internal/auth/auth.go`: `Cred{Token, Login string}`, `Load() (Cred, bool,
+     error)`, `Save(Cred) error`, `Delete() error`; the file when `FLAGWIRE_KEYRING=file`, else the
+     keychain (service `flagwire`, account `github`). S15's `Token() string` becomes `Token()
+     (string, error)` and reads through `Load`; `pr` prints its error and exits 1. The file is
+     `$FLAGWIRE_CONFIG_DIR/credentials.json`, else `flagwire/credentials.json` under
+     `os.UserConfigDir()` (`Token` forgets `flagwire/` today).
+  2. `internal/github/user.go`: `(*Client).User() (login string, err error)`; a 401 is an exported
+     `ErrUnauthorized`, whose text is `github rejected the token`. `User` checks for the 401 itself:
+     through `get` it would come out as `apiError`'s text, which `pr` keeps.
+  3. `internal/cli/auth.go`: `authCommand()`, before `pr` in `commands.go`; `login github
+     --token-stdin`, `status`, `logout github` (basic).
+  4. `--with-gh` (advanced).
+  5. `internal/github/device.go`: `RequestDeviceCode(oauthURL, clientID string) (DeviceCode,
+     error)` and `PollToken(oauthURL, clientID string, d DeviceCode) (token string, err error)`
+     (standard). It waits through a package variable `sleep = time.Sleep`, which the test replaces.
+- **Size:** about 400 lines of code in those four files, the largest 140, and 200 of tests; the
+  `pr` defects are 10 lines and `TestRunPR` (D-072). One file a step. If two hours pass, step 5 is
+  the next session's.
+- **Reuse:** `github.New(token, base string) *Client`, called as `pr` does with
+  `os.Getenv("FLAGWIRE_GITHUB_API_URL")`; its `get(url string, out any) error` and `apiError(resp
+  *http.Response) error`; `failf`; in tests `capture(t, args)` (`cli_test.go`), which runs `Main`,
+  and `capturePR`, `git`, `commitRepo`.
 - **Traps:**
-  - `auth` reads no module: its `command` has `needsModule: false` and no `--dir`. The scripts run
-    it in a folder without `go.mod`.
-  - Unit tests never touch the real keychain: each sets `FLAGWIRE_KEYRING=file` and
-    `FLAGWIRE_CONFIG_DIR` to `t.TempDir()` with `t.Setenv`.
-  - `credentials.json` is `{"github": {"token": "...", "login": "..."}}`, mode 0600 (create it so;
-    `os.WriteFile` keeps the mode of a file that exists), its folder created when missing.
-  - No token in any output: not in `logged in` lines, not in errors (don't wrap an HTTP body or a
-    request that holds it), not in `status`. A rejected token stores nothing.
+  - The library: write the import first, then `go -C src get github.com/zalando/go-keyring@v0.2.8`
+    and `go -C src mod tidy` (tidy drops a module that nothing imports). `docs/LICENSES.md` has its
+    rows already, each licence read at its version.
+  - **The tests never touch the real keychain.** The library has a stand-in: put `func init() {
+    keyring.MockInit() }` in `internal/auth/auth_test.go` and in a new `internal/cli/auth_test.go`.
+    Without it, S15's `TestToken` ("neither") and `TestRunPRRefuses` ("no token") read the
+    machine's keychain as soon as `Token` does: they fail in CI, which has none, and a test that
+    deletes would log the owner out.
+  - The keychain entry is the JSON `{"token": "...", "login": "..."}`, since `status` prints the
+    login from storage alone. `keyring.ErrNotFound` is "nothing stored"; any other error is exit 1
+    with the reason, never `not logged in`. So is a `credentials.json` that isn't JSON.
+  - `credentials.json` is `{"github": {"token": "...", "login": "..."}}`, mode 0600 also when the
+    file existed with another mode (`os.WriteFile` keeps the old one, so `Chmod` too), its folder
+    created when missing.
+  - `auth` reads no module: `needsModule` false and no `--dir`. The scripts run it in a folder
+    without `go.mod`. Anything but `login github`, `status` and `logout github` is exit 2 (`auth`,
+    `auth login`, `auth login gitlab`, `auth status x`), and so are both login flags at once.
+  - No token in any output: not in `logged in` lines, not in errors, not in `status`. A rejected
+    token stores nothing and leaves what was stored. An empty first line of stdin is exit 1.
   - `status` reads storage only, and `FLAGWIRE_GITHUB_TOKEN` comes first (`github: using
     FLAGWIRE_GITHUB_TOKEN`). `logout` succeeds when nothing is stored (Q31).
-  - The device flow posts forms (`application/x-www-form-urlencoded`) with
-    `Accept: application/json`; GitHub answers 200 with an `error` field while waiting: keep
-    polling on `authorization_pending`, add 5 seconds on `slow_down`, stop with exit 1 on
-    `expired_token`, `access_denied` or after `expires_in` seconds. Wait `interval` seconds
-    before each poll, the first included (the fake answers `interval: 1`).
+  - The default client id is a constant `defaultClientID = ""` in `internal/cli/auth.go`, with a
+    comment naming Q4: the owner's app doesn't exist yet. Empty, and no
+    `FLAGWIRE_GITHUB_CLIENT_ID`, is 7.4's error.
+  - The device flow posts forms (`application/x-www-form-urlencoded`) with `Accept:
+    application/json`; GitHub answers 200 with an `error` field while waiting: keep polling on
+    `authorization_pending`, add 5 seconds on `slow_down`, stop with exit 1 on `expired_token`,
+    `access_denied` and any other `error`, with its `error_description` (`device_flow_disabled`
+    when the app has it off). Wait `interval` seconds before each poll, the first included (the fake
+    answers `interval: 1`; 5 when it is missing), and count the seconds waited against
+    `expires_in`, without a clock.
   - `--with-gh` runs `gh auth token` (no shell) and trims the newline; a failure exits 1 with gh's
     stderr.
-- **First:** `TestFileStoreRoundTrip` in `internal/auth`: save, load, the file's mode, delete.
-- **Done when** the three `auth` scripts and `make check` pass.
+- **First, after the defects:** `TestFileStoreRoundTrip` in `internal/auth`: a `credentials.json`
+  that exists with mode 0644, then `Save`, `Load`, the mode 0600, `Delete` twice.
+- **Done when** these pass: `TestRunPR` and `TestFlagwireCommits` as above;
+  `TestFileStoreRoundTrip`; `TestKeychainRoundTrip` (`FLAGWIRE_KEYRING` empty: `Save`, `Token`,
+  `Delete`); `TestDefaultDir` (`HOME` in `t.TempDir()`, `FLAGWIRE_CONFIG_DIR` empty: the file's
+  folder is `flagwire`); `TestDeviceFlow` (an `httptest` server and a recorded `sleep`: pending, then
+  `slow_down`, then a token waits 1, 1 and 6 seconds; denied; expired; never approved with
+  `expires_in` 3; `device_flow_disabled`); `TestRunAuth` (through `capture`: the exit 2 cases, the
+  missing client id's text, a login, a rejected token after it with `status` still naming the first,
+  a `gh` that fails, `logout` twice); the three `auth` scripts, the three `pr` scripts and `make
+  check`.
 
 ### S13 propose with a model
 - **Goal:** `propose` asks the configured model (5.1), checks its answer, asks again with the
@@ -795,6 +863,12 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Needs:** nothing from the network: a fake chat server (`fakellm`). After the session the owner
   runs UX test U10 with LM Studio (EXPERIMENT.md's fifth question); the prompt the agent writes in
   `internal/propose/prompts/propose.v1.md` is reviewed by the owner.
+- **First, one small defect, its own commit (D-072):** `init`, `scan`, `propose`, `status`, `pr` and
+  `version` accept an argument they don't take: `flagwire pr foo` opens the pull request, where
+  section 4 says exit 2. Add `noArgs bool` to `command` (`cli.go`), set it for those six in
+  `commands.go`, and refuse in `Main` right after `splitFlags`: `failf(ExitUsage, "%s takes no
+  arguments", cmd.name)`, as `provider list` says. The test: `TestNoArguments`, each of the six with
+  `extra` through `capture`: exit 2, the exact line, nothing on stdout.
 - **Order:** `internal/llm`: `Chat(ctx context.Context, baseURL, apiKey string, req Request)
   (content string, err error)`, tested against an `httptest` server; `internal/propose`:
   `StripFence(s string) string` and `Validate(doc scan.ScanDoc, content string) ([]scan.Feature,
@@ -820,7 +894,8 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   - Valid output: `source` `llm`, `model` the configured model's name, features sorted by key,
     their ids sorted, descriptions from the model; `.flagwire/proposals.json` written as now.
 - **First:** `TestStripFence`: the standard script's fenced answer and three edge cases.
-- **Done when** the three `propose-llm` scripts, the three `propose` scripts and `make check` pass.
+- **Done when** `TestNoArguments`, the three `propose-llm` scripts, the three `propose` scripts and
+  `make check` pass.
 
 ### S11a scan jobs
 - **Goal:** `scan` reports `go` statements as job candidates (7.1), and the heuristic makes a
@@ -867,6 +942,12 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Spec:** 6.5 (the site table's job row, the context `C`, "Idempotence", "Output"), 7.1.
 - **Tests:** `apply-jobs/basic-cleanup`, `apply-jobs/advanced-background-context` (2).
 - **Needs:** the network (both scripts `go get`). Unit tests offline.
+- **First, one small defect, its own commit (D-072):** `CheckApplyPreconditions` (`gitx.go`) and
+  S15's copy of its loop, `CheckClean` (`pr.go`), read `git status` through `run`, which mixes in
+  stderr: any warning of git's makes a clean tree dirty. One helper, `dirtyTree(dir string) (bool,
+  error)`, reads stdout alone (`cmd.Output()`), and both call it and keep their own texts. The test:
+  `TestCleanTreeWithWarning`: a clean `newRepo` whose `core.excludesFile` is a symbolic link to
+  itself; both checks pass.
 - **Reuse:** `rewrite.GateFile(src []byte, sites []rewrite.Site, flagsPath string, pkg
   rewrite.Pkg) ([]byte, error)` gates every site of a file in one pass: a job site (`Site.C.Kind
   == "job"`) gets its own edit there; `rewrite.ApplyEdits(src []byte, edits []rewrite.Edit)`;
@@ -891,7 +972,8 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   `cleanup`, compared with `tests/golden/worker-cleanup/cmd/worker/main.go` through `normalizeGo`
   (`gate_test.go`), as `cmpgo` compares; the golden has step 5's `flags.Setup()`, which
   `GateFile` doesn't add, so compare after `rewrite.BootstrapMain` or leave that line out.
-- **Done when** both `apply-jobs` scripts, the tier 1 `apply` scripts and `make check` pass.
+- **Done when** `TestCleanTreeWithWarning`, both `apply-jobs` scripts, the tier 1 `apply` scripts and
+  `make check` pass.
 
 ### S12 routers
 - **Goal:** first D-063's route-table defect. Then chi and gin routes from syntax (7.2), and

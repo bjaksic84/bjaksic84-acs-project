@@ -694,9 +694,12 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   `gh auth token`.
 - Every login checks the token with GET `<api>/user`. A 401 exits 1 with
   `flagwire: github rejected the token`. Success prints `logged in to github as <login>`.
-- **Storage**: service `flagwire`, account `github`, in the OS keychain. With
-  `FLAGWIRE_KEYRING=file`, in `$FLAGWIRE_CONFIG_DIR/credentials.json` (default config dir:
+- **Storage**: service `flagwire`, account `github`, in the OS keychain, as
+  `{"token": "...", "login": "..."}`. With `FLAGWIRE_KEYRING=file`, in
+  `$FLAGWIRE_CONFIG_DIR/credentials.json` (default config dir:
   `os.UserConfigDir()/flagwire`), mode 0600, as `{"github": {"token": "...", "login": "..."}}`.
+  Storage that can't be read (no keychain, a file that isn't JSON) is exit 1 with the reason, for
+  `auth` and `pr`, never "not logged in".
 - `FLAGWIRE_GITHUB_TOKEN`, when set, is used instead of the stored token everywhere.
 - `auth status` reads storage only: `github: logged in as <login>`, `github: not logged in`, or
   `github: using FLAGWIRE_GITHUB_TOKEN`.
@@ -713,11 +716,13 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   outside `.flagwire/` (`flagwire: working tree has uncommitted changes; commit or stash them`).
 - `--remote` defaults to `origin`. `--repo` defaults to the owner and name parsed from the remote's
   fetch URL (`https://github.com/OWNER/NAME(.git)` or `git@github.com:OWNER/NAME(.git)`; a user name
-  and password in an `https` URL are ignored and never printed); without either, exit 1:
+  and password in an `https` URL are ignored and never printed, also when the URL can't be parsed);
+  without either, exit 1:
   `flagwire: no remote "<remote>"; pass --repo OWNER/NAME`, or, when the fetch URL is neither shape,
   `flagwire: remote "<remote>" (<url>) is not a GitHub repository; pass --repo OWNER/NAME`.
   `--base` defaults to the repository's `default_branch` (GET `<api>/repos/OWNER/NAME`, only when
-  `--base` isn't given), else `main`.
+  `--base` isn't given), or `main` when the answer names none. When that request fails, `pr` exits 1
+  before it pushes, with the reason and `; pass --base BRANCH`.
 - Pushes with `git push -u <remote> <branch>`, then POST `<api>/repos/OWNER/NAME/pulls` with
   `title`, `head` (the branch), `base`, `body`, `draft`.
 - The branch's commits are those of `git log <base>..HEAD`, with `<remote>/<base>` when that ref

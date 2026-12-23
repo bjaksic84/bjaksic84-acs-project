@@ -24,6 +24,8 @@ FLAGWIRE = [
     (GO + "mod", "golang.org/x/mod", "v0.43.0"),
     (GO + "sync", "golang.org/x/sync", "v0.25.0"),
     (GO + "text", "golang.org/x/text", "v0.43.0"),
+    (GO + "sys", "golang.org/x/sys", "v0.50.0"),  # go-keyring's (S14), and yaml.v3 for `go mod tidy`
+    ("https://github.com/go-yaml/yaml", "gopkg.in/yaml.v3", "v3.0.1"),
     ("https://github.com/uber-go/mock", "go.uber.org/mock", "v0.6.0"),
     ("https://github.com/uber-go/goleak", "go.uber.org/goleak", "v1.3.0"),
     ("https://github.com/yaml/go-yaml", "go.yaml.in/yaml/v3", "v3.0.5"),

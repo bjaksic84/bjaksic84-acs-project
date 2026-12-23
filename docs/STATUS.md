@@ -4,8 +4,10 @@ Updated 2026-12-23 (S15 done; S14 is next).
 
 ## Current slice
 
-**S14 auth** (`docs/PLAN.md`), the sixth of tier 2's ten cards: `flagwire auth` (login, status,
-logout, spec 7.4), with Q4's client id first. S15 pr is done; score is 43 of 56.
+**S14 auth** (`docs/PLAN.md`), the sixth of tier 2's ten cards: first two small defects S15 left in
+`pr` (D-072), with a test for the command itself, then `flagwire auth` (login, status, logout; spec 7.4)
+with storage in a file or the OS keychain. The network is needed once, for the keychain library. The
+default client id stays empty for now (Q4). S15 pr is done; score is 43 of 56.
 
 ## Score
 
@@ -281,13 +283,17 @@ logout, spec 7.4), with Q4's client id first. S15 pr is done; score is 43 of 56.
   sites from a fresh scan, refusal before push when there are none (`4095281`); `git push -u` then
   `POST /pulls` with `draft` always in the JSON, printing only `opened <html_url>`
   (`6fef2fe`). All three `pr` tests pass; score is 43 of 56 (tier 2: 12/25).
+  The check (D-072): 138 minutes, step 9, no intervention, and it matches 7.5 but for two misses: a
+  failed GET for the default branch goes on with `main`, and a remote's URL that doesn't parse is
+  printed with its password; both go to S14 (INT-082), and Q38 is answered. Two older defects its probes
+  found go to S13 and S11b (INT-083). After a checkpoint the card may be read again (INT-085).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S14 auth (Q4's client id
-before it starts), S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2
-schedule" had S15 on Tue 22 Dec: S19 took that day and S15 went on Wed 23; S12 ends on Thu 31, the
-first buffer day; each further day's slip takes one more of the four.
+The rest of tier 2, in `docs/PLAN.md`'s order: S14 auth (with `pr`'s two defects first), S13 propose
+with a model, S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" is one session behind: S19 took
+Tue 22 Dec and S15 Wed 23, so with S14 on Sun 27, S12 ends on Thu 31, the first buffer day; each further
+day's slip takes one more of the four.
 
 ## Blocked
 
