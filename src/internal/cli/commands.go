@@ -31,6 +31,7 @@ func commands() []command {
 		applyCommand(),
 		adoptCommand(),
 		{name: "status", desc: "show the state of this module's flags", flags: statusFlags, needsModule: true, needsInit: true, run: runStatus},
+		{name: "pr", desc: "open a pull request for this branch's flags", flags: prFlags, needsModule: true, needsInit: true, run: runPR},
 		providerCommand(),
 		syncCommand(),
 		toggleCommand(),
