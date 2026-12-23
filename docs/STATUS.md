@@ -1,17 +1,15 @@
 # Status
 
-Updated 2026-12-22 (S19 done; S15 is next).
+Updated 2026-12-23 (S15 done; S14 is next).
 
 ## Current slice
 
-**S15 pr** (`docs/PLAN.md`), the fifth of tier 2's ten cards: first two small defects S19 left
-(D-071), then `flagwire pr`, which pushes the `flagwire/` branch and opens a pull request whose body
-is 7.5's text; no network, a fake GitHub (`fakegithub`) and a local bare remote. Run its scripts with
-`make test T='pr$$'`. S19 Glas is done; score is 40 of 56.
+**S14 auth** (`docs/PLAN.md`), the sixth of tier 2's ten cards: `flagwire auth` (login, status,
+logout, spec 7.4), with Q4's client id first. S15 pr is done; score is 43 of 56.
 
 ## Score
 
-40 of 56 locked tests pass (tier 1: 31/31, tier 2: 9/25); 3 tier 3 drafts aren't counted.
+43 of 56 locked tests pass (tier 1: 31/31, tier 2: 12/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -269,12 +267,26 @@ is 7.5's text; no network, a fake GitHub (`fakegithub`) and a local bare remote.
   message: `sync flagd` doesn't name a file whose JSON is broken. `deploy.go`'s `splitArgs` repeats
   `splitFlags`; both go to S15 (INT-078). A `make score-update` without `FLAGWIRE_GLAS_DIR` shows 38
   with two skipped; the `Makefile` now finds the checkout itself (INT-081). Q37 is answered.
+- 2026-12-23: S15 done (`docs/sessions/2026-12-23-S15-1.md`). First the two defects carried by
+  D-071, each with unit tests: `sync flagd`'s `ErrBadFile` errors name the file and its entries
+  are checked in sorted key order (`45c83cc`), and `deploy.go`'s `splitArgs` is gone — `runDeploy`
+  reads the positional flags and `captureDeploy` calls `splitFlags` (`c10aef3`). Then `flagwire pr`
+  (spec 7.5), no network: a fake GitHub (`fakegithub`) and a local bare remote. Token from
+  `FLAGWIRE_GITHUB_TOKEN` or file credentials (`0d57b44`); preconditions in order — logged in,
+  on a `flagwire/` branch, clean tree (`7c705b7`); repo from the remote's fetch URL in the two
+  GitHub shapes, `--repo` override, user:pass never printed; base from `--base` or the repo's
+  default branch (`9fe047c`, `b493135`); commit range `<remote>/<base>..HEAD`, falling back to
+  `<base>..HEAD` then `HEAD`, flagwire commits by their `Generated-by:` and `Flags:` trailers, the
+  newest one's subject as title, the body from the union of flags minus keys `flags.json` lacks,
+  sites from a fresh scan, refusal before push when there are none (`4095281`); `git push -u` then
+  `POST /pulls` with `draft` always in the JSON, printing only `opened <html_url>`
+  (`6fef2fe`). All three `pr` tests pass; score is 43 of 56 (tier 2: 12/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S15 pr (with its two defects first), S14 auth (Q4's
-client id before it starts), S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2
-schedule" had S15 on Tue 22 Dec: with S19 that day instead and S15 on Wed 23, S12 ends on Thu 31, the
+The rest of tier 2, in `docs/PLAN.md`'s order: S14 auth (Q4's client id
+before it starts), S13 propose with a model, S11a and S11b jobs, S12 routers. The "Sprint 2
+schedule" had S15 on Tue 22 Dec: S19 took that day and S15 went on Wed 23; S12 ends on Thu 31, the
 first buffer day; each further day's slip takes one more of the four.
 
 ## Blocked
