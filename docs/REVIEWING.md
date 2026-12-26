@@ -123,11 +123,12 @@ mkdir -p ~/flagwire-private/<slice> && cp ~/.cache/flagwire-harness.log ~/flagwi
 git add docs/metrics docs/sessions/exports/"$ID".json
 git commit -m "docs(sessions): <slice> export and score"
 git push origin main
-gh run watch "$(gh run list --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+sleep 15; gh run watch "$(gh run list --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
 ```
 
 The last line waits for CI, which has no keychain, no Glas and no LM Studio (D-073); without `gh`, the
-repository's Actions page shows the same.
+repository's Actions page shows the same. It asks for the pushed commit's run: just after a push the
+newest run can still be the one before.
 
 The stop rule: stop a session past about two hours without its test passing; commit what is
 there as `wip(...)`, push, and send the chat (D-053).
