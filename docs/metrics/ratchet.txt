@@ -11,6 +11,9 @@ apply/advanced-registrar-idempotent
 apply/basic-shop-admin
 apply/standard-manual-candidates
 apply/standard-route-tables
+auth/advanced-gh-and-env
+auth/basic-token-stdin
+auth/standard-device-flow
 cli/advanced-not-a-module
 cli/basic-version-help
 cli/standard-usage-errors
