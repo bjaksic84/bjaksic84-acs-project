@@ -1,9 +1,11 @@
 package auth
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -142,6 +144,102 @@ func TestDefaultDir(t *testing.T) {
 	c, ok, err := Load()
 	if err != nil || !ok {
 		t.Fatalf("Load = (%+v, %v, %v), want the stored credential", c, ok, err)
+	}
+}
+
+// TestUnreadableStorage: storage that can't be read is an error with its
+// reason, never "nothing stored" (spec 7.4), from Load and from Token.
+func TestUnreadableStorage(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, dir string)
+		want  string
+	}{
+		{"no keychain", func(t *testing.T, _ string) {
+			t.Setenv("FLAGWIRE_KEYRING", "")
+			keyring.MockInitWithError(errors.New("no keychain here"))
+		}, "no keychain here"},
+		{"keychain entry that isn't JSON", func(t *testing.T, _ string) {
+			t.Setenv("FLAGWIRE_KEYRING", "")
+			if err := keyring.Set("flagwire", "github", "ghp_bare"); err != nil {
+				t.Fatal(err)
+			}
+		}, "stored credential is not JSON"},
+		{"file that isn't JSON", func(t *testing.T, dir string) {
+			if err := os.WriteFile(filepath.Join(dir, "credentials.json"), []byte("ghp_bare"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, "credentials.json is not JSON"},
+		{"credentials.json is a folder", func(t *testing.T, dir string) {
+			if err := os.Mkdir(filepath.Join(dir, "credentials.json"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, "is a directory"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			keyring.MockInit()
+			t.Cleanup(keyring.MockInit)
+			dir := t.TempDir()
+			t.Setenv("FLAGWIRE_KEYRING", "file")
+			t.Setenv("FLAGWIRE_CONFIG_DIR", dir)
+			t.Setenv("FLAGWIRE_GITHUB_TOKEN", "")
+			tc.setup(t, dir)
+			if c, ok, err := Load(); err == nil || ok || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Load = (%+v, %v, %v), want an error with %q", c, ok, err, tc.want)
+			}
+			tok, err := Token()
+			if err == nil || tok != "" || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Token = (%q, %v), want an error with %q", tok, err, tc.want)
+			}
+			if err != nil && strings.Contains(err.Error(), "ghp_bare") {
+				t.Errorf("the error holds what was stored: %v", err)
+			}
+		})
+	}
+}
+
+// TestStoredWithoutToken: JSON that names no token holds no credential.
+func TestStoredWithoutToken(t *testing.T) {
+	t.Setenv("FLAGWIRE_GITHUB_TOKEN", "")
+	for _, data := range []string{"{}", "null", `{"github": null}`, `{"github": {}}`, `{"github": {"login": "octo"}}`} {
+		dir := t.TempDir()
+		t.Setenv("FLAGWIRE_KEYRING", "file")
+		t.Setenv("FLAGWIRE_CONFIG_DIR", dir)
+		if err := os.WriteFile(filepath.Join(dir, "credentials.json"), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if c, ok, err := Load(); ok || err != nil {
+			t.Errorf("file %s: Load = (%+v, %v, %v), want nothing stored", data, c, ok, err)
+		}
+	}
+	keyring.MockInit()
+	t.Cleanup(keyring.MockInit)
+	t.Setenv("FLAGWIRE_KEYRING", "")
+	if err := keyring.Set("flagwire", "github", `{"login": "octo"}`); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok, err := Load(); ok || err != nil {
+		t.Errorf("keychain: Load = (%+v, %v, %v), want nothing stored", c, ok, err)
+	}
+}
+
+// TestDeleteWithoutConfigDir: with no HOME there is no folder for the file,
+// and Delete must not take a credentials.json from the current one.
+func TestDeleteWithoutConfigDir(t *testing.T) {
+	for _, name := range []string{"FLAGWIRE_CONFIG_DIR", "XDG_CONFIG_HOME", "HOME"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("FLAGWIRE_KEYRING", "file")
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("credentials.json", []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Delete(); err == nil {
+		t.Error("Delete without a config directory succeeded, want an error")
+	}
+	if _, err := os.Stat("credentials.json"); err != nil {
+		t.Errorf("./credentials.json is gone: %v", err)
 	}
 }
 

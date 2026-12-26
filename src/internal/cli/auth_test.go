@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,7 +12,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 )
+
+// init keeps every test of this package off the machine's own keychain: pr
+// reads it too, CI has none, and a logout would log the owner out.
+func init() { keyring.MockInit() }
 
 // setEnv sets a process env var and restores it when the test ends.
 func setEnv(t *testing.T, key, val string) {
@@ -215,6 +222,46 @@ func TestRunAuthRejectedTokenNotStored(t *testing.T) {
 	}
 	if fc.GitHub.Token != "good-token" || fc.GitHub.Login != "octo" {
 		t.Fatalf("stored credential %q", fc.GitHub)
+	}
+}
+
+// TestUnreadableStorage: status, logout, login and pr exit 1 with the reason
+// when the keychain can't be read, never "not logged in" (spec 7.4).
+func TestUnreadableStorage(t *testing.T) {
+	srv := fakeUserServer(t)
+	authEnv(t, srv.URL)
+	setEnv(t, "FLAGWIRE_KEYRING", "")
+	keyring.MockInitWithError(errors.New("no keychain here"))
+	t.Cleanup(keyring.MockInit)
+
+	check := func(name string, code int, stdout, stderr, want string) {
+		t.Helper()
+		if code != ExitFail || stdout != "" || stderr != want {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q, want exit 1 and %q", name, code, stdout, stderr, want)
+		}
+	}
+	code, out, errOut := capture(t, []string{"auth", "status"})
+	check("status", code, out, errOut, "flagwire: read stored credential: no keychain here\n")
+	code, out, errOut = capture(t, []string{"auth", "logout", "github"})
+	check("logout", code, out, errOut, "flagwire: delete stored credential: no keychain here\n")
+	code, out, errOut = captureIn(t, "good-token", []string{"auth", "login", "github", "--token-stdin"})
+	check("login", code, out, errOut, "flagwire: store credential: no keychain here\n")
+	code, out, errOut = capturePR(t, commitRepo(t), nil)
+	check("pr", code, out, errOut, "flagwire: no keychain here\n")
+}
+
+// TestRunAuthEmptyStdin: an empty first line is exit 1 before any request.
+func TestRunAuthEmptyStdin(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("request %s %s without a token", r.Method, r.URL.Path)
+	}))
+	defer srv.Close()
+	authEnv(t, srv.URL)
+	for _, in := range []string{" ", "\ngood-token"} {
+		code, out, errOut := captureIn(t, in, []string{"auth", "login", "github", "--token-stdin"})
+		if code != ExitFail || out != "" || errOut != "flagwire: no token on stdin\n" {
+			t.Errorf("stdin %q: exit %d, stdout %q, stderr %q", in, code, out, errOut)
+		}
 	}
 }
 

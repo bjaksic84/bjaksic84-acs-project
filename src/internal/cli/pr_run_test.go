@@ -152,7 +152,7 @@ func TestRunPR(t *testing.T) {
 	}{
 		{
 			name:     "as-is opens the pull request",
-			args:     []string{"--repo", "octo/shop", "--remote", "up"},
+			args:     []string{"--remote", "up"},
 			wantCode: ExitOK,
 			wantOut:  "opened https://github.com/octo/shop/pull/1\n",
 			wantReqs: []string{"GET /repos/octo/shop", "POST /repos/octo/shop/pulls"},
@@ -171,7 +171,7 @@ func TestRunPR(t *testing.T) {
 			adjust: func(t *testing.T, dir string, _ string) {
 				git(t, dir, "update-ref", "refs/remotes/up/main", "HEAD~1")
 			},
-			args:     []string{"--repo", "octo/shop", "--remote", "up", "--base", "main"},
+			args:     []string{"--remote", "up", "--base", "main"},
 			wantCode: ExitOK,
 			wantOut:  "opened https://github.com/octo/shop/pull/1\n",
 			wantReqs: []string{"POST /repos/octo/shop/pulls"},
@@ -183,7 +183,7 @@ func TestRunPR(t *testing.T) {
 			name:     "default branch lookup fails",
 			getCode:  500,
 			getBody:  `{"message":"nope"}`,
-			args:     []string{"--repo", "octo/shop", "--remote", "up"},
+			args:     []string{"--remote", "up"},
 			wantCode: ExitFail,
 			wantErr:  "flagwire: default branch of octo/shop: HTTP 500 Internal Server Error: nope; pass --base BRANCH\n",
 			wantReqs: []string{"GET /repos/octo/shop"},
@@ -192,7 +192,7 @@ func TestRunPR(t *testing.T) {
 			name:     "pull request rejected",
 			postCode: 422,
 			postBody: `{"message":"invalid base"}`,
-			args:     []string{"--repo", "octo/shop", "--remote", "up"},
+			args:     []string{"--remote", "up"},
 			wantCode: ExitFail,
 			wantErr:  "flagwire: HTTP 422 Unprocessable Entity: invalid base\n",
 			wantReqs: []string{"GET /repos/octo/shop", "POST /repos/octo/shop/pulls"},
@@ -203,14 +203,14 @@ func TestRunPR(t *testing.T) {
 			adjust: func(t *testing.T, dir string, bare string) {
 				git(t, dir, "remote", "set-url", "--push", "up", filepath.Join(bare, "nonexistent.git"))
 			},
-			args:        []string{"--repo", "octo/shop", "--remote", "up"},
+			args:        []string{"--remote", "up"},
 			wantCode:    ExitFail,
 			errContains: "git push",
 			wantReqs:    []string{"GET /repos/octo/shop"},
 		},
 		{
 			name:     "empty range has no flags",
-			args:     []string{"--repo", "octo/shop", "--remote", "up", "--base", "flagwire/two"},
+			args:     []string{"--remote", "up", "--base", "flagwire/two"},
 			wantCode: ExitFail,
 			wantErr:  "flagwire: no flagwire flags on flagwire/two\n",
 			wantReqs: nil,
@@ -224,7 +224,7 @@ func TestRunPR(t *testing.T) {
 				git(t, dir, "add", "flags.json")
 				git(t, dir, "commit", "-m", "empty the flag manifest")
 			},
-			args:     []string{"--repo", "octo/shop", "--remote", "up"},
+			args:     []string{"--remote", "up"},
 			wantCode: ExitFail,
 			wantErr:  "flagwire: no flagwire flags on flagwire/two\n",
 			wantReqs: []string{"GET /repos/octo/shop"},
@@ -234,7 +234,7 @@ func TestRunPR(t *testing.T) {
 			adjust: func(t *testing.T, dir string, _ string) {
 				git(t, dir, "checkout", "-b", "flagwire-two")
 			},
-			args:     []string{"--repo", "octo/shop", "--remote", "up"},
+			args:     []string{"--remote", "up"},
 			wantCode: ExitFail,
 			wantErr:  "flagwire: not on a flagwire branch\n",
 			wantReqs: nil,

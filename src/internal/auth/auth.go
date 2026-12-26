@@ -28,8 +28,8 @@ type fileCreds struct {
 	GitHub Cred `json:"github"`
 }
 
-// Load reads the stored credential. The bool reports whether one is stored.
-// An error means storage exists but cannot be read: spec 7.4 requires exit 1
+// Load reads the stored credential. The bool reports whether one is stored:
+// JSON without a token, such as {}, holds none. An error means storage exists but cannot be read: spec 7.4 requires exit 1
 // with the reason for auth and pr, never "not logged in".
 func Load() (Cred, bool, error) {
 	if os.Getenv("FLAGWIRE_KEYRING") == "file" {
@@ -46,7 +46,7 @@ func Load() (Cred, bool, error) {
 	if err := json.Unmarshal([]byte(val), &c); err != nil {
 		return Cred{}, false, errors.New("stored credential is not JSON")
 	}
-	return c, true, nil
+	return c, c.Token != "", nil
 }
 
 // Save stores the credential in the keychain, or in credentials.json when
@@ -66,7 +66,11 @@ func Save(c Cred) error {
 // (spec 7.4: logout exits 0 even when none is stored).
 func Delete() error {
 	if os.Getenv("FLAGWIRE_KEYRING") == "file" {
-		err := os.Remove(filepath.Join(configDir(), "credentials.json"))
+		dir := configDir()
+		if dir == "" { // never ./credentials.json, which isn't flagwire's
+			return errors.New("no config directory")
+		}
+		err := os.Remove(filepath.Join(dir, "credentials.json"))
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -126,7 +130,7 @@ func loadFile() (Cred, bool, error) {
 	if err := json.Unmarshal(data, &fc); err != nil {
 		return Cred{}, false, errors.New("credentials.json is not JSON")
 	}
-	return fc.GitHub, true, nil
+	return fc.GitHub, fc.GitHub.Token != "", nil
 }
 
 func saveFile(c Cred) error {
