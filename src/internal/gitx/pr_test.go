@@ -90,6 +90,30 @@ func TestPRRepo(t *testing.T) {
 	})
 }
 
+// TestSanitizeURL checks spec 7.5: if the URL has ://, everything between
+// :// and the last @ is dropped, and nothing else is.
+func TestSanitizeURL(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{`https://user:secret@gitlab.com/group/proj`, `https://gitlab.com/group/proj`},
+		{`https://oauth2:glpat%SECRET@gitlab.com/g/p.git`, `https://gitlab.com/g/p.git`},
+		{`https://user@github.com/octo/shop.git`, `https://github.com/octo/shop.git`},
+		{`https://u:p@ss@github.com/a/b.git`, `https://github.com/a/b.git`},
+		{`https://user:pa ss@host/a/b.git`, `https://host/a/b.git`},
+		{`ssh://git@example.com:2222/octo/shop.git`, `ssh://example.com:2222/octo/shop.git`},
+		{`git@github.com:octo/shop.git`, `git@github.com:octo/shop.git`},
+		{`https://github.com/octo/shop.git`, `https://github.com/octo/shop.git`},
+		{`https://example.com/a/b`, `https://example.com/a/b`},
+	}
+	for _, tc := range cases {
+		if got := sanitizeURL(tc.raw); got != tc.want {
+			t.Errorf("sanitizeURL(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}
+
 // TestRefExists checks ref existence: local branches, branches that
 // appear later, and refs that do not exist.
 func TestRefExists(t *testing.T) {

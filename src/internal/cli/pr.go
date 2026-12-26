@@ -74,11 +74,14 @@ func runPR(fs *flag.FlagSet, args []string) int {
 	client := github.New(token, os.Getenv("FLAGWIRE_GITHUB_API_URL"))
 
 	// The base branch: --base, else the repository's default branch,
-	// else main (spec 7.5).
+	// else main when the answer has none (spec 7.5).
 	base := baseFlag
 	if base == "" {
 		base, err = client.DefaultBranch(owner, name)
-		if err != nil || base == "" {
+		if err != nil {
+			return failf(ExitFail, "default branch of %s/%s: %v; pass --base BRANCH", owner, name, err)
+		}
+		if base == "" {
 			base = "main"
 		}
 	}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"flag"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -95,4 +97,35 @@ func TestRunPRRefuses(t *testing.T) {
 			t.Fatalf("stderr = %q, want %q", errOut, want)
 		}
 	})
+}
+
+// TestRunPRDefaultBranchFailure: a failure of the default branch lookup is
+// exit 1 with the spec 7.5 line, before anything is pushed.
+func TestRunPRDefaultBranchFailure(t *testing.T) {
+	dir := commitRepo(t)
+	git(t, dir, "checkout", "-b", "flagwire/x")
+	bare := t.TempDir()
+	git(t, dir, "init", "--bare", bare)
+	git(t, dir, "remote", "add", "up", bare)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		io.WriteString(w, `{"message":"boom"}`)
+	}))
+	defer ts.Close()
+	t.Setenv("FLAGWIRE_GITHUB_TOKEN", "ghp_test")
+	t.Setenv("FLAGWIRE_GITHUB_API_URL", ts.URL)
+	code, out, errOut := capturePR(t, dir, []string{"--repo", "octo/shop", "--remote", "up"})
+	if code != ExitFail {
+		t.Fatalf("exit code = %d, want %d (stdout %q, stderr %q)", code, ExitFail, out, errOut)
+	}
+	want := "flagwire: default branch of octo/shop: HTTP 500 Internal Server Error: boom; pass --base BRANCH\n"
+	if errOut != want {
+		t.Fatalf("stderr = %q, want %q", errOut, want)
+	}
+	c := exec.Command("git", "cat-file", "-e", "refs/heads/flagwire/x")
+	c.Dir = bare
+	if out, err := c.CombinedOutput(); err == nil {
+		t.Fatalf("flagwire/x was pushed to the bare remote:\n%s", out)
+	}
 }

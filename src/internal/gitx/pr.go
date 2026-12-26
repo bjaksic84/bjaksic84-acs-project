@@ -96,14 +96,18 @@ func splitRepoPath(path string) (owner, name string, ok bool) {
 	return parts[0], name, true
 }
 
-// sanitizeURL removes a user name and password from raw for error messages.
+// sanitizeURL removes a user name and password from raw for error
+// messages (spec 7.5): if raw has ://, drop everything between :// and
+// the last @.
 func sanitizeURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok {
 		return raw
 	}
-	u.User = nil
-	return u.String()
+	if i := strings.LastIndex(rest, "@"); i != -1 {
+		return scheme + "://" + rest[i+1:]
+	}
+	return raw
 }
 
 // RefExists reports whether rev names a commit in the repository at dir.
