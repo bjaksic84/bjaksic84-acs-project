@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -63,8 +64,8 @@ func captureIn(t *testing.T, stdin string, args []string) (code int, stdout, std
 	return code, bOut.String(), bErr.String()
 }
 
-// fakeUserServer serves GET /user: the token "good-token" logs in as octo,
-// anything else is rejected with 401 (spec 7.4).
+// fakeUserServer serves GET /user: the tokens "good-token" and "gho_fromgh"
+// log in as octo; anything else is rejected with 401 (spec 7.4).
 func fakeUserServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +73,8 @@ func fakeUserServer(t *testing.T) *httptest.Server {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		if r.Header.Get("Authorization") == "Bearer good-token" {
+		if r.Header.Get("Authorization") == "Bearer good-token" ||
+			r.Header.Get("Authorization") == "Bearer gho_fromgh" {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{"login":"octo"}`)
 			return
@@ -81,6 +83,16 @@ func fakeUserServer(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// fakeGh puts a stand-in `gh` script first on PATH.
+func fakeGh(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setEnv(t, "PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 // authEnv isolates storage and points the API at the fake GitHub.
@@ -240,5 +252,57 @@ func TestRunAuthLogoutTwice(t *testing.T) {
 	code, stdout, _ = capture(t, []string{"auth", "status"})
 	if code != ExitOK || stdout != "github: not logged in\n" {
 		t.Fatalf("status after logout: code %d, stdout %q", code, stdout)
+	}
+}
+
+func TestRunAuthWithGh(t *testing.T) {
+	srv := fakeUserServer(t)
+	authEnv(t, srv.URL)
+	fakeGh(t, "#!/bin/sh\necho gho_fromgh\n")
+
+	code, stdout, _ := capture(t, []string{"auth", "login", "github", "--with-gh"})
+	if code != ExitOK || stdout != "logged in to github as octo\n" {
+		t.Fatalf("login --with-gh: code %d, stdout %q", code, stdout)
+	}
+	if strings.Contains(stdout, "gho_fromgh") {
+		t.Fatalf("login printed the token: %q", stdout)
+	}
+
+	// The credential stored is gh's token, not the login's.
+	dir := os.Getenv("FLAGWIRE_CONFIG_DIR")
+	data, err := os.ReadFile(filepath.Join(dir, "credentials.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fc struct {
+		GitHub struct {
+			Token string `json:"token"`
+		} `json:"github"`
+	}
+	if err := json.Unmarshal(data, &fc); err != nil {
+		t.Fatal(err)
+	}
+	if fc.GitHub.Token != "gho_fromgh" {
+		t.Fatalf("stored token %q, want gho_fromgh", fc.GitHub.Token)
+	}
+}
+
+func TestRunAuthWithGhFails(t *testing.T) {
+	srv := fakeUserServer(t)
+	authEnv(t, srv.URL)
+	fakeGh(t, "#!/bin/sh\necho 'gh: not authenticated' >&2\nexit 1\n")
+
+	code, _, stderr := capture(t, []string{"auth", "login", "github", "--with-gh"})
+	if code != ExitFail {
+		t.Fatalf("exit code %d, want %d", code, ExitFail)
+	}
+	if !strings.Contains(stderr, "gh: not authenticated") {
+		t.Fatalf("stderr %q should carry gh's stderr", stderr)
+	}
+
+	// A failing gh stores nothing.
+	code, stdout, _ := capture(t, []string{"auth", "status"})
+	if code != ExitOK || stdout != "github: not logged in\n" {
+		t.Fatalf("status: code %d, stdout %q", code, stdout)
 	}
 }

@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/auth"
@@ -85,7 +87,11 @@ func runAuthLogin(fs *flag.FlagSet) int {
 			return failf(ExitFail, "no token on stdin")
 		}
 	case withGh:
-		return notImplemented("--with-gh")(fs, nil)
+		token, err := ghAuthToken()
+		if err != nil {
+			return failf(ExitFail, "gh auth token: %v", err)
+		}
+		return loginWithToken(token)
 	default:
 		clientID := os.Getenv("FLAGWIRE_GITHUB_CLIENT_ID")
 		if clientID == "" {
@@ -106,6 +112,24 @@ func firstStdinLine() (string, error) {
 		return "", sc.Err()
 	}
 	return sc.Text(), nil
+}
+
+// ghAuthToken takes the token from `gh auth token` (spec 7.4). It runs the
+// command without a shell and trims the output; a failing gh comes back as
+// an error carrying its stderr.
+func ghAuthToken() (string, error) {
+	cmd := exec.Command("gh", "auth", "token")
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("%v: %s", err, strings.TrimSpace(errb.String()))
+	}
+	tok := strings.TrimSpace(out.String())
+	if tok == "" {
+		return "", errors.New("no token printed")
+	}
+	return tok, nil
 }
 
 // loginWithToken checks the token with GET <api>/user and stores it on
