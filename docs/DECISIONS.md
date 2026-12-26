@@ -1992,20 +1992,23 @@ assertion weakened, no locked file, nothing of the fixtures in `src/`. S15's two
 password. The mutants of `runPR` that survived S15 die, but the one for other SDKs' uses. The probes of
 `auth` are in the session file's Verdict. What they found:
 
-- **The unit tests read the machine's keychain, so CI was red.** From `96bb759` on, `TestRunPRRefuses`
+- **Two unit tests depend on the machine, so CI was red.** From `96bb759` on, `TestRunPRRefuses`
   asks the keychain for a token, since `pr` does now. The card says to put `keyring.MockInit` in both
   packages' tests and why; the agent put it in `internal/auth` alone. The line was in its Notes and in its
   plan for `auth_test.go`; after the next checkpoint it wrote that file with `FLAGWIRE_KEYRING=file` for
   its own tests, and the line was gone. `make check` can't show it on the owner's Mac, which has a
   keychain with nothing of flagwire's in it, until he logs in (U11). The owner's routine didn't look at
-  CI, so the red run wasn't seen; it does now (`docs/REVIEWING.md`).
+  CI, so the red run wasn't seen; it does now (`docs/REVIEWING.md`). The second is the card's fault:
+  it asks for `TestDefaultDir` with `HOME` replaced, but on Linux `XDG_CONFIG_HOME` comes first, GitHub's
+  runners set it, and the test wrote its `credentials.json` there. The reviewing model read only the
+  first failure in the log, so its first push, `979592e`, was red as well.
 - `auth logout github` with `FLAGWIRE_KEYRING=file` and no config directory deletes `credentials.json`
   in the current folder.
 - JSON without a token (`{}`, `null`) is `logged in as ` with no name in `auth status`, and "not logged
   in" in `pr`.
 
 No later card touches `auth`. The owner's choice: the reviewing model fixes all three with their tests
-(INT-087, `c4ff286`). Of 52 mutants of S14's code, 22 that matter survived its unit tests and the
+(INT-087, `c4ff286` and `0bcaff5`). Of 52 mutants of S14's code, 22 that matter survived its unit tests and the
 scripts, eight of them on storage that can't be read: the card's trap had that rule, and its "Done when"
 had no test for it. INT-087's tests kill those and five more.
 

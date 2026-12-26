@@ -302,9 +302,9 @@ agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; scor
   one-time code and the verification URL, poll with the pending/slow_down/expired rules, the env
   token first (`6c18dd7`). All three `auth` tests pass; score is 46 of 56 (tier 2: 15/25).
   The check (D-073): 169 minutes, step 9, no intervention, and it matches 7.4 but for two small misses
-  (JSON without a token, `logout` without a config directory). `internal/cli`'s unit tests read the
-  machine's keychain, so CI was red; the reviewing model fixed the three (INT-087, `c4ff286`). Q39 is
-  answered. Every checkpoint carries the slice's card from now on (INT-088).
+  (JSON without a token, `logout` without a config directory). One unit test read the machine's
+  keychain and one wrote to its config folder, so CI was red; the reviewing model fixed them all
+  (INT-087, `c4ff286` and `0bcaff5`). Q39 is answered. Every checkpoint carries the slice's card from now on (INT-088).
 
 ## Next
 

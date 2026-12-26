@@ -282,9 +282,11 @@ there as `wip(...)`, push, and send the chat (D-053).
 ## What S14's review found (D-073)
 
 - Look at CI first: `gh run list --limit 5`, then `gh run view <id> --log-failed`. It had been red since
-  the owner's push, and the owner's `make check` can't show why: his Mac has a keychain.
-- Run `make unit` with `FLAGWIRE_KEYRING` unset, here and at each commit: there is no keychain here, so a
-  test that reads one fails.
+  the owner's push, and the owner's `make check` can't show why: his Mac has a keychain. Read every
+  `--- FAIL` in the log: it had two causes, and the review's first push fixed one.
+- Run `make unit` with `FLAGWIRE_KEYRING` unset and `XDG_CONFIG_HOME` set to an empty folder, here and at
+  each commit: there is no keychain here, so a test that reads one fails, and a test that writes outside
+  its own folder leaves a file in that one.
 - A trap in the card without a test in its "Done when" is a rule nobody checks: storage that can't be read
   was one, and eight mutants lived there. Give each trap a test, or say which test covers it.
 - A test table for the slice before is a slice of its own. `TestRunPR`, "10 lines and a test", took 71 of
