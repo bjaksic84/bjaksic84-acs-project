@@ -41,7 +41,10 @@ func runPR(fs *flag.FlagSet, args []string) int {
 
 	// Preconditions (spec 7.5), in order: a token, a flagwire/ branch, a
 	// clean tree outside .flagwire/.
-	token := auth.Token()
+	token, err := auth.Token()
+	if err != nil {
+		return failf(ExitFail, "%v", err)
+	}
 	if token == "" {
 		return failf(ExitFail, "not logged in to github; run flagwire auth login github")
 	}
