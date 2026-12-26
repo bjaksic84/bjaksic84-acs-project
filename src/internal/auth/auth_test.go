@@ -126,6 +126,7 @@ func TestKeychainRoundTrip(t *testing.T) {
 func TestDefaultDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "") // on Linux it comes before HOME, and CI sets it
 	t.Setenv("FLAGWIRE_KEYRING", "file")
 	t.Setenv("FLAGWIRE_CONFIG_DIR", "")
 	t.Setenv("FLAGWIRE_GITHUB_TOKEN", "")
