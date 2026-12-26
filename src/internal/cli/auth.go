@@ -100,7 +100,29 @@ func runAuthLogin(fs *flag.FlagSet) int {
 		if clientID == "" {
 			return failf(ExitFail, "no GitHub OAuth client id; set FLAGWIRE_GITHUB_CLIENT_ID, or use --token-stdin or --with-gh")
 		}
-		return notImplemented("the device flow")(fs, nil)
+		return runDeviceFlow(clientID)
+	}
+	return loginWithToken(token)
+}
+
+// runDeviceFlow runs the OAuth device flow (spec 7.4): it asks GitHub for a
+// one-time code, shows it, polls until an access token comes, and logs in
+// with it. The OAuth base is FLAGWIRE_GITHUB_OAUTH_URL, default
+// https://github.com.
+func runDeviceFlow(clientID string) int {
+	oauthURL := os.Getenv("FLAGWIRE_GITHUB_OAUTH_URL")
+	if oauthURL == "" {
+		oauthURL = "https://github.com"
+	}
+	dc, err := github.RequestDeviceCode(oauthURL, clientID)
+	if err != nil {
+		return failf(ExitFail, "request device code: %v", err)
+	}
+	fmt.Printf("First copy your one-time code: %s\n", dc.UserCode)
+	fmt.Printf("Then open %s\n", dc.VerificationURI)
+	token, err := github.PollToken(oauthURL, clientID, dc)
+	if err != nil {
+		return failf(ExitFail, "device flow: %v", err)
 	}
 	return loginWithToken(token)
 }
