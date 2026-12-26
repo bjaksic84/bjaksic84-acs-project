@@ -1,17 +1,20 @@
 # Status
 
-Updated 2026-12-23 (S15 done; S14 is next).
+Updated 2026-12-26 (S14 done; S13 is next).
 
 ## Current slice
 
-**S14 auth** (`docs/PLAN.md`), the sixth of tier 2's ten cards: first two small defects S15 left in
-`pr` (D-072), with a test for the command itself, then `flagwire auth` (login, status, logout; spec 7.4)
-with storage in a file or the OS keychain. The network is needed once, for the keychain library. The
-default client id is in the card (Q4, D-065). S15 pr is done; score is 43 of 56.
+**S13 propose with a model** (`docs/PLAN.md`): first one small defect with its own commit — `init`,
+`scan`, `propose`, `status`, `pr` and `version` accept an argument they don't take, where section 4
+says exit 2 (add `noArgs` to `command`) — then `propose` asks the configured model (5.1), checks its
+answer, asks again with the problems, falls back to the heuristic after three invalid answers, and
+fails clearly when the model can't be reached (spec 7.3, 6.4). No network: a fake chat server
+(`fakellm`). After the session the owner runs UX test U10 with LM Studio and reviews the prompt the
+agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; score is 46 of 56.
 
 ## Score
 
-43 of 56 locked tests pass (tier 1: 31/31, tier 2: 12/25); 3 tier 3 drafts aren't counted.
+46 of 56 locked tests pass (tier 1: 31/31, tier 2: 15/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -287,13 +290,24 @@ default client id is in the card (Q4, D-065). S15 pr is done; score is 43 of 56.
   failed GET for the default branch goes on with `main`, and a remote's URL that doesn't parse is
   printed with its password; both go to S14 (INT-082), and Q38 is answered. Two older defects its probes
   found go to S13 and S11b (INT-083). After a checkpoint the card may be read again (INT-085).
+- 2026-12-26: S14 done (`docs/sessions/2026-12-26-S14-1.md`). First the two D-072 defects in `pr`,
+  each with a unit test: a failed GET for the default branch now fails instead of going on with
+  `main`, and a remote's URL is split at its last `@` so a password in the user is never printed
+  (`b83c165`); then `TestRunPR` against a fake GitHub and the flagwire-commits leave-outs
+  (`ef6b024`). Then `flagwire auth` (spec 7.4): credential storage in a file or the OS keychain —
+  `Cred` with Load/Save/Delete and the Token error, go-keyring (`96bb759`); `github.User` with
+  `ErrUnauthorized` for 401 (`1374b18`); `auth login --token-stdin`, `status` and `logout` with the
+  card's default client id (`ede47d3`); `login --with-gh` taking the token from `gh auth token`
+  without a shell (`e5518e9`); and the OAuth device flow — request the device code, print the
+  one-time code and the verification URL, poll with the pending/slow_down/expired rules, the env
+  token first (`6c18dd7`). All three `auth` tests pass; score is 46 of 56 (tier 2: 15/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S14 auth (with `pr`'s two defects first), S13 propose
-with a model, S11a and S11b jobs, S12 routers. The "Sprint 2 schedule" is one session behind: S19 took
-Tue 22 Dec and S15 Wed 23, so with S14 on Sun 27, S12 ends on Thu 31, the first buffer day; each further
-day's slip takes one more of the four.
+The rest of tier 2, in `docs/PLAN.md`'s order: S13 propose with a model, S11a and S11b jobs, S12
+routers. The "Sprint 2 schedule" is back on plan: S14 took Sat 26 Dec, so S13 Sun 27, S11a Mon 28,
+S11b Tue 29, S12 Wed 30, and Thu 31 is the first buffer day; each further day's slip takes one more
+of the four.
 
 ## Blocked
 
