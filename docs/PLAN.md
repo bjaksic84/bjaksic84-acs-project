@@ -861,43 +861,92 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   model can't be reached.
 - **Spec:** 7.3, 6.4 (the document and the heuristic), 5.1 (`[llm]` and `FLAGWIRE_LLM_*`).
 - **Tests:** `propose-llm/basic-valid-reply`, `propose-llm/standard-retry`,
-  `propose-llm/advanced-fallback-and-errors` (3).
+  `propose-llm/advanced-fallback-and-errors` (3): `make test T=propose-llm`. The tier 1 scripts are
+  `make test T='propose$$'`.
 - **Needs:** nothing from the network: a fake chat server (`fakellm`). After the session the owner
-  runs UX test U10 with LM Studio (EXPERIMENT.md's fifth question); the prompt the agent writes in
-  `internal/propose/prompts/propose.v1.md` is reviewed by the owner.
+  runs UX test U10 with LM Studio (EXPERIMENT.md's fifth question) and reviews the prompt.
 - **First, one small defect, its own commit (D-072):** `init`, `scan`, `propose`, `status`, `pr` and
   `version` accept an argument they don't take: `flagwire pr foo` opens the pull request, where
   section 4 says exit 2. Add `noArgs bool` to `command` (`cli.go`), set it for those six in
   `commands.go`, and refuse in `Main` right after `splitFlags`: `failf(ExitUsage, "%s takes no
   arguments", cmd.name)`, as `provider list` says. The test: `TestNoArguments`, each of the six with
   `extra` through `capture`: exit 2, the exact line, nothing on stdout.
-- **Order:** `internal/llm`: `Chat(ctx context.Context, baseURL, apiKey string, req Request)
-  (content string, err error)`, tested against an `httptest` server; `internal/propose`:
-  `StripFence(s string) string` and `Validate(doc scan.ScanDoc, content string) ([]scan.Feature,
-  []string)` (features, problems), each table-tested; then the loop in `runPropose`.
+- **Order, each step committed with its tests:**
+  1. `internal/llm/chat.go`: `Message{Role, Content string}`, `Request{Model string, Temperature
+     float64, Messages []Message, ResponseFormat json.RawMessage}` with its JSON names, and
+     `Chat(ctx context.Context, baseURL, apiKey string, req Request) (content string, err error)`,
+     which returns `choices[0].message.content`.
+  2. `internal/propose/validate.go`: `StripFence(s string) string` and `Validate(doc scan.ScanDoc,
+     content string) (features []scan.Feature, problems []string)`; `doc` is the document that was
+     sent.
+  3. `internal/propose/model.go`: the prompt (`//go:embed prompts/propose.v1.md`), the schema as a
+     constant, and `Ask(baseURL, model, apiKey string, doc scan.ScanDoc) (features []scan.Feature, ok
+     bool, err error)`: at most three requests; `ok` is false after three invalid answers, `err` is
+     the model out of reach. A package variable `timeout = 5 * time.Minute`, one for each request.
+  4. `runPropose`: move it with its three helpers from `commands.go` (250 lines) to a new
+     `internal/cli/propose.go`, then call `Ask` between the scan and the output.
+- **Size:** about 240 lines of code, none of the files over 100, and about as many of tests
+  (D-073). One file a step.
 - **Reuse:** `scan.ProposeHeuristic(doc scan.ScanDoc) scan.ProposalsDoc` for the fallback;
-  `scan.ProposalsDoc` (its `Model` is `omitempty`); `writeProposalsJSON(dir string, data []byte)
-  error`; `modelConfigured` as S16 left it; `config.Config.LLM` (`BaseURL`, `Model`), overridden by
-  `FLAGWIRE_LLM_BASE_URL`, `FLAGWIRE_LLM_MODEL`, `FLAGWIRE_LLM_API_KEY`.
+  `scan.ProposalsDoc{Schema, Source, Model string, Features []Feature}` (its `Model` is `omitempty`);
+  `scan.Feature{Key, Description string, Candidates, Toggles []string}`; `scan.Toggle` has `ID`,
+  `Kind` (`"env"` or `"cli-flag"`) and `Boolean`; `writeProposalsJSON(dir string, data []byte) error`;
+  `config.Load(dir string) (config.Config, error)` and its `ModelConfigured() bool`; `failf`, `warnf`;
+  in tests `capture(t, args)` (`cli_test.go`).
 - **Traps:**
+  - `config.Config.LLM` is a pointer: nil when only `FLAGWIRE_LLM_BASE_URL` is set, as in all three
+    scripts. Read `BaseURL` and `Model` from it when it isn't nil, then let each variable that isn't
+    empty win. A base URL or a model name still empty is exit 1 with 7.3's two messages, before the
+    scan; never with `--no-llm`.
   - `--no-llm` sends nothing at all (the script checks the fake saw no request).
-  - The request body: `"temperature": 0` present (no `omitempty` on a zero); `response_format` with
-    `json_schema`, `name` `flagwire_proposals`, `strict` true, a schema with every property
-    required and `additionalProperties: false`; `Authorization: Bearer <key>` only when a key is
-    set. The user message is the scan document with the candidates and only the boolean toggles:
-    `SHOP_ADDR` (a string toggle) must appear nowhere in the request, the prompt included.
-  - A retry resends the conversation: the model's reply as an assistant message, then one user
-    message with each problem on its own line (Q32). The standard script greps
-    `unknown candidate "route:GET /nope"` in it, so use that wording.
+  - The request body: `"temperature": 0` present (no `omitempty` on a zero); `response_format` is
+    `{"type": "json_schema", "json_schema": {"name": "flagwire_proposals", "strict": true, "schema":
+    ...}}`, the schema with every property required and `additionalProperties: false` on both objects;
+    `Authorization: Bearer <key>` only when a key is set. A base URL may end in `/`: trim it for the
+    request, print it as configured.
+  - The user message is a new `scan.ScanDoc` with the candidates and only the toggles of kind `env`
+    that are boolean, `Flags` an empty list. Build a new slice; filtering `doc.Toggles` in place
+    breaks the fallback. `SHOP_ADDR` (a string toggle) must appear nowhere in the request, the prompt
+    included.
+  - The problems, one line each: `not a JSON object with a "features" array: <reason>` (alone; text,
+    `{}`, `null` and `[]` all give it), `bad key "Admin": want ^[a-z][a-z0-9-]{0,40}$`, `duplicate key
+    "a"`, `unknown candidate "route:GET /nope"`, `unknown toggle "env:ADDR"`, `"route:GET /a" is in two
+    features`, `feature "a" names no candidate or toggle`. The standard script greps the fourth.
+  - A retry resends the conversation: the model's reply as it came, as an assistant message, then one
+    user message with each problem on its own line (Q32).
   - At most three requests: the advanced script's fourth answer is valid and must never be asked
     for. After three invalid answers: 7.3's warning on stderr, the heuristic's document, exit 0.
-  - An HTTP error or no answer: exit 1 with 7.3's message, `<base_url>` as configured
-    (`http://127.0.0.1:N/v1`), never the key. A 5-minute timeout per request (Q32).
+  - An HTTP error, no answer, or a 200 without `choices`, also on a retry: exit 1 with 7.3's message,
+    the reason with the status and the answer's `error.message`, never the key; `proposals.json`
+    stays as it was. A 5-minute timeout per request (Q32).
   - Valid output: `source` `llm`, `model` the configured model's name, features sorted by key,
-    their ids sorted, descriptions from the model; `.flagwire/proposals.json` written as now.
-- **First:** `TestStripFence`: the standard script's fenced answer and three edge cases.
-- **Done when** `TestNoArguments`, the three `propose-llm` scripts, the three `propose` scripts and
-  `make check` pass.
+    their ids sorted and each once, empty lists as `[]`, descriptions on one line.
+  - The prompt says: the answer is only the JSON object; one feature for each thing a team would
+    switch on or off together; ids copied exactly, each in at most one feature; health checks, static
+    files and the start page left out; keys as in the schema's pattern; a description of a few words
+    without a final full stop.
+- **First, after the defect:** `TestChat`, against an `httptest` server.
+- **Done when** these pass:
+  - `TestNoArguments`, as above;
+  - `TestChat`: the path with a base URL that ends in `/`, the body (`"temperature":0`), the key's
+    header and none without a key; errors for 401 with `{"error": {"message": "bad key"}}` (status and
+    message in it), for a 200 that is HTML, and for `{}`; the key in no error;
+  - `TestStripFence`: the standard script's fenced answer, a fence without `json`, no fence, and text
+    before a fence, which stays as it is;
+  - `TestValidate`: a document with candidates `route:GET /a` and `route:GET /b` and toggles
+    `env:FEATURE_X` (boolean); each problem above with its exact line; an id twice in one feature kept
+    once; a description with a line break; features and ids that come unsorted;
+  - `TestAsk`, in `internal/propose`, on an `httptest` server that answers from a list, with
+    `TestValidate`'s document plus toggles `env:ADDR` (not boolean) and `flag:verbose` (kind `cli-flag`,
+    boolean): a valid answer; an invalid then a valid one (the second request's roles are system, user,
+    assistant, user); three invalid ones and a fourth that is never asked for; 503 on the second
+    request; a server slower than `timeout`, set to 200 ms; `ADDR`, `verbose` and the key in no body;
+  - `TestProposeModel`, through `capture` on a module in `t.TempDir()` (`go.mod`, `flagwire.toml`, and a
+    `main.go` with `http.HandleFunc("GET /a", h)`), the three `FLAGWIRE_LLM_*` emptied with `t.Setenv`:
+    `[llm]` in the file alone gives `source` `llm` and the line `a  d`; then 503, exit 1 with 7.3's
+    message and the `proposals.json` of before; `[llm]` without `base_url`, and the variable's base URL
+    without a model: 7.3's two messages, and exit 0 with `--no-llm`;
+  - the three `propose-llm` scripts, the three `propose` scripts and `make check`.
 
 ### S11a scan jobs
 - **Goal:** `scan` reports `go` statements as job candidates (7.1), and the heuristic makes a

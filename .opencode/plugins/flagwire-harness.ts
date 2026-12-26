@@ -4,8 +4,10 @@
 // It does three things and nothing else:
 // 1. Checkpoints. When OpenCode compacts the conversation, the checkpoint is built from the agent's own
 //    session file (Plan and Notes), the owner's messages and git, instead of a summary the model writes.
-//    It allows one read of the lines of the spec or of the slice's card that the Notes cite, for what they
-//    lack (D-041, Q14; the card since D-072: five of S15's tests lost inputs that its card gave).
+//    It also carries the slice's own card from docs/PLAN.md, whole, so that the Notes never copy it (D-073: in
+//    S14 the agent spent about 30 minutes of thinking on shortening Notes that copied the card, 13 in S15,
+//    where five tests lost inputs the card gave, D-072). It allows one read of the lines of the spec that the
+//    Notes cite, for what they lack (D-041, Q14).
 //    If the Notes are too thin to carry the work, or this session has no session file of its own yet (one
 //    git shows as new, changed or committed since the session started: D-040), OpenCode writes its usual
 //    summary. When src/ has changed since the Notes' "Next step" last changed, or a commit under src/ from
@@ -45,6 +47,8 @@ const TAG = "[flagwire harness]"
 const LIMITS = { codeMinutes: 20, notesMinutes: 15, startMinutes: 3, minNoteLines: 3, buildMinutes: 5 }
 const TEST_LIMITS = { codeMinutes: 0, notesMinutes: 0, startMinutes: 0, minNoteLines: 0, buildMinutes: 0 }
 const MAX_NOTES_CHARS = 6_000
+// A card longer than this is cut, with its lines to read (S14's, the longest, is 9,005).
+const MAX_CARD_CHARS = 10_000
 const STALL_LIMIT = 3
 const UNTESTED_LIMIT = 2
 // A shell (or execute) call that builds or tests the code.
@@ -54,7 +58,7 @@ const TEST_RUN = /\bmake\s+(test|check|unit|score)\b|\bgo\s+test\b/
 const STRIP_OLD_REASONING = false
 const KEEP_REASONING = 2
 const OWNER_HEADING = "## The owner's messages (verbatim)"
-const SESSION_FILE = /^\d{4}-\d{2}-\d{2}-S\d+[a-z]?-\d+\.md$/
+const SESSION_FILE = /^\d{4}-\d{2}-\d{2}-(S\d+[a-z]?)-\d+\.md$/
 const TEST_FLAG = path.join(os.homedir(), ".config", "opencode", "flagwire-harness-test")
 const LOG = path.join(os.homedir(), ".cache", "flagwire-harness.log")
 
@@ -228,6 +232,33 @@ function cutNotes(notes: string): string {
   ].join("\n")
 }
 
+// The slice's card, as docs/PLAN.md has it: from its "### <slice> " heading to the next heading, with a
+// heading of its own that names its lines. The slice is in the session file's name. Empty when there is none.
+function sliceCard(root: string, file: string): string[] {
+  const slice = path.basename(file).match(SESSION_FILE)?.[1]
+  if (!slice) return []
+  let lines: string[] = []
+  try {
+    lines = readFileSync(path.join(root, "docs", "PLAN.md"), "utf8").split("\n")
+  } catch {
+    return []
+  }
+  const start = lines.findIndex((line) => line.startsWith(`### ${slice} `))
+  if (start < 0) return []
+  let end = start + 1
+  while (end < lines.length && !/^#{2,3}\s/.test(lines[end])) end++
+  while (end > start + 1 && lines[end - 1].trim() === "") end--
+  const card = lines.slice(start, end).join("\n")
+  const where = `docs/PLAN.md ${start + 1}-${end}`
+  return [
+    "",
+    `## Your slice's card (${where}, copied whole at every checkpoint: never copy it into your Notes)`,
+    card.length <= MAX_CARD_CHARS
+      ? card
+      : `${card.slice(0, MAX_CARD_CHARS).trimEnd()}\n(The card is cut here: read the rest in ${where}.)`,
+  ]
+}
+
 // Whether the request comes right after a tool call that built or tested the code.
 function justBuilt(messages: Msg[]): boolean {
   return justRan(messages, BUILD_OR_TEST)
@@ -373,6 +404,7 @@ function checkpoint(
   const full = section(text, "## Notes")
   if (substantive(full) < limits().minNoteLines) return undefined
   const notes = cutNotes(full)
+  const card = sliceCard(root, file)
   const rel = path.relative(root, file)
   const write = stalled < STALL_LIMIT && untested >= UNTESTED_LIMIT
   const next =
@@ -416,11 +448,14 @@ function checkpoint(
     "## How this checkpoint was made",
     `${TAG} The conversation before this point was replaced by your own session file, ${rel}, copied just now, ` +
       "and the repository state from git. Your Notes are your memory: trust them. Don't open the tests or the " +
-      "fixtures again unless a failing test's output names a line. If your next step needs a spec rule, or a " +
-      "signature or a test's input from your slice's card, that your Notes don't have, read those lines of " +
-      "docs/SPEC.md or docs/PLAN.md, the ones your Notes cite, once, and add what you need to your Notes in the " +
-      `next call; never guess it (Q14). ${next} The other read allowed is a src/ file that you change in the ` +
-      "very next tool call.",
+      "fixtures again unless a failing test's output names a line. " +
+      (card.length > 0
+        ? "Your slice's card is below, whole: take its signatures, its traps and its tests' inputs from there. "
+        : "") +
+      "If your next step needs a spec rule that your " +
+      "Notes don't have, read those lines of docs/SPEC.md, the ones your Notes cite, once, and add what you need " +
+      `to your Notes in the next call; never guess it (Q14). ${next} The other read allowed is a src/ file that ` +
+      "you change in the very next tool call.",
     "",
     OWNER_HEADING,
     ...(owner.length > 0 ? owner.map((message) => `- ${message}`) : ["(none)"]),
@@ -430,6 +465,7 @@ function checkpoint(
     "",
     `## Your Notes (${rel})`,
     notes,
+    ...card,
     "",
     "## Git, just now",
     "$ git log --oneline -5",
@@ -551,7 +587,8 @@ function reminders(root: string, start: number, now: number, lastRun: number | u
       out.push(
         `${TAG} Your Notes are ${notes.length.toLocaleString("en")} characters; a checkpoint carries ` +
           `${MAX_NOTES_CHARS.toLocaleString("en")} (and always 'Done and committed' and 'Next step'). Shorten them ` +
-          "in your next call: keep what the next steps need, drop what is done or already in the code.",
+          "in your next call: drop what is done, what is already in the code, and all that your slice's card " +
+          "says, since every checkpoint carries the card itself.",
       )
     }
     const notesIdle = minutes(now - Math.max(start, statSync(file).mtimeMs))

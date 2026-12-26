@@ -9,6 +9,12 @@ None.
 
 ## Answered
 
+**Q39. What does `propose` do when a model is configured only in part?** It exits 1 before it scans and
+names what is missing, the base URL or the model name (2026-12-26, the owner's choice, the reviewing
+model's lean). 7.3 says so now, and S13's card. D-073, INT-089. The question: 5.1 calls a model
+configured when `[llm]` is there or `FLAGWIRE_LLM_BASE_URL` is set, so either half can be absent; the
+request would go to an empty address, or ask for a model without a name.
+
 **Q4. The GitHub OAuth app for the device flow.** The owner created it on 2026-12-23: its public client
 id is in D-065 and is 7.4's default (`defaultClientID` in `internal/cli/auth.go`, S14). INT-086. How it
 was made, should it be needed again: GitHub, Settings, Developer settings, OAuth apps, New OAuth App;

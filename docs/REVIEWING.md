@@ -123,7 +123,11 @@ mkdir -p ~/flagwire-private/<slice> && cp ~/.cache/flagwire-harness.log ~/flagwi
 git add docs/metrics docs/sessions/exports/"$ID".json
 git commit -m "docs(sessions): <slice> export and score"
 git push origin main
+gh run watch "$(gh run list --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
 ```
+
+The last line waits for CI, which has no keychain, no Glas and no LM Studio (D-073); without `gh`, the
+repository's Actions page shows the same.
 
 The stop rule: stop a session past about two hours without its test passing; commit what is
 there as `wip(...)`, push, and send the chat (D-053).
@@ -274,3 +278,22 @@ there as `wip(...)`, push, and send the chat (D-053).
   here: `auth` without `FLAGWIRE_KEYRING=file` fails with `dbus-launch` not found, which is the
   error path.
 - Read the owner's chat copy whole, about 600 lines at a time; `session_stats.py` gives no reasons.
+
+## What S14's review found (D-073)
+
+- Look at CI first: `gh run list --limit 5`, then `gh run view <id> --log-failed`. It had been red since
+  the owner's push, and the owner's `make check` can't show why: his Mac has a keychain.
+- Run `make unit` with `FLAGWIRE_KEYRING` unset, here and at each commit: there is no keychain here, so a
+  test that reads one fails.
+- A trap in the card without a test in its "Done when" is a rule nobody checks: storage that can't be read
+  was one, and eight mutants lived there. Give each trap a test, or say which test covers it.
+- A test table for the slice before is a slice of its own. `TestRunPR`, "10 lines and a test", took 71 of
+  169 minutes. A carried defect brings one small test; a table over 100 lines counts as a task (D-047).
+- Give the format of every file a unit test writes, as text: "`flags.json` has `old` (true)" became
+  `{"old":true}`, and the agent may not read what it isn't about to change.
+- Probe commands that delete with `HOME`, `XDG_CONFIG_HOME` and `FLAGWIRE_CONFIG_DIR` all unset, in a
+  folder that has a file of the same name.
+- The checkpoint carries the card (INT-088), so the card's length costs context at each one: keep it under
+  about 8,000 characters. To try the plugin, stub `@opencode/plugin` with `export const Plugin = {
+  define: (x) => x }` in a `node_modules` beside a copy of it, and call its two hooks with `bun`.
+- The next INT number is the file's last row plus one, not the prompt's: INT-086 was the owner's.

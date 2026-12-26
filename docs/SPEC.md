@@ -652,13 +652,18 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
    "schema": {"...": "the features array of 6.4: key, description, candidates, toggles"}}}}
 ```
 
+- When only part of the model is configured, `propose` exits 1 before it scans:
+  `flagwire: no base URL for the model; set base_url in [llm] or FLAGWIRE_LLM_BASE_URL`, or
+  `flagwire: no model name; set model in [llm] or FLAGWIRE_LLM_MODEL`.
 - The prompt is a versioned file embedded in the binary (`prompts/propose.v1.md`). The user message
-  is the scan document with only the candidates and boolean toggles.
+  is the scan document with only the candidates and the boolean `env` toggles (rule 3 of 6.4; `adopt`
+  takes no other kind).
 - The reply's message content must be JSON `{"features": [...]}` as in 6.4, after removing
   surrounding whitespace and one surrounding Markdown code fence (```` ```json ```` ... ```` ``` ````),
   which local models often add. It is **valid** when
-  every key matches `^[a-z][a-z0-9-]{0,40}$` and is unique, every id it names is in the scan, no id
-  is in two features, and every feature names at least one id.
+  it has a `features` array, every key matches `^[a-z][a-z0-9-]{0,40}$` and is unique, every id it
+  names is in the document that was sent, no id is in two features (twice in one feature counts once),
+  and every feature names at least one id.
 - When it's invalid, flagwire asks again with the conversation so far: the model's reply as an
   assistant message, then a user message that lists each problem on its own line (for example
   `unknown candidate "route:GET /nope"`). At most 3 requests in all.
@@ -667,10 +672,11 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   with `source` `heuristic`.
 - Each request waits at most 5 minutes (a local model thinks before it answers); a request that
   times out counts as one that can't reach the model.
-- If the model can't be reached, or answers with an HTTP error, flagwire exits 1 with
+- If the model can't be reached, or answers with an HTTP error or with something that isn't a chat
+  completion (no `choices`), flagwire exits 1 with
   `flagwire: cannot reach the model at <base_url>: <reason>; run with --no-llm to use the heuristic`.
 - With a valid reply, `source` is `llm` and `model` is the model name. Descriptions come from the
-  model.
+  model, on one line (every run of spaces and line breaks becomes one space).
 
 ### 7.4 `auth`
 
@@ -699,7 +705,8 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   `$FLAGWIRE_CONFIG_DIR/credentials.json` (default config dir:
   `os.UserConfigDir()/flagwire`), mode 0600, as `{"github": {"token": "...", "login": "..."}}`.
   Storage that can't be read (no keychain, a file that isn't JSON) is exit 1 with the reason, for
-  `auth` and `pr`, never "not logged in".
+  `auth` and `pr`, never "not logged in"; so is having no config directory. JSON that holds no token
+  is "not logged in".
 - `FLAGWIRE_GITHUB_TOKEN`, when set, is used instead of the stored token everywhere.
 - `auth status` reads storage only: `github: logged in as <login>`, `github: not logged in`, or
   `github: using FLAGWIRE_GITHUB_TOKEN`.

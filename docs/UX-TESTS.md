@@ -197,7 +197,7 @@ For each, note the message and whether it tells you what to do next.
 1. In `"$UX/lectures"`:
    ```sh
    export FLAGWIRE_LLM_BASE_URL="$LM_BASE_URL" FLAGWIRE_LLM_API_KEY="$LM_API_TOKEN"
-   export FLAGWIRE_LLM_MODEL=<model id from docs/STACK.md>
+   export FLAGWIRE_LLM_MODEL=qwen3.8-27b-gsq-rco
    time flagwire propose
    ```
    **Expect:** features with descriptions written by the model; `source` is `llm` in

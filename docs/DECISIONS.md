@@ -1961,3 +1961,92 @@ commit's title comes out as `No signature` (`gitx.Log`); the GitHub client has n
 without `html_url` prints `opened `. In the script's failed `cmp`, the agent took the wanted lines
 (`+`) for its own for some minutes. Two commits wrap their `Tests:` line, which ends git's trailer
 block there.
+
+## D-073 S14's check: `auth` passes and matches 7.4 but for two small defects; CI was red; the checkpoint carries the card (2026-12-26)
+
+From the export (`4d03914`) and the owner's copy of the chat: 169 minutes (12:18:10 to 15:07:34),
+twelve checkpoints, 348 tool calls with nine failed (eight edits, five of them of its Notes, whose text
+didn't match, and one denied `rm -rf "$tmp"`), 61% of the generated tokens reasoning. The defects first
+(`b83c165`, 22 minutes in), `TestRunPR` (`ef6b024`, 93), then the card's five steps in its order:
+storage (`96bb759`, 102), `User` (`1374b18`, 104), the command (`ede47d3`, 130), `--with-gh`
+(`e5518e9`, 157) and the device flow (`6c18dd7`, 158). `make score`: 46 of 56, `skipped: 0`; Result and
+`STATUS.md` (`3606f8b`). It ended at step 9 with no intervention. `auth/basic` first passed at
+14:21, three minutes past the two hours of D-053's stop rule; nobody stopped it, and all three scripts
+passed by 14:44.
+
+| | S19-1 | S15-1 | S14-1 |
+|---|---|---|---|
+| Minutes | 66 | 138 | 169 |
+| Checkpoints | 5 | 12 | 12 |
+| Thoughts over 2 minutes, budget cuts | 3, 1 | 8, 1 | 20, 12 |
+| Reasoning share of generated | 67% | 61% | 61% |
+| Tool calls (failed) | 170 (2) | 391 (9) | 348 (9) |
+| Lines changed (src, with tests) | 451 | 1,350 | 1,595 |
+| Score after | 40 | 43 | 46 |
+| Interventions (in, after) | 0, 4 | 0, 4 | 0, 4 |
+
+Checked on the pushed commits with the real loader: 46 of 56 here too (44 in the whole suite, the two
+`e2e-glas` scripts with `glasgo.sh`), the same ten failures as the owner's, all of cards not started; no
+assertion weakened, no locked file, nothing of the fixtures in `src/`. S15's two defects are fixed: a
+401, a 404, a 500 or no server on the GET stops `pr` before the push, and no URL that 7.5 names prints a
+password. The mutants of `runPR` that survived S15 die, but the one for other SDKs' uses. The probes of
+`auth` are in the session file's Verdict. What they found:
+
+- **The unit tests read the machine's keychain, so CI was red.** From `96bb759` on, `TestRunPRRefuses`
+  asks the keychain for a token, since `pr` does now. The card says to put `keyring.MockInit` in both
+  packages' tests and why; the agent put it in `internal/auth` alone. The line was in its Notes and in its
+  plan for `auth_test.go`; after the next checkpoint it wrote that file with `FLAGWIRE_KEYRING=file` for
+  its own tests, and the line was gone. `make check` can't show it on the owner's Mac, which has a
+  keychain with nothing of flagwire's in it, until he logs in (U11). The owner's routine didn't look at
+  CI, so the red run wasn't seen; it does now (`docs/REVIEWING.md`).
+- `auth logout github` with `FLAGWIRE_KEYRING=file` and no config directory deletes `credentials.json`
+  in the current folder.
+- JSON without a token (`{}`, `null`) is `logged in as ` with no name in `auth status`, and "not logged
+  in" in `pr`.
+
+No later card touches `auth`. The owner's choice: the reviewing model fixes all three with their tests
+(INT-087, `c4ff286`). Of 52 mutants of S14's code, 22 that matter survived its unit tests and the
+scripts, eight of them on storage that can't be read: the card's trap had that rule, and its "Done when"
+had no test for it. INT-087's tests kill those and five more.
+
+**Where the time went.** 291 thoughts, 142 of the 169 minutes.
+
+- `TestRunPR`, the 140-line table the card asked for with the defects, took 71 minutes and came out at
+  323 lines. The agent wrote the file out in its reasoning five times, in part or whole, and each time the
+  budget cut it before anything reached a file. When it was in a file, all but three cases failed on
+  `flags.json`, whose format the agent had guessed (`{"old":true,"new":false}`): the card says "`old`
+  (true) and `new` (false)", and the rule against reading a file it isn't about to change kept it from looking. More than
+  half of the slice's first two hours went into a test for the slice before.
+- About 30 minutes of thinking went into shortening the Notes, against 13 in S15. INT-085 allowed the
+  card to be re-read so that the Notes need not copy it; the agent copied it all the same (8,610
+  characters in the first version) and then cut it in some fifteen edits. Re-reading did help: before the
+  commit it found the case `flagwire-two`, which its Notes had lost.
+
+**The one change for the next session** (INT-088, the owner's choice): every checkpoint carries the
+slice's card itself, whole, after the Notes, so there is nothing to copy and nothing to lose. The
+harness takes it from `docs/PLAN.md` by the slice in the session file's name; `AGENTS.md` and the
+reminder about long Notes say so. S14's card would have been 9,005 characters, S13's is 7,745, the
+others about 3,000. Tried by running the plugin's hooks on a scratch clone with S14's Notes for S14, S13,
+S11b and a slice without a card.
+
+**S13 against what S14 showed.** The card's design was written out in a scratch clone and thrown away:
+the three `propose-llm` scripts pass with it, and the tier 1 ones still do, in about 240 lines. It
+changed the card in these places (INT-090):
+
+- `config.Config.LLM` is nil when only the variables are set, as in every script: the card's "`LLM`
+  (`BaseURL`, `Model`), overridden by" would have been a panic.
+- The scan has boolean command-line toggles too (`flag:verbose`). A model that puts one in a feature
+  leads to `run flagwire adopt --key noise verbose`, which `adopt` refuses. 7.3 sends the boolean `env`
+  toggles alone now, as the heuristic uses (settled by the reviewing model).
+- `{}` and `null` decode to no features at all, which would count as a valid, empty answer; a 200 that
+  isn't a chat completion; a description with a line break in the plain listing. 7.3 says what each is
+  (INT-089, settled by the reviewing model).
+- A model configured by half (Q39). The owner's choice: exit 1 and name what is missing.
+- The card gives the problems' exact lines, the types with their fields, and each unit test with its
+  inputs; `propose` moves out of `commands.go`.
+
+Not carried, only noted: `auth status --with-gh` takes a flag it doesn't use; `gh` missing ends in `: `;
+GitHub answers a disabled device flow on the first request with a 400 (its changelog of 2022-03-02), not
+while polling as S14's card said, and flagwire prints that answer's JSON as it came; a 200 with an error
+there would print an empty code; no request has a timeout but the ones S13 adds; `flagwireCommits` in
+`pr_body.go` is called by its test alone.

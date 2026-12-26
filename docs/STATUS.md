@@ -8,8 +8,8 @@ Updated 2026-12-26 (S14 done; S13 is next).
 `scan`, `propose`, `status`, `pr` and `version` accept an argument they don't take, where section 4
 says exit 2 (add `noArgs` to `command`) — then `propose` asks the configured model (5.1), checks its
 answer, asks again with the problems, falls back to the heuristic after three invalid answers, and
-fails clearly when the model can't be reached (spec 7.3, 6.4). No network: a fake chat server
-(`fakellm`). After the session the owner runs UX test U10 with LM Studio and reviews the prompt the
+fails clearly when the model can't be reached (spec 7.3, 6.4). Three new files and one that moves; the
+card names each unit test with its inputs. No network: a fake chat server (`fakellm`). After the session the owner runs UX test U10 with LM Studio and reviews the prompt the
 agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; score is 46 of 56.
 
 ## Score
@@ -301,6 +301,10 @@ agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; scor
   without a shell (`e5518e9`); and the OAuth device flow — request the device code, print the
   one-time code and the verification URL, poll with the pending/slow_down/expired rules, the env
   token first (`6c18dd7`). All three `auth` tests pass; score is 46 of 56 (tier 2: 15/25).
+  The check (D-073): 169 minutes, step 9, no intervention, and it matches 7.4 but for two small misses
+  (JSON without a token, `logout` without a config directory). `internal/cli`'s unit tests read the
+  machine's keychain, so CI was red; the reviewing model fixed the three (INT-087, `c4ff286`). Q39 is
+  answered. Every checkpoint carries the slice's card from now on (INT-088).
 
 ## Next
 
