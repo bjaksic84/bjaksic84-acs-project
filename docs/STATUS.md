@@ -1,16 +1,18 @@
 # Status
 
-Updated 2026-12-30 (S13 done; S11a is next).
+Updated 2026-12-30 (S11a done; S11b is next).
 
 ## Current slice
 
-**S11a scan jobs** (`docs/PLAN.md`): `scan` reports `go` statements as job candidates (7.1), the
-heuristic makes a feature of each named job (6.4 rules 2 and 5), the model gets the named jobs too (7.3),
-and `propose` lists what each feature holds (6.4); no network. Three `scan-jobs` scripts. S13 propose with a model is done; score is 49 of 56.
+**S11b apply jobs** (`docs/PLAN.md`): `apply` gates a job by wrapping its `go` statement (6.5's
+table), with the context 6.5 chooses, and counts jobs in its output (7.1); both scripts need the
+network (`go get`). Two `apply-jobs` scripts. First, two small defects, a commit each:
+`dirtyTree` reading stdout alone (D-072), and an early failure between the manifest write and
+step 6 rolling back the changes (D-074). S11a scan jobs is done; score is 52 of 56.
 
 ## Score
 
-49 of 56 locked tests pass (tier 1: 31/31, tier 2: 18/25); 3 tier 3 drafts aren't counted.
+52 of 56 locked tests pass (tier 1: 31/31, tier 2: 21/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -320,10 +322,24 @@ and `propose` lists what each feature holds (6.4); no network. Three `scan-jobs`
   error texts, and tests for what is sent. A rollback gap in `apply` and `adopt` goes to S11b (INT-093).
   U10 with LM Studio (D-075): two of three first answers valid, all three after one retry; the owner found
   the output hard to read (2.5 of 5), so S11a lists what a feature holds and S20 gives a terminal look.
+- 2026-12-30: S11a done (`docs/sessions/2026-12-30-S11a-1.md`). `scan` reports `go` statements as
+  job candidates (7.1): a named job's `target` is `<pkg>.<Func>` or `<pkg>.<Type>.<Method>` from
+  the `*types.Func` and its receiver without the `*` (an embedded or interface method takes the
+  interface's name), anything else — a builtin or a variable — is `types.ExprString` of the
+  callee; an anonymous function literal is numbered per file in source order of its `go`
+  statements only, and a target already seen gets `#2` in file, line order over the module.
+  `Candidate` gains `Target` and `Anonymous` and a `MarshalJSON` that writes the job's shape
+  (`id`, `kind`, `target`, `anonymous`, `file`, `line`, `func`). The heuristic makes each named
+  job its own feature, keyed by the `Slug` of the target's last part (6.4 rule 2); the model gets
+  the named jobs too, anonymous ones left out of the sent doc (7.3); and plain `propose` lists
+  what each feature holds — `Routes under /S (N routes)`, `Background job <target>` or `N
+  background jobs`, `Existing toggle NAME` — joined by `;`, with the `next:` line (6.4 rule 5,
+  D-075). All three `scan-jobs` tests pass; score is 52 of 56 (tier 2: 21/25). Committed
+  `a33a5c6`, `5df45e4`, `38477d9`, `15af683`, `5036ad9`.
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S11a scan jobs, S11b apply jobs, S20 the terminal look, S12
+The rest of tier 2, in `docs/PLAN.md`'s order: S11b apply jobs, S20 the terminal look, S12
 routers.
 
 ## Schedule (the reviewing model keeps this section)
