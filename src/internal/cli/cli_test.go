@@ -76,6 +76,24 @@ func TestMain(t *testing.T) {
 	}
 }
 
+func TestNoArguments(t *testing.T) {
+	for _, name := range []string{"init", "scan", "propose", "status", "pr", "version"} {
+		t.Run(name, func(t *testing.T) {
+			code, out, errOut := capture(t, []string{name, "extra"})
+			want := "flagwire: " + name + " takes no arguments\n"
+			if code != ExitUsage {
+				t.Fatalf("exit code = %d, want %d (stdout %q, stderr %q)", code, ExitUsage, out, errOut)
+			}
+			if errOut != want {
+				t.Errorf("stderr = %q, want %q", errOut, want)
+			}
+			if out != "" {
+				t.Errorf("stdout = %q, want empty", out)
+			}
+		})
+	}
+}
+
 func TestHelpListsEveryCommand(t *testing.T) {
 	_, out, _ := capture(t, []string{"help"})
 	for _, c := range commands() {

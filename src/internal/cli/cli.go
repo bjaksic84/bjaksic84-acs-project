@@ -27,6 +27,7 @@ type command struct {
 	name        string
 	desc        string
 	flags       func(fs *flag.FlagSet) // registers the command's flags; nil for none
+	noArgs      bool                   // takes no positional arguments (exit 2 if any)
 	needsModule bool                   // requires a go.mod in --dir (exit 4 if missing)
 	needsInit   bool                   // additionally requires flagwire init there
 	run         func(fs *flag.FlagSet, args []string) int
@@ -58,6 +59,9 @@ func Main(args []string) int {
 	pos, err := splitFlags(fs, args[1:])
 	if err != nil {
 		return failf(ExitUsage, "%v", err)
+	}
+	if cmd.noArgs && len(pos) > 0 {
+		return failf(ExitUsage, "%s takes no arguments", cmd.name)
 	}
 	if cmd.needsModule {
 		dir := fs.Lookup("dir").Value.String()

@@ -18,26 +18,27 @@ import (
 // a function (not a var) so the list can reference handlers that render it.
 func commands() []command {
 	return []command{
-		{name: "init", desc: "initialise flagwire in a Go module", flags: initFlags, needsModule: true, run: runInit},
-		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: scanFlags, needsModule: true, run: runScan},
+		{name: "init", desc: "initialise flagwire in a Go module", flags: initFlags, noArgs: true, needsModule: true, run: runInit},
+		{name: "scan", desc: "report toggles, route candidates and flags in use", flags: scanFlags, noArgs: true, needsModule: true, run: runScan},
 		{
 			name:        "propose",
 			desc:        "group findings into proposed features",
 			flags:       proposeFlags,
+			noArgs:      true,
 			needsModule: true,
 			needsInit:   true,
 			run:         runPropose,
 		},
 		applyCommand(),
 		adoptCommand(),
-		{name: "status", desc: "show the state of this module's flags", flags: statusFlags, needsModule: true, needsInit: true, run: runStatus},
+		{name: "status", desc: "show the state of this module's flags", flags: statusFlags, noArgs: true, needsModule: true, needsInit: true, run: runStatus},
 		authCommand(),
-		{name: "pr", desc: "open a pull request for this branch's flags", flags: prFlags, needsModule: true, needsInit: true, run: runPR},
+		{name: "pr", desc: "open a pull request for this branch's flags", flags: prFlags, noArgs: true, needsModule: true, needsInit: true, run: runPR},
 		providerCommand(),
 		syncCommand(),
 		toggleCommand(),
 		deployCommand(),
-		{name: "version", desc: "print the version", run: runVersion},
+		{name: "version", desc: "print the version", noArgs: true, run: runVersion},
 		{name: "help", desc: "show this help text", run: runHelp},
 	}
 }
