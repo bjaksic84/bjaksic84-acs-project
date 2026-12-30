@@ -2184,3 +2184,63 @@ feature holds. His choice:
   changes, for the list. No locked script can see the look, so the owner's eyes are its test.
 - S20 comes after S11b and before S12 (settled by the reviewing model): the demo is on a terminal, S11a
   already gives G2 its 20 of 25, and S12 is the first card to cut. That leaves S12 the last buffer day.
+
+## D-076 S11a: jobs are candidates; a test's input goes into the card as code (2026-12-30)
+
+The check of S11a, from the export, the owner's chat copy, the commits and probes of the binary. The whole
+suite gives 52 of 56 here too. S11a ran 96 minutes to step 9, 66 of them thinking, with 8 checkpoints, five
+budget cuts and no intervention; S13 took 105, 75, 8 and 4. It took the card's four steps in order, a commit
+each, and wrote all seven unit tests. The card's names and numbers were right this time, and only the one
+existing test that it named changed.
+
+**What the probes found.** Jobs match 7.1, the proposals 6.4 and what is sent 7.3, and nothing else changed
+on the fixtures and Glas. The reviewing model fixed what didn't fit, as the owner asked (INT-096):
+
+- `go err.Error()` made `scan` panic, and with it `propose`, `apply`, `adopt` and `status`: the predeclared
+  `error`'s method is the one `*types.Func` without a package. The agent had written the check for it in its
+  reasoning, and left it out of the file.
+- `go f[string, int](x)` is an `*ast.IndexListExpr`: the target kept the types. The card named
+  `*ast.IndexExpr` alone, for it was tried with one type. `func` had the same gap for a receiver with two
+  type parameters, since S2.
+- `#2` didn't follow the files' order (6.3.2, 7.1), for routes since S3: the go command lists a package after
+  those it imports, so a new import could swap two ids. `load.Load` sorts the files by path now.
+- Of 23 mutants of the session's code, 10 survived its unit tests and 9 of those the scripts too. The code is
+  right on all of them. Six were rules of the card without a test, against this file's own rule (D-073):
+  generated files, the flags package, a file without types, the document's order, a job with an empty key and
+  the description that `apply --key` gives a job. The first five have tests now; the last is in S11b's card.
+
+**Where the time went.** The first line of `src/` came after 30 minutes, the first commit of it after 55; the
+other four took 30 more.
+
+- Seven of the eight thoughts over two minutes, 18 and a half minutes in all, went over the same two details
+  of one test, in whole or in part. The card gave `TestJobTargets` its files as fragments in a sentence:
+  "`go h(1)` (`h` a variable), `func() {}()` and `go (func() { go func() {}() })()`". Is the middle one a
+  `go` statement whose `go` was dropped? It is the call that must not count; the agent decided that it was
+  a shorthand and left it out. And two `init` functions give `func1` and `func2`, while 7.1 said "in that
+  function from 1", which gives `func1` twice. 7.1 says now that a file's `init` functions count as one.
+- Its Notes' Next step stayed "read the spec and the scripts, run the tests" for 30 minutes. After the
+  checkpoints at 12:11 and 12:15 it did that again, whole, and wrote nothing: nine minutes. The harness says
+  that a stretch made nothing when nothing changed and nothing ran, and here a test ran each time.
+
+**The one change for the next session** is in the card: a unit test's input file is a code block, and what
+is odd in it says why it is there. The settings, `AGENTS.md` and the harness stay as they are, as the owner
+asked. If a Next step that is already done costs a session time again, the harness can count a test run as
+progress only when `src/` has changed since the run before it.
+
+**S11b against what S11a showed.** The card's design was written out in a scratch clone and thrown away: both
+scripts pass, the tier 1 ones still do, no existing test changes, and 16 of 17 mutants die in the card's unit
+tests; the one left isn't a rule of the spec. About 170 lines of code in four steps, as many as S11a. It
+changed the card (INT-097):
+
+- "Every `failf` between `applyManifest` and step 6 becomes `rollback`" was wrong by one: the one under
+  `stopAfterStep5` has to stay, for the offline tests read the files after it. The card gives the count.
+- A job is wrapped with two insertions, not one replacement: a route or another job inside a `go func` can be
+  gated in the same pass, and `ApplyEdits` refuses edits that overlap.
+- A gated file can't be scanned again in a unit test, since named jobs need types and the flags package
+  isn't there. The test for a second run builds its candidate by hand.
+- The functions with their files and signatures, and each unit test with its inputs.
+
+Settled by the reviewing model in the spec (INT-098): in `propose`'s list a job started twice keeps its `#2`,
+which is the id `apply --candidate` takes; a target has no type arguments; a file that doesn't type-check gives
+only anonymous jobs. Not carried, only noted: `go (h)(1)` has the target `(h)`, as `ExprString` prints it; a
+comment after a `go` statement on its line stands after the closing brace once the job is gated.

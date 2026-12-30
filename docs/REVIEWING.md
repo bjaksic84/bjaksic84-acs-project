@@ -314,3 +314,20 @@ there as `wip(...)`, push, and send the chat (D-053).
 - Run the owner's commands before giving them: `apt-get update && apt-get install zsh` works here, and
   `docs/UX-TESTS.md`'s blocks can be cut out and run against a fake server.
 - `STATUS.md`'s Schedule section is the reviewing model's; the agent keeps the rest.
+
+## What S11a's review found (D-076)
+
+- Give a unit test's input file in the card as a code block, and say why an odd line is there. Fragments in
+  a sentence cost 18 minutes of thinking, and the line that nobody could place was left out of the test.
+- Where a test's expected value and the spec's sentence can be read apart (two `init` functions, "in that
+  function from 1"), fix the sentence before the session: the agent goes over it again after each checkpoint.
+- Probe each syntax node's sibling: `*ast.IndexExpr` has `*ast.IndexListExpr`, `*types.Named` has
+  `*types.Alias`, and a `*types.Func` may have no package (`error`'s method).
+- Probe an order with packages that import each other against the alphabet: `packages.Load` lists a package
+  after those it imports.
+- When a card says "every X between A and B", list them with `grep` and run the old tests on the trial: one
+  of S11b's eight `failf` was the offline tests' own hook.
+- A Next step that is done already repeats a whole stretch, and a test run hides it from the harness. Compare
+  the Next step of each checkpoint with the one before it.
+- Glas can be cloned at a review when the owner's GitHub access includes it; then both `e2e-glas` scripts run
+  with `glasgo.sh`, and `scan` and `propose` on Glas can be compared with the binary from before.

@@ -336,6 +336,11 @@ step 6 rolling back the changes (D-074). S11a scan jobs is done; score is 52 of 
   background jobs`, `Existing toggle NAME` — joined by `;`, with the `next:` line (6.4 rule 5,
   D-075). All three `scan-jobs` tests pass; score is 52 of 56 (tier 2: 21/25). Committed
   `a33a5c6`, `5df45e4`, `38477d9`, `15af683`, `5036ad9`.
+  The check (D-076): 96 minutes, step 9, no intervention, and it matches 7.1, 6.4 and 7.3 but for rare
+  callees. (A promoted method has its own type's name, and literals are numbered for each function name in a
+  file.) The reviewing model fixed three things (INT-096): `go err.Error()` crashed `scan`, several type
+  arguments stayed in the target, and `#2` followed the import graph instead of the files' order, for routes
+  since S3 (`5129581`, `50b1134`). S11b's card has code blocks for its tests' inputs (INT-097).
 
 ## Next
 
@@ -344,9 +349,9 @@ routers.
 
 ## Schedule (the reviewing model keeps this section)
 
-S13 took Wed 30 Dec, three days after its date in `docs/PLAN.md`. With one slice a day, S11a is Thu 31
-Dec, S11b Fri 1 Jan, S20 Sat 2 Jan and S12 Sun 3 Jan, the last buffer day: a slip cuts S12 (D-075). Tier 2
-ends that day. S11a brings tier 2 to 21 of 25, past the 20 that G2 needs.
+S13 and S11a both took Wed 30 Dec, so a day is won back. S11b is next, that afternoon or Thu 31 Dec; then S20
+Fri 1 Jan and S12 Sat 2 Jan, which leaves Sun 3 Jan, when tier 2 ends, as the one buffer day (D-075). Tier 2
+is at 21 of 25, past the 20 that G2 needs: from here a slip cuts S12.
 
 ## Blocked
 

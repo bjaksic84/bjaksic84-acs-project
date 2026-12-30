@@ -409,7 +409,8 @@ and prints, with `--json`, the same document:
 Features are sorted by key; `candidates` and `toggles` by id. `source` is `heuristic` or `llm`;
 `model` is present when it is `llm`. Without `--json`, each feature is a line `<key>  <description>`,
 then a line for each of its candidates and toggles, in the document's order, indented by two spaces: a
-route's id without `route:`, `job <target>`, `toggle <NAME>`. When there is a feature, the last line is
+route's id without `route:`, a job's with `job ` for `job:` (a second one keeps its `#2`), `toggle <NAME>`.
+When there is a feature, the last line is
 `next: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one`.
 
 ### 6.5 `apply`
@@ -620,11 +621,14 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
  "anonymous": false, "file": "cmd/worker/main.go", "line": 18, "func": "main.main"}
 ```
 
-- `target` names the called function in the `func` format of 6.3. When the call isn't of a
-  named function or method (a function value, as in `go handler(x)` with `handler` a variable),
-  `target` is the called expression as `go/types.ExprString` prints it, and `anonymous` is false.
+- `target` names the called function in the `func` format of 6.3, without type arguments. When the call
+  isn't of a named function or method (a function value, as in `go handler(x)` with `handler` a variable)
+  or is of the predeclared `error`'s method, which has no package, `target` is the called expression as
+  `go/types.ExprString` prints it, and `anonymous` is false.
 - An anonymous `go func() {...}()` has `"anonymous": true`, target `<enclosing func>.func<N>` with
-  `N` counting anonymous `go` statements in that function from 1, and the same in its id.
+  `N` counting anonymous `go` statements in that function from 1, a nested one after the one around it,
+  and the same in its id. The `init` functions of one file count as one function.
+- A file that doesn't type-check gives only its anonymous jobs: a name needs types.
 - The same target started in two places gets `#2` as routes do, an anonymous one too: two `main`
   packages can both have `main.main.func1`.
 

@@ -1043,48 +1043,116 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 
 ### S11b apply jobs
 - **Goal:** `apply` gates a job by wrapping its `go` statement (6.5's table), with the context 6.5
-  chooses, and counts jobs in its output (7.1).
-- **Spec:** 6.5 (the site table's job row, the context `C`, "Idempotence", "Output"), 7.1.
-- **Tests:** `apply-jobs/basic-cleanup`, `apply-jobs/advanced-background-context` (2).
+  chooses, and counts jobs in its output (7.1). First, two small defects of older slices.
+- **Spec:** 6.5 (the site table's job row and the context under it, "Idempotence", "Output", "A failure in
+  steps 2 to 5"), 7.1's last line.
+- **Tests:** `apply-jobs/basic-cleanup`, `apply-jobs/advanced-background-context` (2):
+  `make test T=apply-jobs`. The tier 1 scripts are `make test T='apply$$'`, `make test T=apply-verify` and
+  `make test T=adopt`.
 - **Needs:** the network (both scripts `go get`). Unit tests offline.
-- **First, two small defects, a commit each.** One (D-072): `CheckApplyPreconditions` (`gitx.go`) and
-  S15's copy of its loop, `CheckClean` (`pr.go`), read `git status` through `run`, which mixes in
-  stderr: any warning of git's makes a clean tree dirty. One helper, `dirtyTree(dir string) (bool,
-  error)`, reads stdout alone (`cmd.Output()`), and both call it and keep their own texts. The test:
-  `TestCleanTreeWithWarning`: a clean `newRepo` whose `core.excludesFile` is a symbolic link to
-  itself; both checks pass. Two (D-074): a failure in steps 2 to 5 leaves `flags.json` and
-  `internal/flags/` changed, so the next `apply` refuses the dirty tree (6.5). In `runApply` and
-  `runAdopt`, every `failf(ExitFail, ...)` between `applyManifest` and step 6 becomes
-  `rollback(dir, b, nil, ExitFail, err)`, as `provider add` does. The test: `TestEarlyFailureRollsBack`,
-  a copy of `tests/fixtures/shop` after `init`, with a file named `internal/flags`, all committed:
-  `apply --key admin --candidate 'route:GET /admin/orders'` and `adopt FEATURE_RECOMMENDATIONS` are each
-  exit 1, and `git status --porcelain` prints nothing.
-- **Reuse:** `rewrite.GateFile(src []byte, sites []rewrite.Site, flagsPath string, pkg
-  rewrite.Pkg) ([]byte, error)` gates every site of a file in one pass: a job site (`Site.C.Kind
-  == "job"`) gets its own edit there; `rewrite.ApplyEdits(src []byte, edits []rewrite.Edit)`;
-  for `C`, `pkg.Context(rel string, off int) (string, bool)` (filled by `pkgOf` in
-  `apply_gate.go` from `load.File.ContextAt`), else `contextFromParams(path []ast.Node, ctxPkg,
-  httpPkg string) string`, else `context.Background()` under the file's name for `context`
-  (`importedAs(f *ast.File, path string) string`, `addImport(src []byte, path string) ([]byte,
-  error)` when missing), as `AdoptFile`'s `context` method does: share that code, don't copy it;
-  `addFlagsImport`, which ends with gofmt.
+- **Order, each step committed with its tests:**
+  1. (D-072) `gitx.go`: `dirtyTree(dir string) (bool, error)` runs `git status --porcelain
+     --untracked-files=normal` and reads stdout alone, since `run` mixes in stderr and a warning of git's
+     then makes a clean tree dirty. `CheckApplyPreconditions` and `CheckClean` (`pr.go`) call it in place of
+     their loops, and each keeps its own message for a dirty tree. When git fails, the error is
+     `check working tree: ` with git's stderr, as today.
+  2. (D-074) A failure in steps 2 to 5 rolls back: in `runApply` and `runAdopt`, each
+     `return failf(ExitFail, ...)` from `applyManifest`'s to the one after `b.record` of `go.mod` and
+     `go.sum` (seven in `apply.go`, nine in `adopt.go`) becomes
+     `return rollback(dir, b, nil, ExitFail, err)`, with the same text in the error. Not the one under
+     `if stopAfterStep5`: the offline tests read the files after it.
+  3. `internal/rewrite/gate_job.go`, new: `func (a *adopter) gateJob(c scan.Candidate, constName string)
+     ([]Edit, error)`, the edits for one job, none when it is gated for that key already. `GateFile`
+     (`gate.go`) makes one `adopter{src: src, f: f, fset: fset, pkg: pkg, flags: name}` before its loop,
+     calls `gateJob` for a site with `Kind` `job`, and ends as `AdoptFile` does: after `addFlagsImport`,
+     `addImport(out, "context")` when `a.needContext`. The context: move the body of `adopter.context`
+     (`adopt_context.go`) into `contextAt(rel string, off int, path []ast.Node) string` and have both use it.
+  4. `applyGate` (`apply_gate.go`): `gated <key>: ` with `1 route`, `N routes`, `1 job`, `N jobs`, or both
+     as in `1 route, 2 jobs`; a job's row is `  <file>:<line>  <target>`.
+- **Size:** about 170 lines of code, 70 of them in `gate_job.go`, and about 200 of tests. No unit test that
+  exists has to change.
+- **Reuse:** `isEnabledCall(n ast.Node, constName string, arg ast.Expr) bool` on `adopter`; `envReadCalls`
+  (`adopt.go`) walks a file with a stack of the nodes around each one; `ApplyEdits(src []byte, edits []Edit)`;
+  in tests, `gateFixture`, `gateMain`, `writeModule` and `checkGolden` (`internal/rewrite/gate_test.go`), and
+  `shopCopy`, `runToStep5`, `checkManifest` (`apply_gate_test.go`) and `writeModule`
+  (`apply_bootstrap_test.go`) in `internal/cli`.
 - **Traps:**
-  - The edit wraps the whole statement: `if flags.Enabled(C, flags.Cleanup, true) {` + newline +
-    the statement + newline + `}`, then gofmt; the golden files show the result.
-  - Idempotence: a `go` statement that is already the only statement of an `if` whose condition is
-    `flags.Enabled(_, flags.K, true)` for the same key is left alone (a rerun prints
-    `nothing to apply`).
-  - Output (6.5, 7.1): `gated cleanup: 1 job`, `N jobs`, and `N routes, M jobs` for a mix;
-    `applyGate`'s line says `routes` for everything today. A job's row under it is
-    `  <file>:<line>  <target>`.
-  - Step 5 needs nothing new: `reports` is in `internal/jobs`, which `cmd/worker` imports, so main
-    gets `flags.Setup()` (the advanced script checks it).
-- **First:** `TestGateJobCleanup` in `internal/rewrite`: the worker's `cmd/worker/main.go` for
-  `cleanup`, compared with `tests/golden/worker-cleanup/cmd/worker/main.go` through `normalizeGo`
-  (`gate_test.go`), as `cmpgo` compares; the golden has step 5's `flags.Setup()`, which
-  `GateFile` doesn't add, so compare after `rewrite.BootstrapMain` or leave that line out.
-- **Done when** `TestCleanTreeWithWarning`, `TestEarlyFailureRollsBack`, both `apply-jobs` scripts, the tier 1 `apply` scripts and
-  `make check` pass.
+  - Two insertions, not one replacement: `if flags.Enabled(C, flags.K, true) {` and a newline at
+    `HandlerOff`, a newline and `}` at `HandlerEnd` (`Off` equal to `End`). A route or another job can be
+    inside the statement, and `ApplyEdits` refuses edits that overlap. gofmt indents the rest.
+  - `path` for `contextAt` and the check below: the nodes from the file to the `*ast.GoStmt` that starts at
+    `HandlerOff`. No such statement is an error.
+  - Gated already: the statement is the only one in the body, not the `else`, of an `if` whose condition is
+    `flags.Enabled(_, flags.K, true)` for the same key: `isEnabledCall` with the third argument, which must
+    be the identifier `true`.
+  - A gated file can't be scanned in a unit test: the flags package isn't there, the file doesn't
+    type-check, and named jobs need types. So `TestGateJobAgain` writes its `scan.Candidate` by hand.
+  - Step 5 needs nothing new: `reports` is in `internal/jobs`, which `cmd/worker` imports.
+- **First:** `TestCleanTreeWithWarning`, then the fix.
+- **Done when** these pass:
+  - `TestCleanTreeWithWarning`, in `internal/gitx`: a `newRepo` whose `core.excludesFile` is a symbolic link
+    to itself (`os.Symlink(loop, loop)` in another `t.TempDir()`): both checks give nil. Then `x` written to
+    `.git/index`: both errors have `check working tree` and `index file`.
+  - `TestEarlyFailureRollsBack`, in `internal/cli`: `shopCopy(t, []string{"init"})`, a file named
+    `internal/flags`, then `git init`, a user's name and email as in `commitRepo` (`apply_commit_test.go`;
+    CI has none), and all of it committed. `apply --key admin --candidate 'route:GET
+    /admin/orders'` and then `adopt FEATURE_RECOMMENDATIONS` are each exit 1, and `git status --porcelain`
+    prints nothing after each.
+  - `TestGateJobCleanup`: `gateFixture` on `worker` for `cmd/worker/main.go`, key `cleanup`,
+    `job:jobs.Worker.Cleanup`, then `BootstrapMain(got, flagsPath, Pkg{})`, is
+    `tests/golden/worker-cleanup/cmd/worker/main.go` (`checkGolden`); and `internal/jobs/reports.go`, key
+    `reports`, `job:jobs.Worker.Reports`, is `tests/golden/worker-reports/internal/jobs/reports.go`. The
+    flags path is `example.com/worker/internal/flags`.
+  - `TestGateJobNested`: `gateMain(t, root, "work", "example.com/m/flags")` on a module `example.com/m` with
+    this `main.go`; it gates all four sites, one of them a route:
+    ```go
+    package main
+
+    import "net/http"
+
+    func tick(int) {}
+
+    func h(w http.ResponseWriter, r *http.Request) {
+    	go tick(1)
+    }
+
+    func main() {
+    	go func() {
+    		http.HandleFunc("GET /in", h)
+    		go tick(2)
+    	}()
+    }
+    ```
+    The result, whole: an import block of `"context"`, `"example.com/m/flags"`, `"net/http"`; `go tick(1)`
+    in `if flags.Enabled(r.Context(), flags.Work, true) {`; the `go func` and, inside it, `go tick(2)`, each
+    in `if flags.Enabled(context.Background(), flags.Work, true) {`; the route with
+    `flags.GateFunc(flags.Work, h)`.
+  - `TestGateJobAgain`, a table over the text of `tests/golden/worker-cleanup/cmd/worker/main.go`, with a
+    zero `Pkg` and a candidate of `Kind` `job` at `go w.Cleanup(ctx)`: key `cleanup` gives the same bytes;
+    key `other` changes them, and so does `cleanup` when a second statement is in the `if`, when the
+    statement is in its `else`, and when the `if` has `false` for `true`.
+  - `TestApplyJobs`, in `internal/cli`, on this `main.go` (line 10 is the first `go admin()`):
+    ```go
+    package main
+
+    import "net/http"
+
+    func admin() {}
+
+    func h(w http.ResponseWriter, r *http.Request) {}
+
+    func main() {
+    	go admin()
+    	go admin()
+    	http.HandleFunc("GET /admin/x", h)
+    }
+    ```
+    After `init` and `propose --no-llm`, `runToStep5` with `--no-commit admin` prints `gated admin: 1 route,
+    2 jobs`, the rows `  main.go:10  main.admin`, `  main.go:11  main.admin`, `  main.go:12  GET /admin/x`,
+    `generated flags (flags.go, setup.go)` and `added flags.Setup() to main.go`. On a second copy after
+    `init`, `--no-commit --key work --candidate job:main.admin` prints `gated work: 1 job`, and
+    `checkManifest` has the description `Background job main.admin`.
+  - both `apply-jobs` scripts, the tier 1 scripts above and `make check`.
 
 ### S12 routers
 - **Goal:** first D-063's route-table defect. Then chi and gin routes from syntax (7.2), and
