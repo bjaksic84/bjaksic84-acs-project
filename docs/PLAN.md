@@ -47,7 +47,8 @@ Sun 6 Dec; S9, S10 and catch-up by Sun 13 Dec.
 
 **Tier 2 priority** (the demo needs the first four): S16 provider, S17 flagd, S18 deploy, S19
 Glas; then S15 pr and S14 auth; then S13 propose-llm; then S11 jobs (S11a scan, S11b apply) and
-S12 routers. If time runs short, cut from the end of this list.
+S12 routers. If time runs short, cut from the end of this list. S20, the terminal look, comes before S12
+(D-075).
 
 ### Sprint 2 schedule
 
@@ -951,7 +952,8 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 
 ### S11a scan jobs
 - **Goal:** `scan` reports `go` statements as job candidates (7.1), the heuristic makes a feature of
-  each named job (6.4 rules 2 and 5), and the model gets the named jobs too (7.3).
+  each named job (6.4 rules 2 and 5), the model gets the named jobs too (7.3), and `propose` lists
+  what each feature holds (6.4).
 - **Spec:** 7.1, 6.3 (common fields, what is read), 6.4 (rules 2, 4, 5), 7.3 (what is sent).
 - **Tests:** `scan-jobs/basic-named`, `scan-jobs/standard-propose`, `scan-jobs/advanced-duplicates`
   (3): `make test T=scan-jobs`. The tier 1 scripts are `make test T='scan-'` and
@@ -970,8 +972,12 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
      toggles. In `prompts/propose.v1.md`, "the module's route candidates and its boolean
      environment-variable toggles" becomes "the module's candidates (HTTP routes and background jobs)
      and its boolean environment-variable toggles"; nothing else in the prompt changes.
-- **Size:** about 150 lines of code, 90 of them in `jobs.go`, and about as many of tests. No unit test
-  that exists has to change (D-074).
+  4. `internal/cli/propose.go`: `printProposals(w io.Writer, features []scan.Feature)`, in place of the
+     loop that prints a line for each feature (D-075). An id says what it is by the part before its first
+     `:`, so the scan document isn't needed: `strings.Cut(id, ":")`. The exact last line is in 6.4.
+- **Size:** about 170 lines of code, 90 of them in `jobs.go`, and about as many of tests. One unit test
+  that exists has to change, for step 4: `TestProposeModel`'s "three invalid answers warn and use the
+  heuristic" (`propose_test.go`) compares all of stdout, which gains `  GET /a` and the last line.
 - **Reuse:** `fnLabel(f *load.File, node ast.Node) string` for `func` (`main.init` outside a
   function); `funcOfCall(f *load.File, call *ast.CallExpr) *types.Func`, which takes a name or a
   selector as `call.Fun`; `isGenerated(f *ast.File) bool`; `Slug(s string) string`;
@@ -1030,6 +1036,9 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     on `testDoc()` plus `job:main.tick` and the anonymous `job:main.main.func1`: only the first is in the
     first body; a reply that names the second is sent back with
     `unknown candidate "job:main.main.func1"`; the document `Ask` was given still has all four;
+  - `TestPrintProposals`, in `internal/cli`, into a `bytes.Buffer`: `admin` (`d`) with `job:web.tick`,
+    `route:GET /admin/x` and `env:FEATURE_ADMIN` prints `admin  d`, `  job web.tick`, `  GET /admin/x`,
+    `  toggle FEATURE_ADMIN` and the last line; no features print nothing;
   - the three `scan-jobs` scripts, the tier 1 scripts above and `make check`.
 
 ### S11b apply jobs
@@ -1113,6 +1122,38 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
     `loadModule` writes its own `go.mod`, so write this one in a variant of it.
 - **First:** `TestRouteTablePointerAndAlias` for the defect.
 - **Done when** both `routers` scripts, the `scan-routes` scripts and `make check` pass.
+
+### S20 the terminal look
+- **Goal:** on a terminal, flagwire's output has colour, titled parts, and steps that show what is past
+  and what runs now (section 4). A pipe gets the same bytes as before.
+- **Spec:** 4 (the terminal rule), 6.4, 6.5 and 6.7 (the plain lines, which stay).
+- **Tests:** none of its own: the scripts read pipes with `NO_COLOR=1`, and every one that passes must
+  still pass. Comes after S11b, before S12, for the demo (D-075).
+- **Needs:** nothing from the network. The owner looks at it on his terminal after the session.
+- **Order, each step committed with its tests:**
+  1. `internal/cli/style.go`: `type style bool`; `styleOf(f *os.File) style`, on when `f.Stat()` has
+     `os.ModeCharDevice`, `NO_COLOR` isn't in the environment and `TERM` isn't `dumb`; methods `key`
+     (bold cyan), `strong` (bold), `dim`, `good` (green), `bad` (red), `warn` (yellow), each `func(string)
+     string`; `section(w io.Writer, title string)`, which prints a blank line and `── <title> ───...`;
+     `step(text string) func(err error)`, which prints on stderr and returns what ends the line.
+     `failf` and `warnf` colour `flagwire:` red and `warning:` yellow on stderr.
+  2. Steps: in `runPropose` around `load.Load` and `propose.Ask`; in `applyStep6` and `applyStep7`
+     (`apply_verify.go`), so that `adopt` and `provider add` have them too.
+  3. Parts and colour: `propose` (`5 features`, keys, `toggle`, `job`, the last line), `scan`'s three
+     headings, `apply` and `adopt` (`changes`, `checks`, `done`), `status`.
+- **Size:** about 120 lines of code, 70 of them in `style.go`.
+- **Traps:**
+  - Off means unchanged: every method returns its text as it is, `section` and `step` print nothing. The
+    plain lines keep their words and order on a terminal too: only codes, rules and steps are added.
+  - `--json` prints no `section`: stdout is the document alone. Steps are on stderr and may stay.
+  - stdout and stderr are asked apart: `flagwire propose > f` still shows the steps.
+  - A step's end rewrites its line (`\r`, then `\x1b[K`), so nothing else may print between the two: end
+    the step before a warning or an error is printed. Its time is shown from one second on.
+  - One code for two looks (`\x1b[1;36m`), not one inside the other: the first reset ends both.
+- **First:** `TestStyleOff`: with `style(false)`, every method, `section` and a step change nothing.
+- **Done when** `TestStyleOff`, `TestStyleOn` (`style(true)`: `key("a")` is `\x1b[1;36ma\x1b[0m`, an empty
+  text stays empty, `section` has the title), `TestStep` (into a buffer: `→ go vet`, then `✓` or `✗` in its
+  place), `TestStyleOfPipe` (an `os.Pipe` is off), every script that passes and `make check` pass.
 
 S13's prompt (`internal/propose/prompts/propose.v1.md`) is written by the agent and reviewed by the
 owner; the tests check the request and the validation, not the prompt's wording.

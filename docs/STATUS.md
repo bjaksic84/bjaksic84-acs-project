@@ -5,8 +5,8 @@ Updated 2026-12-30 (S13 done; S11a is next).
 ## Current slice
 
 **S11a scan jobs** (`docs/PLAN.md`): `scan` reports `go` statements as job candidates (7.1), the
-heuristic makes a feature of each named job (6.4 rules 2 and 5), and the model gets the named jobs too
-(7.3); no network. Three `scan-jobs` scripts. S13 propose with a model is done; score is 49 of 56.
+heuristic makes a feature of each named job (6.4 rules 2 and 5), the model gets the named jobs too (7.3),
+and `propose` lists what each feature holds (6.4); no network. Three `scan-jobs` scripts. S13 propose with a model is done; score is 49 of 56.
 
 ## Score
 
@@ -318,16 +318,19 @@ heuristic makes a feature of each named job (6.4 rules 2 and 5), and the model g
   The check (D-074): 105 minutes, step 9, no intervention, and it matches 7.3. The reviewing model fixed
   four small leftovers (INT-091): a password in the base URL and a repeated key in the error, LM Studio's
   error texts, and tests for what is sent. A rollback gap in `apply` and `adopt` goes to S11b (INT-093).
+  U10 with LM Studio (D-075): two of three first answers valid, all three after one retry; the owner found
+  the output hard to read (2.5 of 5), so S11a lists what a feature holds and S20 gives a terminal look.
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S11a scan jobs, S11b apply jobs, S12 routers.
+The rest of tier 2, in `docs/PLAN.md`'s order: S11a scan jobs, S11b apply jobs, S20 the terminal look, S12
+routers.
 
 ## Schedule (the reviewing model keeps this section)
 
 S13 took Wed 30 Dec, three days after its date in `docs/PLAN.md`. With one slice a day, S11a is Thu 31
-Dec, S11b Fri 1 Jan and S12 Sat 2 Jan, and Sun 3 Jan, the last buffer day, stays free. Tier 2 ends that
-day. S11a brings tier 2 to 21 of 25, past the 20 that G2 needs.
+Dec, S11b Fri 1 Jan, S20 Sat 2 Jan and S12 Sun 3 Jan, the last buffer day: a slip cuts S12 (D-075). Tier 2
+ends that day. S11a brings tier 2 to 21 of 25, past the 20 that G2 needs.
 
 ## Blocked
 

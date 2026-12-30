@@ -72,6 +72,10 @@ other deployment platforms, a dashboard, a hosted service. They are the plan aft
 - Output goes to stdout; errors and warnings go to stderr as `flagwire: <message>` and
   `flagwire: warning: <message>`. Output never contains colour codes when stdout is not a terminal,
   or when `NO_COLOR` is set.
+- On a terminal, without `NO_COLOR`, the same lines are coloured, titled rules separate the parts of a
+  command's output, and stderr shows each step that takes time: `→ <step>` while it runs, then
+  `✓ <step> (<time>)`, or `✗ <step>` when it fails. A pipe or a file gets none of these, only the plain
+  lines this document gives.
 - `--json` (where listed) prints one JSON document to stdout and nothing else there; the `note:`
   lines a command would print go to stderr instead.
 - flagwire never writes outside the module, except its credentials (section 7.4) and the temporary
@@ -403,8 +407,10 @@ and prints, with `--json`, the same document:
 ```
 
 Features are sorted by key; `candidates` and `toggles` by id. `source` is `heuristic` or `llm`;
-`model` is present when it is `llm`. Without `--json`, one line per feature:
-`<key>  <description>`.
+`model` is present when it is `llm`. Without `--json`, each feature is a line `<key>  <description>`,
+then a line for each of its candidates and toggles, in the document's order, indented by two spaces: a
+route's id without `route:`, `job <target>`, `toggle <NAME>`. When there is a feature, the last line is
+`next: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one`.
 
 ### 6.5 `apply`
 

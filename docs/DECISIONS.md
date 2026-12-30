@@ -2143,3 +2143,44 @@ together" is the only help on how big a feature should be. U10 has exact command
 
 Not carried, only noted: `propose` reads `flagwire.toml` twice; keys of the answer match without regard
 to case (`"Features"`), as `encoding/json` does; an HTTP error whose body isn't JSON shows the status alone.
+
+## D-075 U10: the model's own step works; `propose` lists what a feature holds, and flagwire gets a terminal look (2026-12-30)
+
+The owner ran U10 with the model of `docs/STACK.md` in LM Studio, prompt v1, on `8891202`, one run a
+module. From his terminal output and LM Studio's server log. This answers `docs/EXPERIMENT.md`'s fifth
+question, on a small sample: three modules, `temperature` 0.
+
+| | shop | lectures | Glas |
+|---|---|---|---|
+| Candidates that the heuristic keeps, toggles it takes | 5, 2 | 8, 2 | 27, 0 |
+| Requests until a valid answer | 1 | 2 | 1 |
+| Seconds, `propose` in all | 34 | 54 | 44 |
+| Prompt, answer tokens (reasoning) | 773, 1,009 (826) | 950, 1,023 (794); 1,181, 639 (443) | 2,702, 1,208 (764) |
+| Features: model, heuristic | 5, 5 | 6, 7 | 6, 6 |
+
+- **How often is the first answer valid?** Two of three; all three with one retry, and no fallback. The
+  one refused answer put the ids of two toggles under `candidates` as well as `toggles`. flagwire named
+  both, and the second answer, 20 seconds later, was right.
+- **How does it compare with the heuristic?** The groups are the heuristic's with sense added. On Glas:
+  `login` and `logout` are one feature, `auth`; `/join` and `/r/{code}` are `participants`; `admin` (6) and
+  `host` (14) are the same. On lectures, `LECTURES_DEBUG` is with `/debug/vars` and `LECTURES_QA` with
+  `/qa`, which the heuristic keeps apart. Its descriptions say what the routes do. Worse: `/version` and
+  `/metrics` are features of their own, which the heuristic leaves out (6.4 rule 1) and the prompt doesn't
+  name. The owner has no preference between the two.
+- **The model doesn't see the schema.** In every answer its reasoning guesses at it ("I don't have the
+  exact key pattern"): LM Studio only holds the answer to it. The answers fit because of that. A line in
+  the prompt on which ids go where would likely have saved the retry. The owner's decision: the prompt is
+  fine as long as it works, so v1 stays, but for the sentence S11a needs for jobs.
+
+**What the owner found.** Clarity 2.5 of 5: no lines, arrows or colours, nothing that shows what is past
+and what runs now; `propose` waited up to 54 seconds without a word. And its list didn't say which routes a
+feature holds. His choice:
+
+- `propose` lists each feature's candidates and toggles under it, and ends with what to run next (6.4).
+  Plain text, so a pipe has it too. S11a builds it as its fourth step (INT-094).
+- The look on a terminal is a slice of its own, S20 (INT-095): section 4 has the rule. Tried in a scratch
+  clone with the model's real answer: about 120 lines give colour, rules and steps to `propose` and `apply`,
+  every script that passed still passes, since the harness reads pipes with `NO_COLOR=1`, and one unit test
+  changes, for the list. No locked script can see the look, so the owner's eyes are its test.
+- S20 comes after S11b and before S12 (settled by the reviewing model): the demo is on a terminal, S11a
+  already gives G2 its 20 of 25, and S12 is the first card to cut. That leaves S12 the last buffer day.

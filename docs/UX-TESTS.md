@@ -36,12 +36,17 @@ For each test, fill in its row in the results table and keep notes below it.
 | U7 adopt | 1 | | | | | | |
 | U8 status and drift | 1 | | | | | | |
 | U9 Error message tour | 1 | | | | | | |
-| U10 propose with the local model | 2 | | | | | | |
+| U10 propose with the local model | 2 | pass | not noted | 2.5 | | | |
 | U11 Sign in to GitHub | 2 | | | | | | |
 | U12 Open a real pull request | 2 | | | | | | |
 | U13 Switch a flag live with flagd | 2 | | | | | | |
 | U14 Switch a flag on Kubernetes | 2 | | | | | | |
 | U15 Glas end to end (the demo) | 2 | | | | | | |
+
+**U10, run 1 (2026-12-30, `8891202`, prompt v1).** Everything under "Expect" happened. Clarity 2.5, the
+owner's words: "no lines, arrows (which determine sections), no colors". `propose` didn't say which routes
+a feature holds, so the comparison needed a `grep` over the JSON that he couldn't read. S11a and S20 are
+the answer; the numbers are in D-075.
 
 ## Preparation (once per run)
 
@@ -219,11 +224,9 @@ with the heuristic, on Glas too. The commands are for zsh, from the repository, 
    **Expect:** features with descriptions the model wrote, and no `invalid 3 times` warning.
 4. In LM Studio's server log on the PC, count the `POST` requests to `/v1/chat/completions` of step 3.
    Three means that every first answer was valid; each one more is an answer flagwire refused.
-5. See which routes and toggles each grouping has:
-   ```sh
-   for d in shop lectures glas; do for k in model heuristic; do echo "== $d $k"; grep -hoE '"(source|key)": "[^"]+"|"(route|env|job):[^"]+"' "$OUT/$d-$k.json"; done; done | tee "$OUT/groups.txt" | less
-   ```
-   Judge: which grouping would you rather apply? Note any feature that makes no sense.
+5. Compare the two lists of each module in the output of step 3: under each feature are its routes, jobs
+   and toggles (since S11a, 6.4). Judge: which grouping would you rather apply? Note any feature that
+   makes no sense.
 6. Model down: `(cd "$UX/shop" && FLAGWIRE_LLM_BASE_URL=http://127.0.0.1:9/v1 flagwire propose; echo "exit $?")`.
    **Expect:** exit 1, one line that names that URL, says `connection refused` and suggests `--no-llm`;
    the token doesn't appear.
