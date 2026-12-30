@@ -191,3 +191,29 @@ func TestJobsLeftOut(t *testing.T) {
 		t.Errorf("ids = %s, want job:main.main.func1 alone", got)
 	}
 }
+
+// TestDuplicatesInPathOrder: #2 goes to the later file by path (spec 6.3.2,
+// 7.1), also when that file's package is imported by the earlier one, and the
+// document has jobs before routes, sorted by id (6.3.4).
+func TestDuplicatesInPathOrder(t *testing.T) {
+	file := func(pkg, imp, call string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"net/http\"\n" + imp + ")\n\nfunc Tick() {}\n\n" +
+			"func S(m *http.ServeMux) {\n\tgo " + call + "()\n\tm.Handle(\"GET /same\", nil)\n}\n"
+	}
+	mod := loadModule(t, map[string]string{
+		"a/a.go": file("a", "\t\"example.com/x/z\"\n", "z.Tick"),
+		"z/z.go": file("z", "", "Tick"),
+	})
+	doc, err := BuildDoc(t.TempDir(), mod)
+	if err != nil {
+		t.Fatalf("BuildDoc: %v", err)
+	}
+	var got []string
+	for _, c := range doc.Candidates {
+		got = append(got, c.ID+" "+c.File)
+	}
+	want := []string{"job:z.Tick a/a.go", "job:z.Tick#2 z/z.go", "route:GET /same a/a.go", "route:GET /same#2 z/z.go"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("candidates = %q, want %q", got, want)
+	}
+}

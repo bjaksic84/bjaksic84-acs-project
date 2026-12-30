@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -31,9 +32,9 @@ type File struct {
 // Module is a loaded Go module.
 type Module struct {
 	Path       string // module path from go.mod
-	Files      []File
-	IllTyped   int  // packages that did not type-check
-	SyntaxOnly bool // true when loading fell back to parsing without types
+	Files      []File // sorted by RelPath: scan numbers duplicates in this order
+	IllTyped   int    // packages that did not type-check
+	SyntaxOnly bool   // true when loading fell back to parsing without types
 }
 
 // Load loads every package in the module rooted at dir with full type
@@ -78,7 +79,14 @@ func Load(dir string) (*Module, error) {
 			})
 		}
 	}
+	sortFiles(mod.Files)
 	return mod, nil
+}
+
+// sortFiles puts files in path order. The go command lists a package after
+// the ones it imports, so without this a new import could renumber ids.
+func sortFiles(files []File) {
+	sort.SliceStable(files, func(i, j int) bool { return files[i].RelPath < files[j].RelPath })
 }
 
 // syntaxLoad parses every non-test Go file under dir without type
@@ -118,6 +126,7 @@ func syntaxLoad(dir, modPath string) (*Module, error) {
 		return nil, fmt.Errorf("scan %s: %w", dir, err)
 	}
 	mod.IllTyped = len(dirs)
+	sortFiles(mod.Files)
 	return mod, nil
 }
 
