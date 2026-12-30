@@ -203,6 +203,7 @@ func TestProposeHeuristicEmptyKeys(t *testing.T) {
 	doc := ScanDoc{
 		Candidates: []Candidate{
 			{ID: "route:GET /_/x", Kind: "route", Path: "/_/x"},
+			{ID: "job:main.__", Kind: "job", Target: "main.__"},
 			{ID: "route:GET /__", Kind: "route", Path: "/__"},
 			{ID: "route:GET /admin/orders", Kind: "route", Path: "/admin/orders"},
 		},

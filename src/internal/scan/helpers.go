@@ -192,6 +192,10 @@ func fnLabel(f *load.File, node ast.Node) string {
 				if id, ok := rt.X.(*ast.Ident); ok {
 					recv = id.Name
 				}
+			case *ast.IndexListExpr: // several of them
+				if id, ok := rt.X.(*ast.Ident); ok {
+					recv = id.Name
+				}
 			}
 			if recv != "" {
 				label = recv + "." + label

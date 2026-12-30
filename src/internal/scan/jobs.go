@@ -72,11 +72,15 @@ func jobCandidateFor(f *load.File, stmt *ast.GoStmt, counts map[string]int, type
 // receiver's type without the pointer. An interface's method has the
 // interface's name. A call that is not of a named function or method —
 // a function value, a builtin — is the callee's go/types.ExprString
-// (spec 7.1, Q34). A run.Of[int] callee is the name around its index.
+// (spec 7.1, Q34), and so is the predeclared error's method, which has no
+// package. A run.Of[int] callee is the name around its types.
 func jobTarget(f *load.File, fun ast.Expr) string {
 	un := ast.Unparen(fun)
-	if idx, ok := un.(*ast.IndexExpr); ok {
-		un = ast.Unparen(idx.X)
+	switch v := un.(type) {
+	case *ast.IndexExpr:
+		un = ast.Unparen(v.X)
+	case *ast.IndexListExpr:
+		un = ast.Unparen(v.X)
 	}
 	var fn *types.Func
 	switch v := un.(type) {
@@ -87,7 +91,7 @@ func jobTarget(f *load.File, fun ast.Expr) string {
 			fn = u
 		}
 	}
-	if fn == nil {
+	if fn == nil || fn.Pkg() == nil {
 		return types.ExprString(fun)
 	}
 	pkg := fn.Pkg().Name()
@@ -96,9 +100,9 @@ func jobTarget(f *load.File, fun ast.Expr) string {
 	if rcv == nil {
 		return pkg + "." + fn.Name()
 	}
-	t := rcv.Type()
+	t := types.Unalias(rcv.Type())
 	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
+		t = types.Unalias(p.Elem())
 	}
 	// A named interface is a *types.Named, so a method of an interface has
 	// the interface's name (spec 7.1).
