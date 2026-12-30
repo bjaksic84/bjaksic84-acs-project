@@ -224,16 +224,21 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 			continue
 		}
 		// The --key form's key is not in the proposals: its description is
-		// built from the given candidates, as in 6.4 rule 5.
-		var paths []string
+		// built from the given candidates, as in 6.4 rule 5. A job's
+		// contribution is its target, not its empty path.
+		var paths, jobTargets []string
 		for _, c := range doc.Candidates {
 			for _, id := range opts.candidates {
 				if c.ID == id {
-					paths = append(paths, c.Path)
+					if c.Kind == "job" {
+						jobTargets = append(jobTargets, c.Target)
+					} else {
+						paths = append(paths, c.Path)
+					}
 				}
 			}
 		}
-		descs[key] = scan.Describe(paths, nil)
+		descs[key] = scan.Describe(paths, jobTargets, nil)
 	}
 	if err := applyManifest(dir, b, m, true, descs); err != nil {
 		return failf(ExitFail, "%v", err)

@@ -37,13 +37,14 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 	type acc struct {
 		candidates []string
 		toggleIDs  []string
+		jobTargets []string
 		firstSegs  map[string]bool
 	}
 	feats := map[string]*acc{}
 	get := func(key string) *acc {
 		a := feats[key]
 		if a == nil {
-			a = &acc{candidates: []string{}, toggleIDs: []string{}, firstSegs: map[string]bool{}}
+			a = &acc{candidates: []string{}, toggleIDs: []string{}, jobTargets: []string{}, firstSegs: map[string]bool{}}
 			feats[key] = a
 		}
 		return a
@@ -65,6 +66,21 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 		a := get(key)
 		a.candidates = append(a.candidates, c.ID)
 		a.firstSegs[seg] = true
+	}
+
+	// Each named job is its own feature, keyed by the slug of its target's
+	// part after its last dot (rule 2); anonymous jobs are left out.
+	for _, c := range doc.Candidates {
+		if c.Kind != "job" || c.Anonymous {
+			continue
+		}
+		key := Slug(lastDotPart(c.Target))
+		if key == "" {
+			continue // an empty key can't name a flag (spec 6.4, rule 4)
+		}
+		a := get(key)
+		a.candidates = append(a.candidates, c.ID)
+		a.jobTargets = append(a.jobTargets, c.Target)
 	}
 
 	// Each boolean env toggle is its own feature, keyed by its cleaned name
@@ -94,9 +110,15 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 		sort.Strings(cands)
 		togs := append([]string{}, a.toggleIDs...)
 		sort.Strings(togs)
+		nRoutes := 0
+		for _, id := range cands {
+			if !strings.HasPrefix(id, "job:") {
+				nRoutes++
+			}
+		}
 		out.Features = append(out.Features, Feature{
 			Key:         k,
-			Description: describeFeature(a.firstSegs, len(cands), togs),
+			Description: describeFeature(a.firstSegs, nRoutes, a.jobTargets, togs),
 			Candidates:  cands,
 			Toggles:     togs,
 		})
@@ -104,26 +126,28 @@ func ProposeHeuristic(doc ScanDoc) ProposalsDoc {
 	return out
 }
 
-// Describe builds a description as in 6.4 rule 5 for the given route paths
-// and toggle ids. apply's --key form uses it for the candidates it gates
-// (spec 6.5); the jobs part is tier 2 and is never present.
-func Describe(paths []string, toggleIDs []string) string {
+// Describe builds a description as in 6.4 rule 5 for the given route paths,
+// job targets and toggle ids. apply's --key form uses it for the candidates
+// it gates (spec 6.5).
+func Describe(paths []string, jobTargets []string, toggleIDs []string) string {
 	firstSegs := map[string]bool{}
 	for _, p := range paths {
 		if seg := firstSegment(p); seg != "" {
 			firstSegs[seg] = true
 		}
 	}
-	return describeFeature(firstSegs, len(paths), toggleIDs)
+	return describeFeature(firstSegs, len(paths), jobTargets, toggleIDs)
 }
 
 // describeFeature builds a feature's description (spec 6.4, rule 5): the
-// routes part, then the jobs part (tier 2, none here), then the toggles part,
-// joined with "; ".
-func describeFeature(firstSegs map[string]bool, nRoutes int, toggleIDs []string) string {
+// routes part, then the jobs part, then the toggles part, joined with "; ".
+func describeFeature(firstSegs map[string]bool, nRoutes int, jobTargets []string, toggleIDs []string) string {
 	var parts []string
 	if nRoutes > 0 {
 		parts = append(parts, routesPart(firstSegs, nRoutes))
+	}
+	if len(jobTargets) > 0 {
+		parts = append(parts, jobsPart(jobTargets))
 	}
 	if len(toggleIDs) > 0 {
 		parts = append(parts, togglesPart(toggleIDs))
@@ -145,6 +169,24 @@ func routesPart(firstSegs map[string]bool, n int) string {
 		}
 	}
 	return strconv.Itoa(n) + plural
+}
+
+// jobsPart renders the jobs part of a description: "Background job TARGET"
+// for one job, "N background jobs" for several (spec 6.4, rule 5).
+func jobsPart(jobTargets []string) string {
+	if len(jobTargets) == 1 {
+		return "Background job " + jobTargets[0]
+	}
+	return strconv.Itoa(len(jobTargets)) + " background jobs"
+}
+
+// lastDotPart returns the part after the last dot of a job target
+// (spec 6.4, rule 2).
+func lastDotPart(target string) string {
+	if i := strings.LastIndexByte(target, '.'); i >= 0 {
+		return target[i+1:]
+	}
+	return target
 }
 
 // togglesPart renders the toggles part of a description: "Existing toggle

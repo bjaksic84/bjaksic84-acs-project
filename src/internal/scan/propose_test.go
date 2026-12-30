@@ -156,6 +156,49 @@ func TestProposeHeuristic(t *testing.T) {
 	}
 }
 
+// TestProposeJobs: named jobs become features keyed by the slug of their
+// target's last part (spec 6.4, rule 2), anonymous jobs are left out, and
+// the jobs part of a description counts them (rule 5).
+func TestProposeJobs(t *testing.T) {
+	doc := ScanDoc{
+		Candidates: []Candidate{
+			{ID: "job:main.tick", Kind: "job", Target: "main.tick", Anonymous: false},
+			{ID: "job:main.tick#2", Kind: "job", Target: "main.tick", Anonymous: false},
+			{ID: "job:web.admin", Kind: "job", Target: "web.admin", Anonymous: false},
+			{ID: "job:main.main.func1", Kind: "job", Target: "main.main.func1", Anonymous: true},
+			{ID: "route:GET /admin/x", Kind: "route", Pattern: "/admin/x", Path: "/admin/x"},
+		},
+		Toggles: []Toggle{
+			{ID: "env:FEATURE_ADMIN", Kind: "env", Name: "FEATURE_ADMIN", Boolean: true},
+		},
+	}
+	got := ProposeHeuristic(doc)
+	want := ProposalsDoc{
+		Schema: "flagwire.proposals/v1",
+		Source: "heuristic",
+		Features: []Feature{
+			{
+				Key:         "admin",
+				Description: "Routes under /admin (1 route); Background job web.admin; Existing toggle FEATURE_ADMIN",
+				Candidates:  []string{"job:web.admin", "route:GET /admin/x"},
+				Toggles:     []string{"env:FEATURE_ADMIN"},
+			},
+			{
+				Key:         "tick",
+				Description: "2 background jobs",
+				Candidates:  []string{"job:main.tick", "job:main.tick#2"},
+				Toggles:     []string{},
+			},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ProposeHeuristic = %+v, want %+v", got, want)
+	}
+	if got := Describe([]string{"/a"}, []string{"main.tick"}, nil); got != "Routes under /a (1 route); Background job main.tick" {
+		t.Errorf("Describe = %q, want %q", got, "Routes under /a (1 route); Background job main.tick")
+	}
+}
+
 func TestProposeHeuristicEmptyKeys(t *testing.T) {
 	doc := ScanDoc{
 		Candidates: []Candidate{
