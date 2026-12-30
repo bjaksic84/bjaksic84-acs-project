@@ -327,7 +327,7 @@ there as `wip(...)`, push, and send the chat (D-053).
   after those it imports.
 - When a card says "every X between A and B", list them with `grep` and run the old tests on the trial: one
   of S11b's eight `failf` was the offline tests' own hook.
-- A Next step that is done already repeats a whole stretch, and a test run hides it from the harness. Compare
-  the Next step of each checkpoint with the one before it.
+- A Next step that is done already repeats a whole stretch. Since INT-099 the harness says so, also when the
+  same test ran again on the same code: look for ", stalled" in its log, and at what the agent did next.
 - Glas can be cloned at a review when the owner's GitHub access includes it; then both `e2e-glas` scripts run
   with `glasgo.sh`, and `scan` and `propose` on Glas can be compared with the binary from before.

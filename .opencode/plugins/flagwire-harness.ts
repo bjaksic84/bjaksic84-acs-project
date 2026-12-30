@@ -13,9 +13,10 @@
 //    summary. When src/ has changed since the Notes' "Next step" last changed, or a commit under src/ from
 //    this session isn't named in the session file, the checkpoint lists those changes and says to update
 //    the Notes first (D-038: in S4 two checkpoints carried a Next step written before the code it described).
-//    A stretch between two checkpoints in which nothing under src/ changed and nothing was built or tested
-//    has "made nothing": the checkpoint says the Next step is too big and to split it; after STALL_LIMIT
-//    such stretches in a row, to write Result and end the session (D-048: seven in a row in S7-1).
+//    A stretch between two checkpoints in which nothing under src/ changed and no build or test ran on code
+//    that it hadn't run on yet has "made nothing": the checkpoint says that the Next step is done already or
+//    too big, and what to do in each case; after STALL_LIMIT such stretches in a row, to write Result and end
+//    the session (D-048: seven in a row in S7-1; D-076: in S11a two stretches read and tested the same again).
 //    A stretch in which no test ran (make test, unit, check or score, go test) counts too: after
 //    UNTESTED_LIMIT of them in a row the checkpoint says, in the owner's words, to write the current test's
 //    code in the next call and run the test (D-062: in S9b small edits and builds kept the stall count at
@@ -74,6 +75,8 @@ const nextSteps = new Map<string, { text: string; changed: number }>()
 // When the agent last built or tested the code, and when it last ran a test, per session.
 const runs = new Map<string, number>()
 const tests = new Map<string, number>()
+// When a build or a test last ran on code that it hadn't run on yet, per session (D-076).
+const freshRuns = new Map<string, number>()
 // When the last checkpoint was made, and how many stretches in a row before it made nothing, per session.
 const checkpoints = new Map<string, number>()
 const stalls = new Map<string, number>()
@@ -264,14 +267,20 @@ function justBuilt(messages: Msg[]): boolean {
   return justRan(messages, BUILD_OR_TEST)
 }
 
-// Whether the request comes right after a tool call whose text matches pattern.
+// Whether the request comes right after a shell (or execute) call whose text matches pattern. Notes that
+// name a command (an edit) don't run it (D-076).
 function justRan(messages: Msg[], pattern: RegExp): boolean {
   if (messages[messages.length - 1]?.role !== "tool") return false
   for (let i = messages.length - 2; i >= 0; i--) {
     const message = messages[i]
     if (message.role !== "assistant") continue
     if (!Array.isArray(message.content)) return false
-    return message.content.some((part: Part) => part?.type === "tool-call" && pattern.test(JSON.stringify(part)))
+    return message.content.some(
+      (part: Part) =>
+        part?.type === "tool-call" &&
+        (part.name === undefined || part.name === "shell" || part.name === "execute") &&
+        pattern.test(JSON.stringify(part)),
+    )
   }
   return false
 }
@@ -411,8 +420,8 @@ function checkpoint(
     stalled >= STALL_LIMIT || write
       ? "Read the last part below first and do what it says."
       : stalled > 0
-        ? "Your last stretch made nothing (the last part below): split your Next step first, then write, edit " +
-          "or run a test."
+        ? "Your last stretch made nothing (the last part below): bring your Next step up to date first, then " +
+          "write or edit code."
         : ahead.length === 0
           ? "Continue from the next step in your Notes: write, edit or run a test."
           : "Git is ahead of your Next step (the last part below): bring 'Done and committed' and 'Next step' up " +
@@ -424,13 +433,16 @@ function checkpoint(
           "",
           "## The last stretch made nothing",
           stalled < STALL_LIMIT
-            ? `${TAG} Since the last checkpoint nothing under src/ changed and nothing was built or tested ` +
-              `(${stalled === 1 ? "one such stretch" : `${stalled} such stretches in a row`}). Your Next step is too ` +
-              'big for one stretch (AGENTS.md, "Your context is small"): rewrite it in your Notes as smaller steps, ' +
-              "then do the first one now, at most about 150 lines with the write or edit tool, then make build."
-            : `${TAG} ${stalled} stretches in a row made nothing: nothing under src/ changed and nothing was built ` +
-              "or tested. Stop working on the slice. Fill in 'Result' in your session file with where you are and " +
-              "what blocks you, update docs/STATUS.md to match, commit both, and end the session.",
+            ? `${TAG} Since the last checkpoint nothing under src/ changed, and no build or test ran on code that it ` +
+              `hadn't run on before (${stalled === 1 ? "one such stretch" : `${stalled} such stretches in a row`}). ` +
+              "If your Next step is something you have read or run already, it is done: don't do it again, and " +
+              "write in its place the next piece of code to write. If it is too big for one stretch (AGENTS.md, " +
+              '"Your context is small"), rewrite it in your Notes as smaller steps. Then do the first one now, at ' +
+              "most about 150 lines with the write or edit tool, then make build."
+            : `${TAG} ${stalled} stretches in a row made nothing: nothing under src/ changed, and no build or test ` +
+              "ran on code that it hadn't run on before. Stop working on the slice. Fill in 'Result' in your " +
+              "session file with where you are and what blocks you, update docs/STATUS.md to match, commit both, " +
+              "and end the session.",
         ]
   const untestedPart = !write
     ? []
@@ -625,8 +637,15 @@ export default Plugin.define({
           }
         }
         trackNextStep(id, root, started.get(id)!, now)
-        if (justBuilt(event.messages)) runs.set(id, now)
-        if (justRan(event.messages, TEST_RUN)) tests.set(id, now)
+        const built = justBuilt(event.messages)
+        const tested = justRan(event.messages, TEST_RUN)
+        if (built || tested) {
+          const changed = lastSrcChange(root)
+          if ((built && changed > (runs.get(id) ?? 0)) || (tested && changed > (tests.get(id) ?? 0)))
+            freshRuns.set(id, now)
+        }
+        if (built) runs.set(id, now)
+        if (tested) tests.set(id, now)
         const due = reminders(root, started.get(id)!, now, runs.get(id))
         if (due.length > 0 && appendToToolResult(event.messages, due.join("\n\n"))) {
           log(`${id} reminder: ${due.map((text) => text.slice(TAG.length + 1, TAG.length + 40)).join(" | ")}`)
@@ -642,10 +661,11 @@ export default Plugin.define({
         const now = Date.now()
         const start = started.get(id) ?? now
         const file = sessionFile(root, start)
-        // A stretch made something if src/ changed or the code was built or tested since the last checkpoint.
+        // A stretch made something if, since the last checkpoint, src/ changed or a build or a test ran on code
+        // that it hadn't run on yet. The same test on the same code tells the agent nothing new (D-076).
         const previous = checkpoints.get(id)
         const made =
-          previous === undefined || lastSrcChange(root) > previous || (runs.get(id) ?? 0) > previous
+          previous === undefined || lastSrcChange(root) > previous || (freshRuns.get(id) ?? 0) > previous
         const finished = file ? substantive(section(readFileSync(file, "utf8"), "## Result")) > 0 : false
         const stalled = made || finished ? 0 : (stalls.get(id) ?? 0) + 1
         stalls.set(id, stalled)

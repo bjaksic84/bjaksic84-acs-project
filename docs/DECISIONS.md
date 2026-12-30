@@ -2223,9 +2223,19 @@ other four took 30 more.
   that a stretch made nothing when nothing changed and nothing ran, and here a test ran each time.
 
 **The one change for the next session** is in the card: a unit test's input file is a code block, and what
-is odd in it says why it is there. The settings, `AGENTS.md` and the harness stay as they are, as the owner
-asked. If a Next step that is already done costs a session time again, the harness can count a test run as
-progress only when `src/` has changed since the run before it.
+is odd in it says why it is there. The settings and `AGENTS.md` stay as they are, as the owner asked.
+
+**The harness, the owner's choice after the review (INT-099).** A build or a test counts as progress only when
+it runs on code that it hadn't run on yet: when `src/` has changed since the run before it. A test after a build
+of the same code still counts once. The checkpoint's words fit both causes now: a Next step that is done
+already is replaced by the next code to write, one that is too big is split. And a call counts as a run only
+when it is a shell call: Notes that said "run `make test`" counted before. Replayed through the plugin's two
+hooks in a scratch repository, S11a's second and third stretch are "made nothing", once and twice in a row,
+and the one that wrote code starts the count again; before the change all of them passed. The limit stays
+three in a row, so S11a wouldn't have been ended.
+
+**`propose`'s list.** The owner finds it easier to read, from the example in S13's review; he hasn't run
+flagwire since S11a, so U10's clarity (2.5) isn't rated again yet.
 
 **S11b against what S11a showed.** The card's design was written out in a scratch clone and thrown away: both
 scripts pass, the tier 1 ones still do, no existing test changes, and 16 of 17 mutants die in the card's unit
