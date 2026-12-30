@@ -4,9 +4,9 @@ Updated 2026-12-30 (S13 done; S11a is next).
 
 ## Current slice
 
-**S11a scan jobs** (`docs/PLAN.md`): `scan` reports `go` statements as job candidates (7.1) and the
-heuristic makes a feature of each named job (6.4 rules 2 and 5); no network. Three `scan-jobs`
-scripts. S13 propose with a model is done; score is 49 of 56.
+**S11a scan jobs** (`docs/PLAN.md`): `scan` reports `go` statements as job candidates (7.1), the
+heuristic makes a feature of each named job (6.4 rules 2 and 5), and the model gets the named jobs too
+(7.3); no network. Three `scan-jobs` scripts. S13 propose with a model is done; score is 49 of 56.
 
 ## Score
 
@@ -300,7 +300,8 @@ scripts. S13 propose with a model is done; score is 49 of 56.
   The check (D-073): 169 minutes, step 9, no intervention, and it matches 7.4 but for two small misses
   (JSON without a token, `logout` without a config directory). One unit test read the machine's
   keychain and one wrote to its config folder, so CI was red; the reviewing model fixed them all
-  (INT-087, `c4ff286` and `0bcaff5`). Q39 is answered. Every checkpoint carries the slice's card from now on (INT-088).
+  (INT-087, `c4ff286` and `0bcaff5`). Q39 is answered. Every checkpoint carries the slice's card from
+  now on (INT-088).
 - 2026-12-30: S13 done (`docs/sessions/2026-12-30-S13-1.md`). First the D-072 defect with its own
   commit: the six commands that take no arguments (`init`, `scan`, `propose`, `status`, `pr` and
   `version`) refuse an extra argument with exit 2 (`85d6c81`). Then `flagwire propose` asks the
@@ -314,12 +315,19 @@ scripts. S13 propose with a model is done; score is 49 of 56.
   message and leaves `proposals.json` as it was, three invalid answers fall back to the
   heuristic with its warning, and `--no-llm` sends nothing (`ba0c687`). All three `propose-llm`
   tests and the three `propose` tier 1 tests pass; score is 49 of 56 (tier 2: 18/25).
+  The check (D-074): 105 minutes, step 9, no intervention, and it matches 7.3. The reviewing model fixed
+  four small leftovers (INT-091): a password in the base URL and a repeated key in the error, LM Studio's
+  error texts, and tests for what is sent. A rollback gap in `apply` and `adopt` goes to S11b (INT-093).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S11a and S11b jobs, S12 routers. The "Sprint 2
-schedule" has slipped: S14 took Sat 26 Dec and S13 Wed 30 Dec, so S11a, S11b and S12 now start on
-Thu 31 Dec, taking the first of the four buffer days; each further day's slip takes one more.
+The rest of tier 2, in `docs/PLAN.md`'s order: S11a scan jobs, S11b apply jobs, S12 routers.
+
+## Schedule (the reviewing model keeps this section)
+
+S13 took Wed 30 Dec, three days after its date in `docs/PLAN.md`. With one slice a day, S11a is Thu 31
+Dec, S11b Fri 1 Jan and S12 Sat 2 Jan, and Sun 3 Jan, the last buffer day, stays free. Tier 2 ends that
+day. S11a brings tier 2 to 21 of 25, past the 20 that G2 needs.
 
 ## Blocked
 

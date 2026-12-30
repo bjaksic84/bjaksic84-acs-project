@@ -2053,3 +2053,93 @@ GitHub answers a disabled device flow on the first request with a 400 (its chang
 while polling as S14's card said, and flagwire prints that answer's JSON as it came; a 200 with an error
 there would print an empty code; no request has a timeout but the ones S13 adds; `flagwireCommits` in
 `pr_body.go` is called by its test alone.
+
+## D-074 S13's check: `propose` with a model fits and matches 7.3; four small leftovers fixed; S11a's card from a trial (2026-12-30)
+
+From the export (`f87f44b`) and the owner's copy of the chat, read whole: 105 minutes (09:20:03 to
+11:05:18), eight checkpoints, 217 tool calls with two failed (both edits of `STATUS.md`), 64% of the
+generated tokens reasoning. The defect first (`85d6c81`, 14 minutes in), then the card's four steps in
+its order, a file each: `chat.go` (`55c0a63`, 22), `validate.go` (`c91c4bb`, 31), `model.go` and the
+prompt (`6ce7f5a`, 51), `propose.go` (`ba0c687`, 89). `make score`: 49 of 56, `skipped: 0`; Result and
+`STATUS.md` (`ed41582`). It ended at step 9 with no intervention, and CI is green on the owner's push.
+
+| | S15-1 | S14-1 | S13-1 |
+|---|---|---|---|
+| Minutes | 138 | 169 | 105 |
+| Minutes thinking | – | 142 | 75 |
+| Checkpoints | 12 | 12 | 8 |
+| Thoughts over 2 minutes, budget cuts | 8, 1 | 20, 12 | 11, 4 |
+| Reasoning share of generated | 61% | 61% | 64% |
+| Tool calls (failed) | 391 (9) | 348 (9) | 217 (2) |
+| Lines changed (src, with tests) | 1,350 | 1,595 | 1,283 |
+| Score after | 43 | 46 | 49 |
+| Interventions (in, after) | 0, 4 | 0, 4 | 0, 3 |
+
+Checked on the pushed commits with the real loader: each commit gofmt-clean, vetted and its unit tests
+passing without a keychain and with nothing written outside their folders; 49 of 56 here too (47 in the
+whole suite; the two `e2e-glas` scripts with `glasgo.sh`, on the fixed code), the same seven failures as the owner's, all
+of cards not started. No assertion weakened: one old subtest expected the placeholder for this slice, and
+now expects 7.3's message. The probes, some sixty runs against a fake server, are in the session file's
+Verdict.
+
+**INT-088 worked.** The card came whole and unchanged in all eight checkpoints. The first Notes, written
+before the first checkpoint, copied it all the same; they were cut once, before step 4, in about two minutes of
+thinking against S14's thirty, and every unit test kept the card's inputs but one: ids that come
+unsorted, which no test had.
+
+**What the probes and mutants found.** No later card touches this code; the owner's choice: the
+reviewing model fixes it (INT-091, `0832f28`).
+
+- A password in the base URL (`http://user:password@host/v1`) was printed in `cannot reach the model at`,
+  as the card said ("print it as configured"), against section 4. So was a key the server repeats in its
+  own error. 7.3 says now what `<base_url>` and `<reason>` are.
+- LM Studio's errors are often a string, `{"error": "..."}`, and a path it doesn't know (a base URL
+  without `/v1`) is a 200 with one: `propose` said `no choices in the reply` or `HTTP 400`. The reason
+  has the server's words now, once and on one line, without Go's `Post "http://...":` around it, and
+  `no answer in 5m0s` instead of `context deadline exceeded`.
+- For an answer of the wrong JSON type, the model was told `cannot unmarshal array into Go value of type
+  struct { Features []struct {...`; now `got a JSON array`.
+- Of 65 mutants, 29 survived the unit tests and the scripts, about 20 that matter: an empty prompt, a
+  schema that isn't strict or requires nothing, a fixed model name, the reply not sent back as it came,
+  filtering the toggles in place, the time limit. The code is right on all of them; three are traps of the
+  card that its "Done when" gave no test, against this file's own rule (D-073). With `TestAskRequest` and
+  a few more cases, 5 of 76 survive (the fixed code's own included), none of them on a rule of 7.3.
+
+**Where the time went.** Step 4, moving `runPropose`, took 38 of the 105 minutes. The card said "move it
+with its three helpers": there are two. The agent looked for the third in seven thoughts, eleven
+minutes with what else was in them, and read `commands.go`, `cli.go` and `config.go` again in each
+stretch. The card didn't say either that an old subtest expected the placeholder. The last 16 minutes went
+into `STATUS.md`: two edits with three spaces for two, and five minutes on which day S11a falls. It wrote
+most files out in its reasoning before writing them, as always; that is most of the eleven thoughts over
+two minutes.
+
+**The one change for the next session:** the dates are no longer the agent's to keep. `STATUS.md` has a
+"Schedule" section that the reviewing model keeps, and "Next" is the order alone. `AGENTS.md`, the
+harness and the settings stay as they are, as the owner asked. For the cards: a count or a name in a card
+is checked with `grep`, and the card says which existing tests change, or that none do.
+
+**S11a against what S13 showed.** The card's design was written out in a scratch clone and thrown away:
+its three scripts pass, and the tier 1 ones still do, in about 150 lines. It changed the card (INT-092):
+
+- After S11a the model gets jobs as well, so the slice has a third step: the prompt's first sentence
+  names them, and anonymous jobs are left out of what is sent, as the heuristic leaves them out: their
+  ids move when another one is added above (7.3, settled by the reviewing model).
+- Two `main` packages both have `main.main.func1`, so `#2` applies to anonymous jobs too (7.1). A
+  generic function called with its type is an `*ast.IndexExpr`; a promoted method has its own type's name.
+- `Describe` and the row of the plain listing with their exact text, and each unit test with its inputs.
+  No existing test has to change.
+
+**Found on the way, for S11b (INT-093).** `apply` and `adopt` don't roll back when steps 2 to 5 fail:
+with a file where `internal/flags/` should go, `apply` exits 1 with `flags.json` changed, and the next
+run refuses the dirty tree. `provider add` does it right. 6.5 named only steps 6 to 8. It is S11b's
+second small defect. Until S11b, `apply` on a job fails the same way, with a parse error.
+
+**The prompt (the owner's review, after U10).** `propose.v1.md` says what the card asked. Two things to
+look at with U10's answers: it leans on "the JSON object the schema requires" and "the schema's pattern",
+and a server that enforces a schema while the model writes need not show it to the model, so a server
+that ignores `response_format` gets no field names at all; and "a thing a team would switch on or off
+together" is the only help on how big a feature should be. U10 has exact commands now, for `shop`,
+`lectures` and Glas, and saves both groupings: that is the experiment's fifth question.
+
+Not carried, only noted: `propose` reads `flagwire.toml` twice; keys of the answer match without regard
+to case (`"Features"`), as `encoding/json` does; an HTTP error whose body isn't JSON shows the status alone.

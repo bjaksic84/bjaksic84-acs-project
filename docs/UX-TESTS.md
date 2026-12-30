@@ -192,21 +192,44 @@ For each, note the message and whether it tells you what to do next.
 
 ## U10 propose with the local model (tier 2)
 
-**Needs:** LM Studio running with the model loaded; `LM_BASE_URL` and `LM_API_TOKEN` set.
+**Needs:** LM Studio running with the model loaded, OpenCode quit (one prediction at a time);
+`LM_BASE_URL` (it ends in `/v1`) and `LM_API_TOKEN` set; `make glas`. It also answers
+`docs/EXPERIMENT.md`'s fifth question: how often the model's first answer is valid, and how it compares
+with the heuristic, on Glas too. The commands are for zsh, from the repository, in one terminal.
 
-1. In `"$UX/lectures"`:
+1. Build, and make a scratch copy of three modules:
    ```sh
-   export FLAGWIRE_LLM_BASE_URL="$LM_BASE_URL" FLAGWIRE_LLM_API_KEY="$LM_API_TOKEN"
-   export FLAGWIRE_LLM_MODEL=qwen3.8-27b-gsq-rco
-   time flagwire propose
+   git pull --ff-only
+   make build glas
+   export PATH="$PWD/bin:$PATH" UX=~/flagwire-ux/u10 OUT=~/flagwire-private/U10
+   rm -rf "$UX" && mkdir -p "$UX" "$OUT"
+   cp -R tests/fixtures/shop tests/fixtures/lectures "$UX"/ && cp -R /tmp/glas-v0.1.0 "$UX/glas"
+   for d in shop lectures glas; do (cd "$UX/$d" && flagwire init); done
    ```
-   **Expect:** features with descriptions written by the model; `source` is `llm` in
-   `.flagwire/proposals.json`. Note the time.
-2. Compare with `flagwire propose --no-llm`. Judge: which grouping would you rather apply? Note
-   any feature the model invented that makes no sense, and whether it needed retries (LM Studio's
-   server log shows the requests).
-3. Model down: `FLAGWIRE_LLM_BASE_URL=http://127.0.0.1:9/v1 flagwire propose`. **Expect:** exit 1,
-   the message names the URL and suggests `--no-llm`; the token doesn't appear anywhere.
+2. Point flagwire at LM Studio. The second command must print the model's id:
+   ```sh
+   export FLAGWIRE_LLM_BASE_URL="$LM_BASE_URL" FLAGWIRE_LLM_API_KEY="$LM_API_TOKEN" FLAGWIRE_LLM_MODEL=qwen3.8-27b-gsq-rco
+   curl -sS -H "Authorization: Bearer $LM_API_TOKEN" "$LM_BASE_URL/models" | grep -o "$FLAGWIRE_LLM_MODEL" | head -1
+   ```
+3. Ask the model, then the heuristic, for each module. A request may take up to 5 minutes, and an
+   invalid answer is asked for again, at most three times in all:
+   ```sh
+   for d in shop lectures glas; do (cd "$UX/$d" && echo "== $d" && time flagwire propose && cp .flagwire/proposals.json "$OUT/$d-model.json"; echo "-- heuristic"; flagwire propose --no-llm && cp .flagwire/proposals.json "$OUT/$d-heuristic.json"); done 2>&1 | tee "$OUT/u10.txt"
+   ```
+   **Expect:** features with descriptions the model wrote, and no `invalid 3 times` warning.
+4. In LM Studio's server log on the PC, count the `POST` requests to `/v1/chat/completions` of step 3.
+   Three means that every first answer was valid; each one more is an answer flagwire refused.
+5. See which routes and toggles each grouping has:
+   ```sh
+   for d in shop lectures glas; do for k in model heuristic; do echo "== $d $k"; grep -hoE '"(source|key)": "[^"]+"|"(route|env|job):[^"]+"' "$OUT/$d-$k.json"; done; done | tee "$OUT/groups.txt" | less
+   ```
+   Judge: which grouping would you rather apply? Note any feature that makes no sense.
+6. Model down: `(cd "$UX/shop" && FLAGWIRE_LLM_BASE_URL=http://127.0.0.1:9/v1 flagwire propose; echo "exit $?")`.
+   **Expect:** exit 1, one line that names that URL, says `connection refused` and suggests `--no-llm`;
+   the token doesn't appear.
+7. Read the prompt, `less src/internal/propose/prompts/propose.v1.md`: does it say what you would tell a
+   colleague who had to group these? A change to it is the owner's to decide, after these results.
+8. `unset FLAGWIRE_LLM_BASE_URL FLAGWIRE_LLM_API_KEY FLAGWIRE_LLM_MODEL`.
 
 ## U11 Sign in to GitHub (tier 2)
 

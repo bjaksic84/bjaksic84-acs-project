@@ -84,7 +84,8 @@ buffer days go to it first, and S15 waits.
 **What is cut first,** from the end of the priority list: S12 routers (2 tests), then S11b
 apply-jobs (2), then S11a scan-jobs (3), then S13 (3). G2 needs 20 of 25: cutting S12 and S11b
 still leaves 21, so S11a is the last card G2 can do without. A card not started by Sun 3 Jan is
-cut, not squeezed into the week of the exam.
+cut, not squeezed into the week of the exam. If S11b is cut after S11a is done, `apply` still has to
+refuse a job before any change: that is then a fix of its own (D-074).
 
 ## Tier 1 slices
 
@@ -949,43 +950,87 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   - the three `propose-llm` scripts, the three `propose` scripts and `make check`.
 
 ### S11a scan jobs
-- **Goal:** `scan` reports `go` statements as job candidates (7.1), and the heuristic makes a
-  feature of each named job (6.4 rules 2 and 5).
-- **Spec:** 7.1, 6.3 (common fields, what is read), 6.4 (rules 2, 4, 5).
+- **Goal:** `scan` reports `go` statements as job candidates (7.1), the heuristic makes a feature of
+  each named job (6.4 rules 2 and 5), and the model gets the named jobs too (7.3).
+- **Spec:** 7.1, 6.3 (common fields, what is read), 6.4 (rules 2, 4, 5), 7.3 (what is sent).
 - **Tests:** `scan-jobs/basic-named`, `scan-jobs/standard-propose`, `scan-jobs/advanced-duplicates`
-  (3).
-- **Needs:** nothing from the network.
-- **Reuse:** `fnLabel(f *load.File, node ast.Node) string` for `func`; `numberCandidates(raw
-  []Candidate) []Candidate`'s way of numbering (`#2` in file, then line order), but for jobs it
-  numbers by target; `scan.Slug(s string) string`; `scan.Describe(paths []string, toggleIDs
-  []string) string`, which gains the jobs (`Describe(paths, jobTargets, toggleIDs []string)`):
-  update its caller in `runApply` (`apply.go`, the `--key` form's description).
+  (3): `make test T=scan-jobs`. The tier 1 scripts are `make test T='scan-'` and
+  `make test T='propose$$'`.
+- **Needs:** nothing from the network. `apply` can't gate a job until S11b: don't change how it gates.
+- **Order, each step committed with its tests:**
+  1. `internal/scan/jobs.go`, new: `jobCandidates(mod *load.Module, skip func(f load.File) bool)
+     []Candidate`, which walks the files as `routeCandidates` does and numbers its own ids. In
+     `model.go`, `Candidate` gains `Target string` and `Anonymous bool`, and a `MarshalJSON`. In
+     `doc.go`, `Candidates` is routes and jobs, sorted by id. In `printPlain` (`commands.go`), a job's
+     row is `  job  <target>  <file>:<line>`.
+  2. `internal/scan/propose.go`: the jobs in `ProposeHeuristic`, and `Describe(paths, jobTargets,
+     toggleIDs []string) string`. Its one caller is in `runApply` (`apply.go`, the `--key` form): a job
+     that is given adds its `Target` to `jobTargets`, not its empty `Path` to `paths`.
+  3. `internal/propose/model.go`: `sentDoc` leaves anonymous jobs out, in a new slice as for the
+     toggles. In `prompts/propose.v1.md`, "the module's route candidates and its boolean
+     environment-variable toggles" becomes "the module's candidates (HTTP routes and background jobs)
+     and its boolean environment-variable toggles"; nothing else in the prompt changes.
+- **Size:** about 150 lines of code, 90 of them in `jobs.go`, and about as many of tests. No unit test
+  that exists has to change (D-074).
+- **Reuse:** `fnLabel(f *load.File, node ast.Node) string` for `func` (`main.init` outside a
+  function); `funcOfCall(f *load.File, call *ast.CallExpr) *types.Func`, which takes a name or a
+  selector as `call.Fun`; `isGenerated(f *ast.File) bool`; `Slug(s string) string`;
+  `routesPart`, `togglesPart` in `describeFeature`; in tests `loadModule(t, files map[string]string)
+  *load.Module` (`routes_test.go`; its module is `example.com/x`) and `capture(t, args)`.
 - **Traps:**
   - JSON: a job is `id`, `kind`, `target`, `anonymous`, `file`, `line`, `func`, with `anonymous`
-    present when false (the basic script's `jsonmatch` asks for `"anonymous": false`); a route
-    keeps 6.3.2's fields. One `scan.Candidate` with a `MarshalJSON` that writes each kind's fields
-    does it; keep `HandlerOff` and `HandlerEnd`, and for a job make them the `go` statement's byte
-    span (S11b gates from them; document it in `model.go`).
-  - `target` needs type information: the called `*types.Func` (through `Uses` or `Selections`), as
-    `<package name>.<Func>` or `<package name>.<Type>.<Method>` with the receiver's `*` dropped
-    (`w.Cleanup` with `w *jobs.Worker` is `jobs.Worker.Cleanup`). A function value gives the
-    expression as written (Q34). Without types, no named jobs.
-  - Anonymous jobs are numbered per enclosing named function, counting only anonymous `go`
-    statements, in source order: `main.main.func1`, `main.main.func2`, `main.other.func1`. Not
-    Go's own closure numbering, which counts every function literal.
-  - `_test.go` files are already left out by the loader: the fixture's test has a `go` statement
-    that must not appear.
-  - One sorted list of candidates by id, routes and jobs together (`job:` sorts before `route:`),
-    and the plain listing's heading counts both (`Candidates (4)` on worker); a job's row is
-    `job  <target>  <file>:<line>`.
-  - Propose: the key is the target's last name through `Slug` (`SendDigests` is
-    `send-digests`); anonymous jobs are left out; a job's description is
-    `Background job <target>`, several `N background jobs`, after the routes part when mixed.
-- **First:** `TestJobsWorker`: `load.Load` and `BuildDoc` on `tests/fixtures/worker` in place (a
-  scan writes nothing there; `repoRoot` as `internal/rewrite`'s tests find it), and compare its
-  four job candidates with the basic script's `want.json`.
-- **Done when** the three `scan-jobs` scripts, the tier 1 `scan` and `propose` scripts and
-  `make check` pass.
+    present when false; a route keeps 6.3.2's fields, `"method": ""` included, and has none of a
+    job's. `MarshalJSON` on the value `Candidate` writes one struct or the other; inside it use a type
+    without methods (`type route Candidate`), or it calls itself.
+  - `HandlerOff` and `HandlerEnd` are the byte span of the whole `go` statement for a job: S11b wraps
+    it. Say so in `model.go`, and correct its comments there: a toggle's `Kind` is `env` or `cli-flag`,
+    a candidate's `route` or `job`.
+  - `target` of a function or method: `<package name>.<Func>` or `<package name>.<Type>.<Method>`,
+    from the `*types.Func` and its receiver's type without the `*` (`go x.Run()` through an embedded
+    `*run.W` is `run.W.Run`; an interface's method has the interface's name). `f[int](x)` is an
+    `*ast.IndexExpr` around the name. Anything else, a builtin too, is `types.ExprString` of the callee
+    (Q34). A file without types (`f.Typed` false) gives no named jobs.
+  - Anonymous: the callee is a function literal, also in parentheses (`ast.Unparen`). They are numbered
+    in source order for each function of a file, counting only `go` statements, not every literal as Go
+    does; the inner one of two nested ones comes second.
+  - `#2` goes by target over the whole module, in file, then line order, for anonymous ones too: two
+    `main` packages both have `main.main.func1`.
+  - `job:` sorts before `route:`, in the document and in a feature's candidates.
+  - Propose: the key is `Slug` of the target's part after its last `.` (`SendDigests` is
+    `send-digests`); an empty key and anonymous jobs are left out. `describeFeature` counts routes from
+    the candidates today: count routes and jobs apart.
+- **First:** `TestJobsWorker`, in `internal/scan`: `load.Load` and `BuildDoc` on
+  `../../../tests/fixtures/worker` in place (it writes nothing there).
+- **Done when** these pass:
+  - `TestJobsWorker`: the four candidates' `id`, `func` and `src[HandlerOff:HandlerEnd]`, in this
+    order: `job:jobs.SendDigests`, `main.main`, `go jobs.SendDigests(ctx, 5)`;
+    `job:jobs.Worker.Cleanup`, `main.main`, `go w.Cleanup(ctx)`; `job:jobs.Worker.Reports`,
+    `jobs.StartReports`, `go w.Reports()`; `job:main.main.func1`, `main.main`, a text that starts with
+    `go func() {`;
+  - `TestJobTargets`, a table over `loadModule`: `run/run.go` has `type Runner interface{ Run() }`,
+    `type W struct{}` with `func (w *W) Run() {}`, and `func Of[T any](T) {}`; `a/main.go` has
+    `type s struct{ *run.W }`, two `func init() { go func() {}() }`, and a `main` with `go r.Run()` (`r`
+    a `run.Runner`), `go x.Run()` (`x` an `s`), `go run.Of[int](1)`, `go h(1)` (`h` a variable),
+    `func() {}()` and `go (func() { go func() {}() })()`; `b/main.go` has
+    `func main() { go func() {}() }`. The ids, sorted: `job:h`, `job:main.init.func1`,
+    `job:main.init.func2`, `job:main.main.func1`, `job:main.main.func1#2`, `job:main.main.func2`,
+    `job:run.Of`, `job:run.Runner.Run`, `job:run.W.Run`; only the five with `.func` are anonymous;
+  - `TestCandidateJSON`: `json.Marshal` of `[]Candidate{job, route}`: the job is exactly
+    `{"id":"job:h","kind":"job","target":"h","anonymous":false,"file":"a.go","line":1,"func":"main.main"}`,
+    the route has `"method":""` and no `"target"`;
+  - `TestScanPlainJobs`, in `internal/cli`, `scan --dir` on the worker fixture (`repoRoot`,
+    `apply_gate_test.go`): the row `  job  jobs.Worker.Cleanup  cmd/worker/main.go:17`;
+  - `TestProposeJobs`, on a `ScanDoc` written out: jobs `main.tick` and `main.tick#2` (one target)
+    give `tick` with `2 background jobs`; the job `web.admin`, the route `GET /admin/x` and the toggle
+    `FEATURE_ADMIN` give `admin` with `Routes under /admin (1 route); Background job web.admin; Existing
+    toggle FEATURE_ADMIN` and the candidates `job:web.admin`, `route:GET /admin/x`; an anonymous job
+    gives nothing; `Describe([]string{"/a"}, []string{"main.tick"}, nil)` is `Routes under /a (1 route);
+    Background job main.tick`;
+  - `TestAskJobs`, in `internal/propose`, with `listServer` and `secondRolesAndUser` (`model_test.go`),
+    on `testDoc()` plus `job:main.tick` and the anonymous `job:main.main.func1`: only the first is in the
+    first body; a reply that names the second is sent back with
+    `unknown candidate "job:main.main.func1"`; the document `Ask` was given still has all four;
+  - the three `scan-jobs` scripts, the tier 1 scripts above and `make check`.
 
 ### S11b apply jobs
 - **Goal:** `apply` gates a job by wrapping its `go` statement (6.5's table), with the context 6.5
@@ -993,12 +1038,18 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Spec:** 6.5 (the site table's job row, the context `C`, "Idempotence", "Output"), 7.1.
 - **Tests:** `apply-jobs/basic-cleanup`, `apply-jobs/advanced-background-context` (2).
 - **Needs:** the network (both scripts `go get`). Unit tests offline.
-- **First, one small defect, its own commit (D-072):** `CheckApplyPreconditions` (`gitx.go`) and
+- **First, two small defects, a commit each.** One (D-072): `CheckApplyPreconditions` (`gitx.go`) and
   S15's copy of its loop, `CheckClean` (`pr.go`), read `git status` through `run`, which mixes in
   stderr: any warning of git's makes a clean tree dirty. One helper, `dirtyTree(dir string) (bool,
   error)`, reads stdout alone (`cmd.Output()`), and both call it and keep their own texts. The test:
   `TestCleanTreeWithWarning`: a clean `newRepo` whose `core.excludesFile` is a symbolic link to
-  itself; both checks pass.
+  itself; both checks pass. Two (D-074): a failure in steps 2 to 5 leaves `flags.json` and
+  `internal/flags/` changed, so the next `apply` refuses the dirty tree (6.5). In `runApply` and
+  `runAdopt`, every `failf(ExitFail, ...)` between `applyManifest` and step 6 becomes
+  `rollback(dir, b, nil, ExitFail, err)`, as `provider add` does. The test: `TestEarlyFailureRollsBack`,
+  a copy of `tests/fixtures/shop` after `init`, with a file named `internal/flags`, all committed:
+  `apply --key admin --candidate 'route:GET /admin/orders'` and `adopt FEATURE_RECOMMENDATIONS` are each
+  exit 1, and `git status --porcelain` prints nothing.
 - **Reuse:** `rewrite.GateFile(src []byte, sites []rewrite.Site, flagsPath string, pkg
   rewrite.Pkg) ([]byte, error)` gates every site of a file in one pass: a job site (`Site.C.Kind
   == "job"`) gets its own edit there; `rewrite.ApplyEdits(src []byte, edits []rewrite.Edit)`;
@@ -1023,7 +1074,7 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
   `cleanup`, compared with `tests/golden/worker-cleanup/cmd/worker/main.go` through `normalizeGo`
   (`gate_test.go`), as `cmpgo` compares; the golden has step 5's `flags.Setup()`, which
   `GateFile` doesn't add, so compare after `rewrite.BootstrapMain` or leave that line out.
-- **Done when** `TestCleanTreeWithWarning`, both `apply-jobs` scripts, the tier 1 `apply` scripts and
+- **Done when** `TestCleanTreeWithWarning`, `TestEarlyFailureRollsBack`, both `apply-jobs` scripts, the tier 1 `apply` scripts and
   `make check` pass.
 
 ### S12 routers

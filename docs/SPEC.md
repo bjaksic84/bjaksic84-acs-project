@@ -455,6 +455,9 @@ any other, so section 8 refuses it.
 7. Verify (section 6.6) unless `--no-verify`, which prints `flagwire: warning: verification skipped`.
 8. Commit unless `--no-commit` (below). A failure here rolls back too and exits 1.
 
+A failure in steps 2 to 5 (a file that can't be read, rewritten or created) also rolls back as in 6.6
+and exits 1 with its reason.
+
 **Site rewrites.** Code is edited by splicing text at the positions of the syntax tree, then running
 `gofmt` on the file; untouched code keeps its formatting and comments.
 
@@ -616,7 +619,8 @@ Needs `init`. Compares `flags.json` with the flags the code checks (section 6.3.
   `target` is the called expression as `go/types.ExprString` prints it, and `anonymous` is false.
 - An anonymous `go func() {...}()` has `"anonymous": true`, target `<enclosing func>.func<N>` with
   `N` counting anonymous `go` statements in that function from 1, and the same in its id.
-- The same target started in two places gets `#2` as routes do.
+- The same target started in two places gets `#2` as routes do, an anonymous one too: two `main`
+  packages can both have `main.main.func1`.
 
 `apply` gates jobs as in 6.5. `apply` output counts them: `gated cleanup: 1 job`.
 
@@ -656,8 +660,8 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
   `flagwire: no base URL for the model; set base_url in [llm] or FLAGWIRE_LLM_BASE_URL`, or
   `flagwire: no model name; set model in [llm] or FLAGWIRE_LLM_MODEL`.
 - The prompt is a versioned file embedded in the binary (`prompts/propose.v1.md`). The user message
-  is the scan document with only the candidates and the boolean `env` toggles (rule 3 of 6.4; `adopt`
-  takes no other kind).
+  is the scan document with only the candidates, without anonymous jobs (rule 2 of 6.4: their ids
+  move when another one is added), and the boolean `env` toggles (rule 3; `adopt` takes no other kind).
 - The reply's message content must be JSON `{"features": [...]}` as in 6.4, after removing
   surrounding whitespace and one surrounding Markdown code fence (```` ```json ```` ... ```` ``` ````),
   which local models often add. It is **valid** when
@@ -675,6 +679,10 @@ When a model is configured (section 5.1) and `--no-llm` is absent:
 - If the model can't be reached, or answers with an HTTP error or with something that isn't a chat
   completion (no `choices`), flagwire exits 1 with
   `flagwire: cannot reach the model at <base_url>: <reason>; run with --no-llm to use the heuristic`.
+  `<base_url>` is printed without a user name and password. `<reason>` is one line: `HTTP <status>`
+  with the server's own message (`error.message`, or `error` when it is a string, which LM Studio also
+  sends with a 200 for a path it doesn't know), `no answer in 5m0s`, or why the request couldn't be
+  sent; never the key, also when the server repeats it.
 - With a valid reply, `source` is `llm` and `model` is the model name. Descriptions come from the
   model, on one line (every run of spaces and line breaks becomes one space).
 

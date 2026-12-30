@@ -300,3 +300,17 @@ there as `wip(...)`, push, and send the chat (D-053).
   about 8,000 characters. To try the plugin, stub `@opencode/plugin` with `export const Plugin = {
   define: (x) => x }` in a `node_modules` beside a copy of it, and call its two hooks with `bun`.
 - The next INT number is the file's last row plus one, not the prompt's: INT-086 was the owner's.
+
+## What S13's review found (D-074)
+
+- A number or a name in a card is a claim: "move it with its three helpers" cost eleven minutes, for there
+  were two. `grep` each one before the card is committed, and run the old unit tests on the trial: the card
+  names the ones that have to change, or says that none do.
+- Mutate what is sent, not only what comes back: an empty prompt and a schema that required nothing passed
+  every test. A fake server that ignores the request hides it.
+- "Print it as configured" printed a password. Read a card's text against section 4's rules too.
+- Try the next card's result with the commands around it: `apply` on the trial's jobs showed a rollback
+  gap that has been there since S7.
+- Run the owner's commands before giving them: `apt-get update && apt-get install zsh` works here, and
+  `docs/UX-TESTS.md`'s blocks can be cut out and run against a fake server.
+- `STATUS.md`'s Schedule section is the reviewing model's; the agent keeps the rest.
