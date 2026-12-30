@@ -124,7 +124,12 @@ func printPlain(doc scan.ScanDoc) {
 	}
 	fmt.Printf("Candidates (%d)\n", len(doc.Candidates))
 	for _, c := range doc.Candidates {
-		fmt.Printf("  route  %s  %s:%d\n", c.Pattern, c.File, c.Line)
+		switch c.Kind {
+		case "job":
+			fmt.Printf("  job  %s  %s:%d\n", c.Target, c.File, c.Line)
+		default:
+			fmt.Printf("  route  %s  %s:%d\n", c.Pattern, c.File, c.Line)
+		}
 	}
 	fmt.Printf("Flags in use (%d)\n", len(doc.Flags))
 	for _, f := range doc.Flags {

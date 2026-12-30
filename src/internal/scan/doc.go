@@ -8,20 +8,22 @@ import (
 )
 
 // BuildDoc assembles the full scan document for a loaded module: toggles,
-// route candidates and flags in use (spec 6.3). Every list is present even
-// when empty. A bad flagwire.toml is returned as is (spec 5.1) before any
-// finding is made.
+// route and job candidates, and flags in use (spec 6.3, 7.1). Every list is
+// present even when empty. A bad flagwire.toml is returned as is (spec 5.1)
+// before any finding is made.
 func BuildDoc(dir string, mod *load.Module) (ScanDoc, error) {
 	if _, err := config.Load(dir); err != nil {
 		return ScanDoc{}, err
 	}
 	skip := flagsPackageSkip(dir, mod)
 	toggles := append(envToggles(mod, skip), flagToggles(mod, skip)...)
+	candidates := append(routeCandidates(mod, skip), jobCandidates(mod, skip)...)
+	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 	return ScanDoc{
 		Schema:     "flagwire.scan/v1",
 		Module:     mod.Path,
 		Toggles:    toggles,
-		Candidates: routeCandidates(mod, skip),
+		Candidates: candidates,
 		Flags:      flagUses(dir, mod, skip),
 	}, nil
 }
