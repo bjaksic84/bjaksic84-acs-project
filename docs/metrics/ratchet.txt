@@ -44,6 +44,9 @@ scan-env/standard-shapes
 scan-flags/advanced-flagwire-uses
 scan-flags/basic-openfeature
 scan-flags/standard-vendors
+scan-jobs/advanced-duplicates
+scan-jobs/basic-named
+scan-jobs/standard-propose
 scan-routes/advanced-route-tables
 scan-routes/basic-servemux
 scan-routes/standard-registrars
