@@ -4,6 +4,7 @@ package propose
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -68,7 +69,17 @@ func Validate(doc scan.ScanDoc, content string) ([]scan.Feature, []string) {
 	}
 	s := strings.TrimSpace(StripFence(content))
 	if err := json.Unmarshal([]byte(s), &parsed); err != nil {
-		return nil, []string{fmt.Sprintf("not a JSON object with a \"features\" array: %v", err)}
+		reason := err.Error()
+		// The type error's own text prints parsed's Go type; the model needs
+		// to know what it sent and where.
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) {
+			reason = "got a JSON " + te.Value
+			if te.Field != "" {
+				reason += " at " + te.Field
+			}
+		}
+		return nil, []string{"not a JSON object with a \"features\" array: " + reason}
 	}
 	if parsed.Features == nil {
 		return nil, []string{"not a JSON object with a \"features\" array: no features field"}

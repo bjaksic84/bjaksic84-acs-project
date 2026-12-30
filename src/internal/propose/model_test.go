@@ -193,8 +193,92 @@ func TestAsk(t *testing.T) {
 		}))
 		t.Cleanup(s.Close)
 		_, ok, err := Ask(s.URL, "fake-model", "the-key", askDoc())
-		if ok || err == nil {
-			t.Fatalf("ok=%v err=%v, want an error for the timeout", ok, err)
+		if ok || err == nil || err.Error() != "no answer in 200ms" {
+			t.Fatalf("ok=%v err=%v, want no answer in 200ms", ok, err)
 		}
 	})
+}
+
+// TestAskRequest: what Ask sends (spec 7.3): the prompt, the answer's schema,
+// the model's name, and on a retry the reply as it came and every problem.
+func TestAskRequest(t *testing.T) {
+	if timeout != 5*time.Minute {
+		t.Errorf("timeout = %s, want 5m0s", timeout)
+	}
+	doc := askDoc()
+	// First, so that filtering in place would move it (the fallback needs it).
+	doc.Toggles = append([]scan.Toggle{{ID: "env:A", Kind: "env", Name: "A"}}, doc.Toggles...)
+	doc.Flags = []scan.FlagUse{{ID: "openfeature:old"}}
+	before := fmt.Sprint(doc)
+
+	bad := "```json\n" + `{"features":[{"key":"B","candidates":["route:GET /a"],"toggles":["env:A"]}]}` + "\n```"
+	s, bodies := listServer(t, []string{bad, validAnswer})
+	if _, ok, err := Ask(s.URL, "some-model", "", doc); !ok || err != nil {
+		t.Fatalf("ok=%v err=%v, want ok with no error", ok, err)
+	}
+	if after := fmt.Sprint(doc); after != before {
+		t.Errorf("Ask changed the document:\nbefore %s\nafter  %s", before, after)
+	}
+
+	type object struct {
+		Required   []string `json:"required"`
+		Additional *bool    `json:"additionalProperties"`
+		Properties map[string]struct {
+			Items *object `json:"items"`
+		} `json:"properties"`
+	}
+	var req struct {
+		Model    string
+		Messages []struct{ Role, Content string }
+		Format   struct {
+			Type   string
+			Schema struct {
+				Name   string
+				Strict bool
+				Schema object
+			} `json:"json_schema"`
+		} `json:"response_format"`
+	}
+	if err := json.Unmarshal([]byte((*bodies)[1]), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.Model != "some-model" {
+		t.Errorf("model = %q, want some-model", req.Model)
+	}
+	f := req.Format
+	if f.Type != "json_schema" || f.Schema.Name != "flagwire_proposals" || !f.Schema.Strict {
+		t.Errorf("response_format = %+v, want a strict json_schema named flagwire_proposals", f)
+	}
+	feature := f.Schema.Schema.Properties["features"].Items
+	if feature == nil {
+		t.Fatal("the schema has no features array")
+	}
+	for _, o := range []struct {
+		name string
+		got  object
+		want []string
+	}{
+		{"the answer", f.Schema.Schema, []string{"features"}},
+		{"a feature", *feature, []string{"key", "description", "candidates", "toggles"}},
+	} {
+		if !reflect.DeepEqual(o.got.Required, o.want) || o.got.Additional == nil || *o.got.Additional {
+			t.Errorf("%s: required %v, additionalProperties %v, want %v and false", o.name, o.got.Required, o.got.Additional, o.want)
+		}
+	}
+	if len(req.Messages) != 4 {
+		t.Fatalf("%d messages, want 4", len(req.Messages))
+	}
+	if m := req.Messages[0]; m.Role != "system" || !strings.Contains(m.Content, "Copy each id exactly") {
+		t.Errorf("the first message is %+v, want the prompt", m)
+	}
+	if user := req.Messages[1].Content; strings.Contains(user, "openfeature:old") || !strings.Contains(user, `"flags":[]`) {
+		t.Errorf("the document sent is %s, want an empty flags list", user)
+	}
+	if got := req.Messages[2].Content; got != bad {
+		t.Errorf("the reply is sent back as %q, want %q", got, bad)
+	}
+	want := `bad key "B": want ^[a-z][a-z0-9-]{0,40}$` + "\n" + `unknown toggle "env:A"`
+	if got := req.Messages[3].Content; got != want {
+		t.Errorf("problems = %q, want %q", got, want)
+	}
 }

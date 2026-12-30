@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -72,6 +73,9 @@ func Ask(baseURL, model, apiKey string, doc scan.ScanDoc) (features []scan.Featu
 			ResponseFormat: json.RawMessage(responseFormat),
 		})
 		cancel()
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = fmt.Errorf("no answer in %s", timeout)
+		}
 		if err != nil {
 			return nil, false, err
 		}

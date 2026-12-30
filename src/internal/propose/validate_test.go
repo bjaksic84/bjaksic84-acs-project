@@ -35,6 +35,21 @@ func TestStripFence(t *testing.T) {
 			want: "{}",
 		},
 		{
+			name: "a fence that isn't closed stays as it is",
+			in:   "```json\n{}",
+			want: "```json\n{}",
+		},
+		{
+			name: "three backticks alone stay as they are",
+			in:   "```",
+			want: "```",
+		},
+		{
+			name: "JSON on the fence's first line",
+			in:   "```{\n}```",
+			want: "{\n}",
+		},
+		{
 			name: "text before the fence stays as it is",
 			in:   "Here you go:\n```json\n{}\n```",
 			want: "Here you go:\n```json\n{}\n```",
@@ -88,9 +103,28 @@ func TestValidate(t *testing.T) {
 			wantOneWith: `not a JSON object with a "features" array:`,
 		},
 		{
-			name:        "bare array",
-			content:     `[]`,
-			wantOneWith: `not a JSON object with a "features" array:`,
+			name:    "bare array",
+			content: `[]`,
+			want:    []string{`not a JSON object with a "features" array: got a JSON array`},
+		},
+		{
+			name:    "features that isn't an array",
+			content: `{"features":{}}`,
+			want:    []string{`not a JSON object with a "features" array: got a JSON object at features`},
+		},
+		{
+			name:    "a key of 42 characters",
+			content: `{"features":[{"key":"` + strings.Repeat("a", 42) + `","candidates":["route:GET /a"]}]}`,
+			want:    []string{`bad key "` + strings.Repeat("a", 42) + `": want ^[a-z][a-z0-9-]{0,40}$`},
+		},
+		{
+			name:    "a key of 41 characters",
+			content: `{"features":[{"key":"` + strings.Repeat("a", 41) + `","candidates":["route:GET /a"]}]}`,
+		},
+		{
+			name:    "a toggle in two features",
+			content: `{"features":[{"key":"a","toggles":["env:FEATURE_X"]},{"key":"b","toggles":["env:FEATURE_X"]}]}`,
+			want:    []string{`"env:FEATURE_X" is in two features`},
 		},
 		{
 			name:    "bad key",
@@ -156,6 +190,13 @@ func TestValidate(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("features = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("ids that come unsorted", func(t *testing.T) {
+		got, problems := Validate(doc, `{"features":[{"key":"a","candidates":["route:GET /b","route:GET /a"]}]}`)
+		if len(problems) != 0 || !reflect.DeepEqual(got[0].Candidates, []string{"route:GET /a", "route:GET /b"}) {
+			t.Errorf("features = %+v, problems = %v, want the ids sorted", got, problems)
 		}
 	})
 

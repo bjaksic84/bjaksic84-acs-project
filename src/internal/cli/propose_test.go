@@ -119,6 +119,41 @@ func TestProposeModel(t *testing.T) {
 		}
 	})
 
+	t.Run("the variables win over the table, and no password is printed", func(t *testing.T) {
+		proposeModule(t, mod, strings.Replace(fileOnly, "__BASE__", "http://127.0.0.1:1", 1))
+		fake := &fakeChat{answers: []string{valid, ""}}
+		srv := httptest.NewServer(fake)
+		defer srv.Close()
+		withPassword := strings.Replace(srv.URL, "://", "://me:s3cret@", 1)
+		t.Setenv("FLAGWIRE_LLM_BASE_URL", withPassword)
+		t.Setenv("FLAGWIRE_LLM_MODEL", "other-model")
+		t.Setenv("FLAGWIRE_LLM_API_KEY", "the-key")
+
+		code, out, errOut := capture(t, []string{"propose", "--dir", mod, "--json"})
+		if code != ExitOK || !strings.Contains(out, `"model": "other-model"`) || !strings.Contains(out, `"schema": "flagwire.proposals/v1"`) {
+			t.Fatalf("propose: exit code = %d (stdout %q, stderr %q), want 0 and the variable's model", code, out, errOut)
+		}
+		if fake.auth[0] != "Bearer the-key" {
+			t.Errorf("Authorization header = %q, want the key", fake.auth[0])
+		}
+		code, _, errOut = capture(t, []string{"propose", "--dir", mod})
+		want := "flagwire: cannot reach the model at " + srv.URL + ": HTTP 503; run with --no-llm to use the heuristic\n"
+		if code != ExitFail || errOut != want {
+			t.Errorf("exit code = %d, stderr = %q, want %d and %q", code, errOut, ExitFail, want)
+		}
+	})
+
+	t.Run("three invalid answers warn and use the heuristic", func(t *testing.T) {
+		fake := &fakeChat{answers: []string{"a", "b", "c", valid}}
+		srv := httptest.NewServer(fake)
+		defer srv.Close()
+		proposeModule(t, mod, strings.Replace(fileOnly, "__BASE__", srv.URL, 1))
+		code, out, errOut := capture(t, []string{"propose", "--dir", mod})
+		if code != ExitOK || out != "a  Routes under /a (1 route)\n" || errOut != "flagwire: warning: the model's proposals were invalid 3 times; using the heuristic\n" {
+			t.Errorf("exit code = %d, stdout = %q, stderr = %q, want 0, the heuristic and the warning", code, out, errOut)
+		}
+	})
+
 	t.Run("[llm] table without base_url", func(t *testing.T) {
 		proposeModule(t, mod, "module = \"example.com/x\"\n\n[llm]\nmodel = \"test-model\"\n")
 		code, out, errOut := capture(t, []string{"propose", "--dir", mod})

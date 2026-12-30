@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/llm"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/propose"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
@@ -58,7 +59,7 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 	if baseURL != "" {
 		feats, ok, err := propose.Ask(baseURL, model, os.Getenv("FLAGWIRE_LLM_API_KEY"), doc)
 		if err != nil {
-			return failf(ExitFail, "cannot reach the model at %s: %v; run with --no-llm to use the heuristic", baseURL, err)
+			return failf(ExitFail, "cannot reach the model at %s: %v; run with --no-llm to use the heuristic", llm.PrintableURL(baseURL), err)
 		}
 		if ok {
 			out = scan.ProposalsDoc{Schema: "flagwire.proposals/v1", Source: "llm", Model: model, Features: feats}
