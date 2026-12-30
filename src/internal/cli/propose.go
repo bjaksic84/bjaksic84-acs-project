@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/llm"
@@ -83,11 +85,36 @@ func runPropose(fs *flag.FlagSet, args []string) int {
 	if jsonOut {
 		os.Stdout.Write(data)
 	} else {
-		for _, f := range out.Features {
-			fmt.Printf("%s  %s\n", f.Key, f.Description)
-		}
+		printProposals(os.Stdout, out.Features)
 	}
 	return ExitOK
+}
+
+// printProposals prints the features, sorted by key, each on its own line
+// with what it holds (a route as its method and pattern, a job as
+// "job TARGET", a toggle as "toggle NAME"), and, when there is at least
+// one feature, the next-step line (spec 6.4). An id says what it is by
+// the part before its first colon.
+func printProposals(w io.Writer, features []scan.Feature) {
+	for _, f := range features {
+		fmt.Fprintf(w, "%s  %s\n", f.Key, f.Description)
+		for _, id := range f.Candidates {
+			kind, rest, _ := strings.Cut(id, ":")
+			switch kind {
+			case "route":
+				fmt.Fprintf(w, "  %s\n", rest)
+			case "job":
+				fmt.Fprintf(w, "  job %s\n", rest)
+			}
+		}
+		for _, id := range f.Toggles {
+			_, name, _ := strings.Cut(id, ":")
+			fmt.Fprintf(w, "  toggle %s\n", name)
+		}
+	}
+	if len(features) > 0 {
+		fmt.Fprintln(w, "next: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one")
+	}
 }
 
 // modelConfigured reports whether a model is configured (spec 5.1): an

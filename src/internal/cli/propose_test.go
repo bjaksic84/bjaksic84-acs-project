@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
 
 // fakeChat is an OpenAI-compatible chat completions server that answers from
@@ -149,7 +152,8 @@ func TestProposeModel(t *testing.T) {
 		defer srv.Close()
 		proposeModule(t, mod, strings.Replace(fileOnly, "__BASE__", srv.URL, 1))
 		code, out, errOut := capture(t, []string{"propose", "--dir", mod})
-		if code != ExitOK || out != "a  Routes under /a (1 route)\n" || errOut != "flagwire: warning: the model's proposals were invalid 3 times; using the heuristic\n" {
+		want := "a  Routes under /a (1 route)\n  GET /a\nnext: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one\n"
+		if code != ExitOK || out != want || errOut != "flagwire: warning: the model's proposals were invalid 3 times; using the heuristic\n" {
 			t.Errorf("exit code = %d, stdout = %q, stderr = %q, want 0, the heuristic and the warning", code, out, errOut)
 		}
 	})
@@ -191,4 +195,27 @@ func TestProposeModel(t *testing.T) {
 			t.Fatalf("propose --no-llm: exit code = %d, want %d (stdout %q, stderr %q)", code, ExitOK, out, errOut)
 		}
 	})
+}
+
+// TestPrintProposals checks the plain propose output (spec 6.4): each
+// feature's line, its candidates as "job TARGET" or the route id, its
+// toggles as "toggle NAME", and the next-step line; nothing for no features.
+func TestPrintProposals(t *testing.T) {
+	var buf bytes.Buffer
+	printProposals(&buf, []scan.Feature{{
+		Key:         "admin",
+		Description: "d",
+		Candidates:  []string{"job:web.tick", "route:GET /admin/x"},
+		Toggles:     []string{"env:FEATURE_ADMIN"},
+	}})
+	want := "admin  d\n  job web.tick\n  GET /admin/x\n  toggle FEATURE_ADMIN\nnext: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one\n"
+	if buf.String() != want {
+		t.Errorf("printProposals = %q, want %q", buf.String(), want)
+	}
+
+	buf.Reset()
+	printProposals(&buf, nil)
+	if buf.Len() != 0 {
+		t.Errorf("printProposals with no features = %q, want nothing", buf.String())
+	}
 }
