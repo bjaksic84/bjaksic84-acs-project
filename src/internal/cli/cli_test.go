@@ -236,14 +236,21 @@ func TestProposeWithoutModelConfigured(t *testing.T) {
 		}
 	})
 
-	t.Run("plain propose with a model configured", func(t *testing.T) {
+	t.Run("plain propose with a base URL but no model", func(t *testing.T) {
 		t.Setenv("FLAGWIRE_LLM_BASE_URL", "http://127.0.0.1:1234/v1")
 		code, out, errOut := capture(t, []string{"propose", "--dir", mod})
 		if code != ExitFail {
-			t.Fatalf("propose: exit code = %d, want %d (stdout %q)", code, ExitFail, out)
+			t.Fatalf("propose: exit code = %d, want %d (stdout %q, stderr %q)", code, ExitFail, out, errOut)
 		}
-		if !strings.Contains(errOut, "use --no-llm") {
-			t.Errorf("stderr = %q, want it to point at --no-llm", errOut)
+		if !strings.Contains(errOut, "no model name; set model in [llm] or FLAGWIRE_LLM_MODEL") {
+			t.Errorf("stderr = %q, want the no-model-name message", errOut)
+		}
+		code, out, errOut = capture(t, []string{"propose", "--no-llm", "--dir", mod})
+		if code != ExitOK {
+			t.Fatalf("propose --no-llm: exit code = %d, want %d (stdout %q, stderr %q)", code, ExitOK, out, errOut)
+		}
+		if !strings.Contains(out, "admin  Routes under /admin (1 route)") {
+			t.Errorf("stdout = %q, want the heuristic line", out)
 		}
 	})
 }

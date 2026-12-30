@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/config"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/load"
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
@@ -146,85 +145,6 @@ func writeScanJSON(dir string, data []byte) error {
 		return nil
 	}
 	p := filepath.Join(dirPath, "scan.json")
-	if err := os.WriteFile(p, data, 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", p, err)
-	}
-	return nil
-}
-
-// runPropose groups the module's findings into proposed features (spec 6.4).
-// Without a model configured (spec 5.1), or with --no-llm, it uses the
-// built-in heuristics; the model-backed path is not available in this build.
-// The proposals are always written to .flagwire/proposals.json, creating the
-// directory when it is missing.
-func runPropose(fs *flag.FlagSet, args []string) int {
-	dir := fs.Lookup("dir").Value.String()
-	jsonOut := fs.Lookup("json").Value.String() == "true"
-	noLLM := fs.Lookup("no-llm").Value.String() == "true"
-
-	if !noLLM {
-		configured, err := modelConfigured(dir)
-		if err != nil {
-			return failf(ExitFail, "%v", err)
-		}
-		if configured {
-			return failf(ExitFail, "model-backed propose is not available in this build; use --no-llm")
-		}
-	}
-
-	mod, err := load.Load(dir)
-	if err != nil {
-		return failf(ExitFail, "%v", err)
-	}
-	if mod.IllTyped > 0 {
-		fmt.Fprintf(os.Stderr, "flagwire: warning: %d packages did not type-check; some findings may be missing\n", mod.IllTyped)
-	}
-	doc, err := scan.BuildDoc(dir, mod)
-	if err != nil {
-		return failf(ExitFail, "%v", err)
-	}
-
-	feats := scan.ProposeHeuristic(doc)
-	data, err := json.MarshalIndent(feats, "", "  ")
-	if err != nil {
-		return failf(ExitFail, "encode proposals: %v", err)
-	}
-	data = append(data, '\n')
-	if err := writeProposalsJSON(dir, data); err != nil {
-		return failf(ExitFail, "%v", err)
-	}
-
-	if jsonOut {
-		os.Stdout.Write(data)
-	} else {
-		for _, f := range feats.Features {
-			fmt.Printf("%s  %s\n", f.Key, f.Description)
-		}
-	}
-	return ExitOK
-}
-
-// modelConfigured reports whether a model is configured (spec 5.1): an
-// [llm] table in flagwire.toml, or the FLAGWIRE_LLM_BASE_URL environment
-// variable, which overrides the file. It returns the Load error for a bad
-// flagwire.toml (spec 5.1), which the caller prints as is.
-func modelConfigured(dir string) (bool, error) {
-	cfg, err := config.Load(dir)
-	if err != nil {
-		return false, err
-	}
-	return cfg.ModelConfigured(), nil
-}
-
-// writeProposalsJSON writes .flagwire/proposals.json with the exact bytes
-// printed as JSON, creating the .flagwire directory when it is missing
-// (spec 6.4).
-func writeProposalsJSON(dir string, data []byte) error {
-	dirPath := filepath.Join(dir, ".flagwire")
-	if err := os.MkdirAll(dirPath, 0o755); err != nil {
-		return fmt.Errorf("create %s: %w", dirPath, err)
-	}
-	p := filepath.Join(dirPath, "proposals.json")
 	if err := os.WriteFile(p, data, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", p, err)
 	}
