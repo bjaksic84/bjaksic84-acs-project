@@ -199,6 +199,44 @@ func TestAsk(t *testing.T) {
 	})
 }
 
+// TestAskJobs: the sent document leaves the anonymous jobs out (spec 7.3),
+// so a reply that names one comes back unknown; Ask leaves doc untouched.
+func TestAskJobs(t *testing.T) {
+	doc := testDoc()
+	doc.Candidates = append(doc.Candidates,
+		scan.Candidate{ID: "job:main.tick", Kind: "job", Target: "main.tick", Anonymous: false},
+		scan.Candidate{ID: "job:main.main.func1", Kind: "job", Target: "main.main.func1", Anonymous: true},
+	)
+	bad := `{"features":[{"key":"a","candidates":["job:main.tick","job:main.main.func1"]}]}`
+	s, bodies := listServer(t, []string{bad, validAnswer})
+	got, ok, err := Ask(s.URL, "fake-model", "the-key", doc)
+	if err != nil || !ok {
+		t.Fatalf("ok=%v err=%v, want ok with no error", ok, err)
+	}
+	if !reflect.DeepEqual(got, wantFeatures) {
+		t.Errorf("features = %+v, want %+v", got, wantFeatures)
+	}
+	if len(*bodies) != 2 {
+		t.Fatalf("saw %d requests, want 2", len(*bodies))
+	}
+	if !strings.Contains((*bodies)[0], "job:main.tick") {
+		t.Errorf("first body does not contain %q", "job:main.tick")
+	}
+	if strings.Contains((*bodies)[0], "job:main.main.func1") {
+		t.Errorf("first body contains the anonymous job %q", "job:main.main.func1")
+	}
+	roles, lastUser := secondRolesAndUser(t, (*bodies)[1])
+	if !reflect.DeepEqual(roles, []string{"system", "user", "assistant", "user"}) {
+		t.Errorf("second roles = %v, want [system user assistant user]", roles)
+	}
+	if !strings.Contains(lastUser, `unknown candidate "job:main.main.func1"`) {
+		t.Errorf("second user message does not list the problem: %q", lastUser)
+	}
+	if len(doc.Candidates) != 4 {
+		t.Errorf("doc.Candidates has %d entries, want 4", len(doc.Candidates))
+	}
+}
+
 // TestAskRequest: what Ask sends (spec 7.3): the prompt, the answer's schema,
 // the model's name, and on a retry the reply as it came and every problem.
 func TestAskRequest(t *testing.T) {

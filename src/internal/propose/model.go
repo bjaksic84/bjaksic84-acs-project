@@ -28,10 +28,17 @@ var timeout = 5 * time.Minute
 // maxRequests is how many times Ask asks the model (spec 7.3).
 const maxRequests = 3
 
-// sentDoc builds the document the model sees (spec 7.3): the candidates and
-// only the boolean env toggles, with an empty flags list. It leaves doc
-// untouched, so the heuristic fallback still sees the full document.
+// sentDoc builds the document the model sees (spec 7.3): the candidates
+// without the anonymous jobs (spec 6.4, rule 2) and only the boolean env
+// toggles, with an empty flags list. It leaves doc untouched, so the
+// heuristic fallback still sees the full document.
 func sentDoc(doc scan.ScanDoc) scan.ScanDoc {
+	candidates := make([]scan.Candidate, 0, len(doc.Candidates))
+	for _, c := range doc.Candidates {
+		if c.Kind != "job" || !c.Anonymous {
+			candidates = append(candidates, c)
+		}
+	}
 	toggles := make([]scan.Toggle, 0, len(doc.Toggles))
 	for _, t := range doc.Toggles {
 		if t.Kind == "env" && t.Boolean {
@@ -42,7 +49,7 @@ func sentDoc(doc scan.ScanDoc) scan.ScanDoc {
 		Schema:     doc.Schema,
 		Module:     doc.Module,
 		Toggles:    toggles,
-		Candidates: doc.Candidates,
+		Candidates: candidates,
 		Flags:      []scan.FlagUse{},
 	}
 }
