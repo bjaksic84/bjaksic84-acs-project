@@ -1,20 +1,16 @@
 # Status
 
-Updated 2026-12-26 (S14 done; S13 is next).
+Updated 2026-12-30 (S13 done; S11a is next).
 
 ## Current slice
 
-**S13 propose with a model** (`docs/PLAN.md`): first one small defect with its own commit — `init`,
-`scan`, `propose`, `status`, `pr` and `version` accept an argument they don't take, where section 4
-says exit 2 (add `noArgs` to `command`) — then `propose` asks the configured model (5.1), checks its
-answer, asks again with the problems, falls back to the heuristic after three invalid answers, and
-fails clearly when the model can't be reached (spec 7.3, 6.4). Three new files and one that moves; the
-card names each unit test with its inputs. No network: a fake chat server (`fakellm`). After the session the owner runs UX test U10 with LM Studio and reviews the prompt the
-agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; score is 46 of 56.
+**S11a scan jobs** (`docs/PLAN.md`): `scan` reports `go` statements as job candidates (7.1) and the
+heuristic makes a feature of each named job (6.4 rules 2 and 5); no network. Three `scan-jobs`
+scripts. S13 propose with a model is done; score is 49 of 56.
 
 ## Score
 
-46 of 56 locked tests pass (tier 1: 31/31, tier 2: 15/25); 3 tier 3 drafts aren't counted.
+49 of 56 locked tests pass (tier 1: 31/31, tier 2: 18/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -305,13 +301,25 @@ agent writes in `internal/propose/prompts/propose.v1.md`. S14 auth is done; scor
   (JSON without a token, `logout` without a config directory). One unit test read the machine's
   keychain and one wrote to its config folder, so CI was red; the reviewing model fixed them all
   (INT-087, `c4ff286` and `0bcaff5`). Q39 is answered. Every checkpoint carries the slice's card from now on (INT-088).
+- 2026-12-30: S13 done (`docs/sessions/2026-12-30-S13-1.md`). First the D-072 defect with its own
+  commit: the six commands that take no arguments (`init`, `scan`, `propose`, `status`, `pr` and
+  `version`) refuse an extra argument with exit 2 (`85d6c81`). Then `flagwire propose` asks the
+  configured model: `Chat` for the chat completions API in `internal/llm/chat.go` (`55c0a63`);
+  `StripFence` and `Validate` with the seven exact problem lines in
+  `internal/propose/validate.go` (`c91c4bb`); the embedded prompt, the strict JSON schema and
+  `Ask` with at most three requests, a retry that resends the conversation, and a 5-minute
+  timeout per request in `internal/propose/model.go` (`6ce7f5a`); and `runPropose` moved to
+  `internal/cli/propose.go`, asking the model between scan and output — a partial `[llm]`
+  config fails before the scan with 7.3's two messages, an unreachable model fails with 7.3's
+  message and leaves `proposals.json` as it was, three invalid answers fall back to the
+  heuristic with its warning, and `--no-llm` sends nothing (`ba0c687`). All three `propose-llm`
+  tests and the three `propose` tier 1 tests pass; score is 49 of 56 (tier 2: 18/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S13 propose with a model, S11a and S11b jobs, S12
-routers. The "Sprint 2 schedule" is back on plan: S14 took Sat 26 Dec, so S13 Sun 27, S11a Mon 28,
-S11b Tue 29, S12 Wed 30, and Thu 31 is the first buffer day; each further day's slip takes one more
-of the four.
+The rest of tier 2, in `docs/PLAN.md`'s order: S11a and S11b jobs, S12 routers. The "Sprint 2
+schedule" has slipped: S14 took Sat 26 Dec and S13 Wed 30 Dec, so S11a, S11b and S12 now start on
+Thu 31 Dec, taking the first of the four buffer days; each further day's slip takes one more.
 
 ## Blocked
 
