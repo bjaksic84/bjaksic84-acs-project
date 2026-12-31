@@ -241,14 +241,14 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		descs[key] = scan.Describe(paths, jobTargets, nil)
 	}
 	if err := applyManifest(dir, b, m, true, descs); err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Step 3 (spec 6.5): regenerate the flags package from the manifest.
 	// Its line prints after the `gated` lines (spec 6.5 Output).
 	genLine, genPaths, err := applyGen(dir, b, m)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Step 4 (spec 6.5): gate every candidate site of every key. A
@@ -264,20 +264,20 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	}
 	flagsDir, err := flagsPackageDir(dir)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 	flagsPath := path.Join(mod.Path, filepath.ToSlash(flagsDir))
 	names := importNames(mod)
 	report, err := applyGate(dir, b, mod, doc, keys, candIDs, flagsPath, names)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Step 5 (spec 6.5): flags.Setup() first in every main that reaches a
 	// gated site, or the note when none does.
 	setupLines, bootstrapPaths, err := applyBootstrap(dir, b, mod, report.gatedPkgs, flagsPath, names)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Idempotence (spec 6.5): when the steps changed nothing, print the
@@ -289,7 +289,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 		if opts.json {
 			data, err := buildApplyJSON(doc, keys, candIDs, genPaths, bootstrapPaths, false, "", "")
 			if err != nil {
-				return failf(ExitFail, "%v", err)
+				return rollback(dir, b, nil, ExitFail, err)
 			}
 			fmt.Fprintln(os.Stderr, msg)
 			fmt.Println(string(data))
@@ -329,7 +329,7 @@ func runApply(fs *flag.FlagSet, args []string, opts *applyOptions) int {
 	// changed list (step 8 stages them) and in S8's rollback list.
 	for _, name := range []string{"go.mod", "go.sum"} {
 		if err := b.record(filepath.Join(dir, name)); err != nil {
-			return failf(ExitFail, "%v", err)
+			return rollback(dir, b, nil, ExitFail, err)
 		}
 	}
 

@@ -242,11 +242,11 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 		descs[keptKeys[i]] = "Adopted from " + name
 	}
 	if err := applyManifest(dir, b, m, false, descs); err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 	genLine, _, err := applyGen(dir, b, m)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Second pass: rewrite the kept names' reads from the original bytes.
@@ -254,7 +254,7 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 	for _, rel := range files {
 		lf, ok := moduleFile(mod, rel)
 		if !ok {
-			return failf(ExitFail, "toggle read in %s is not a module file", rel)
+			return rollback(dir, b, nil, ExitFail, fmt.Errorf("toggle read in %s is not a module file", rel))
 		}
 		keptReads := []rewrite.AdoptRead{}
 		for _, r := range perFile[rel] {
@@ -269,22 +269,22 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 		pathName := filepath.Join(dir, rel)
 		src, err := os.ReadFile(pathName)
 		if err != nil {
-			return failf(ExitFail, "read %s: %v", rel, err)
+			return rollback(dir, b, nil, ExitFail, fmt.Errorf("read %s: %w", rel, err))
 		}
 		edited, _, err := rewrite.AdoptFile(src, keptReads, flagsPath, pkgOf(mod, lf.PkgPath, imports))
 		if err != nil {
-			return failf(ExitFail, "adopt %s: %v", rel, err)
+			return rollback(dir, b, nil, ExitFail, fmt.Errorf("adopt %s: %w", rel, err))
 		}
 		if !bytes.Equal(src, edited) {
 			if err := b.record(pathName); err != nil {
-				return failf(ExitFail, "%v", err)
+				return rollback(dir, b, nil, ExitFail, err)
 			}
 			mode := b.modes[pathName]
 			if mode == 0 {
 				mode = 0o644
 			}
 			if err := os.WriteFile(pathName, edited, mode); err != nil {
-				return failf(ExitFail, "write %s: %v", rel, err)
+				return rollback(dir, b, nil, ExitFail, fmt.Errorf("write %s: %w", rel, err))
 			}
 		}
 	}
@@ -292,7 +292,7 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 	// flags.Setup() in every main that reaches an adopted site, as in apply.
 	setupLines, _, err := applyBootstrap(dir, b, mod, gatedPkgs, flagsPath, imports)
 	if err != nil {
-		return failf(ExitFail, "%v", err)
+		return rollback(dir, b, nil, ExitFail, err)
 	}
 
 	// Idempotence (as in apply): when nothing changed, stop without steps 6-8.
@@ -318,7 +318,7 @@ func runAdopt(fs *flag.FlagSet, args []string, opts *adoptOptions) int {
 	// Record go.mod and go.sum before step 6 changes them (as in apply).
 	for _, name := range []string{"go.mod", "go.sum"} {
 		if err := b.record(filepath.Join(dir, name)); err != nil {
-			return failf(ExitFail, "%v", err)
+			return rollback(dir, b, nil, ExitFail, err)
 		}
 	}
 
