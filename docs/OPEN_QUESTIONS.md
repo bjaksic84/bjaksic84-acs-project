@@ -5,7 +5,12 @@ to "Answered" with the date and where the answer is recorded.
 
 ## Open
 
-None.
+**Q40. What does Ctrl-C do while `apply`, `adopt` or `provider add` runs?** (2026-12-31, the reviewing model,
+from S11b's check; for the owner; it blocks nothing) Today the process ends where it is: interrupted during
+`go test ./...`, `apply` leaves the gated files, `go.mod` and the flags package in the working tree, with no
+commit and no message, and the next `apply` refuses the dirty tree. `flagwire apply admin | head -4` does the
+same when `head` closes the pipe. The spec doesn't say. Lean: roll back as in 6.6, print
+`flagwire: interrupted` and exit 1; about 15 lines and one test, as a small defect on S12's card.
 
 ## Answered
 

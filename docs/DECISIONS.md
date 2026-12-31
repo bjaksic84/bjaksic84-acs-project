@@ -2304,3 +2304,6 @@ first, so one function from plain lines to the terminal's is enough, a table tes
 terminal it isn't called. 18 commands on each of two fixtures give the same bytes in a pipe as before, the
 suite gives the same score, no existing test changes, and 19 of 20 mutants die in the card's tests (the last
 has its line in the card now). `NO_COLOR` set to nothing doesn't count, as its convention has it.
+
+**Open:** Ctrl-C during `apply` leaves the gated files behind, uncommitted, and the spec doesn't say what it
+should do (Q40). It is older than this slice.
