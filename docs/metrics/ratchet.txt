@@ -3,6 +3,8 @@
 adopt/advanced-context-and-unsupported
 adopt/basic-comparison
 adopt/standard-parsebool
+apply-jobs/advanced-background-context
+apply-jobs/basic-cleanup
 apply-verify/advanced-no-verify
 apply-verify/basic-failing-command
 apply-verify/standard-failing-test
