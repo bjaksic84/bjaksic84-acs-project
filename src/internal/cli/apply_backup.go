@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -59,13 +60,17 @@ func (b *backup) recordDir(path string) error {
 }
 
 // restore puts every backed-up file back with its original contents and mode
-// and deletes every created file and directory (spec 6.6). A created path
+// and deletes every created file and directory (spec 6.6). A file that is as
+// it was, since the write to it failed, isn't written, and a created path
 // already removed with its parent directory is skipped. A path it can't put
 // back doesn't stop it: it restores everything else and returns every
 // failure.
 func (b *backup) restore() error {
 	var errs []error
 	for path, data := range b.originals {
+		if now, err := os.ReadFile(path); err == nil && bytes.Equal(now, data) {
+			continue
+		}
 		if err := os.WriteFile(path, data, b.modes[path]); err != nil {
 			errs = append(errs, fmt.Errorf("restore %s: %w", path, err))
 		}

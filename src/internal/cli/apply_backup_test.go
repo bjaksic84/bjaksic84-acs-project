@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFirstMissingDir(t *testing.T) {
@@ -147,4 +148,31 @@ func TestRollback(t *testing.T) {
 			t.Fatal("made.go left behind: one failed restore stopped the deletes")
 		}
 	})
+}
+
+// TestRestoreUnchanged: a recorded file whose write failed is as it was, so
+// restore leaves it alone instead of failing on it the same way again.
+func TestRestoreUnchanged(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	if err := os.WriteFile(path, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	b := newBackup()
+	if err := b.record(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.restore(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Equal(old) {
+		t.Fatalf("restore wrote a file that hadn't changed (modified %s)", info.ModTime())
+	}
 }
