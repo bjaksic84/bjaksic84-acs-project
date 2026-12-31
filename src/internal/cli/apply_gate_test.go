@@ -228,6 +228,47 @@ added flags.Setup() to cmd/shop/main.go
 	checkManifest(t, dir, `{"flags": {"catalog": {"flagType": "boolean", "defaultValue": true, "description": "Routes under /products (2 routes)"}}}`)
 }
 
+// TestApplyJobs is apply-jobs up to step 5, offline: the proposal form
+// groups a route and two jobs under one key and apply counts both kinds in
+// the gated line (spec 6.5 Output, 7.1); the --key form gates one job under a
+// new key whose description is the 6.4 rule 5 jobs part.
+func TestApplyJobs(t *testing.T) {
+	mainSrc := "package main\n\nimport \"net/http\"\n\nfunc admin() {}\n\nfunc h(w http.ResponseWriter, r *http.Request) {}\n\nfunc main() {\n\tgo admin()\n\tgo admin()\n\thttp.HandleFunc(\"GET /admin/x\", h)\n}\n"
+
+	// The proposal form: init and propose --no-llm put the route and the two
+	// jobs under the key admin (the route's first segment, and each job's
+	// target's last dot part, both slug to admin), so apply admin gates all
+	// three and prints one route and two jobs.
+	dir := writeModule(t, map[string]string{"main.go": mainSrc})
+	for _, args := range [][]string{{"init"}, {"propose", "--no-llm"}} {
+		code, out, errOut := capture(t, append([]string{args[0], "--dir", dir}, args[1:]...))
+		if code != ExitOK {
+			t.Fatalf("%s: code = %d, stdout %q, stderr %q", args[0], code, out, errOut)
+		}
+	}
+	runToStep5(t, dir, []string{"--no-commit", "admin"}, `gated admin: 1 route, 2 jobs
+  main.go:10  main.admin
+  main.go:11  main.admin
+  main.go:12  GET /admin/x
+generated flags (flags.go, setup.go)
+added flags.Setup() to main.go
+`)
+
+	// The --key form on a fresh copy: init only, then one job under a new
+	// key, whose manifest description is the 6.4 rule 5 jobs part.
+	dir2 := writeModule(t, map[string]string{"main.go": mainSrc})
+	code, out, errOut := capture(t, []string{"init", "--dir", dir2})
+	if code != ExitOK {
+		t.Fatalf("init: code = %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	runToStep5(t, dir2, []string{"--no-commit", "--key", "work", "--candidate", "job:main.admin"}, `gated work: 1 job
+  main.go:10  main.admin
+generated flags (flags.go, setup.go)
+added flags.Setup() to main.go
+`)
+	checkManifest(t, dir2, `{"flags": {"work": {"flagType": "boolean", "defaultValue": true, "description": "Background job main.admin"}}}`)
+}
+
 // TestApplyKeepsOtherFlags: a flag apply didn't create stays in flags.json
 // as it was, whatever its flagType and fields (5.2, PLAN S7d note 3).
 func TestApplyKeepsOtherFlags(t *testing.T) {

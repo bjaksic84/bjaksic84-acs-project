@@ -103,16 +103,41 @@ func applyGate(dir string, b *backup, mod *load.Module, doc *scan.ScanDoc, keys 
 			}
 			return sites[a].C.Line < sites[b].C.Line
 		})
-		unit := "routes"
-		if len(sites) == 1 {
-			unit = "route"
-		}
-		report.lines = append(report.lines, fmt.Sprintf("gated %s: %d %s", key, len(sites), unit))
+		routes, jobs := 0, 0
 		for _, s := range sites {
-			report.lines = append(report.lines, fmt.Sprintf("  %s:%d  %s", s.C.File, s.C.Line, s.C.Pattern))
+			if s.C.Kind == "job" {
+				jobs++
+			} else {
+				routes++
+			}
+		}
+		var head string
+		switch {
+		case routes > 0 && jobs > 0:
+			head = fmt.Sprintf("%d route%s, %d job%s", routes, plural(routes), jobs, plural(jobs))
+		case routes > 0:
+			head = fmt.Sprintf("%d route%s", routes, plural(routes))
+		default:
+			head = fmt.Sprintf("%d job%s", jobs, plural(jobs))
+		}
+		report.lines = append(report.lines, "gated "+key+": "+head)
+		for _, s := range sites {
+			label := s.C.Pattern
+			if s.C.Kind == "job" {
+				label = s.C.Target
+			}
+			report.lines = append(report.lines, fmt.Sprintf("  %s:%d  %s", s.C.File, s.C.Line, label))
 		}
 	}
 	return report, nil
+}
+
+// plural is "" for one and "s" otherwise, for a count word in a gated line.
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 // moduleFile finds the loaded file at module-relative path rel.
