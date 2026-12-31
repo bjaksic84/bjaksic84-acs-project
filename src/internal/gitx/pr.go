@@ -25,18 +25,11 @@ func PRRepo(dir, remote string) (owner, name string, err error) {
 // CheckClean reports whether the working tree is clean outside .flagwire/,
 // untracked files included (spec 7.5).
 func CheckClean(dir string) error {
-	out, err := run(dir, "status", "--porcelain", "--untracked-files=normal")
+	dirty, err := dirtyTree(dir)
 	if err != nil {
-		return fmt.Errorf("check working tree: %w\n%s", err, tailLines(out, 30))
+		return err
 	}
-	for _, line := range strings.Split(out, "\n") {
-		if len(line) < 4 {
-			continue
-		}
-		p := line[3:]
-		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
-			continue
-		}
+	if dirty {
 		return fmt.Errorf("working tree has uncommitted changes; commit or stash them")
 	}
 	return nil

@@ -288,3 +288,33 @@ func TestCheckApplyPreconditions(t *testing.T) {
 		t.Fatalf("untracked file hidden by user config must still count: %v", err)
 	}
 }
+
+// TestCleanTreeWithWarning: a git warning on stderr must not make a clean
+// tree dirty, and a git failure is reported with its stderr (D-072).
+func TestCleanTreeWithWarning(t *testing.T) {
+	dir := newRepo(t)
+	loop := filepath.Join(t.TempDir(), "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(dir, "config", "core.excludesFile", loop); err != nil {
+		t.Fatalf("git config: %v\n%s", err, out)
+	}
+	if err := CheckApplyPreconditions(dir, false, false); err != nil {
+		t.Fatalf("clean tree with a git warning: %v", err)
+	}
+	if err := CheckClean(dir); err != nil {
+		t.Fatalf("CheckClean with a git warning: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "index"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range map[string]error{
+		"CheckApplyPreconditions": CheckApplyPreconditions(dir, false, false),
+		"CheckClean":              CheckClean(dir),
+	} {
+		if err == nil || !strings.Contains(err.Error(), "check working tree") || !strings.Contains(err.Error(), "index file") {
+			t.Fatalf("%s with a bad index: %v", name, err)
+		}
+	}
+}

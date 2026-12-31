@@ -24,6 +24,32 @@ func tailLines(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// dirtyTree reports whether the working tree has changes outside
+// .flagwire/, untracked files included. It reads git status's stdout
+// alone, so a warning of git's on stderr does not make a clean tree
+// dirty (D-072). When git fails, the error carries git's stderr.
+func dirtyTree(dir string) (bool, error) {
+	cmd := exec.Command("git", "status", "--porcelain", "--untracked-files=normal")
+	cmd.Dir = dir
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return false, fmt.Errorf("check working tree: %w\n%s", err, tailLines(stderr.String(), 30))
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if len(line) < 4 {
+			continue
+		}
+		p := line[3:]
+		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
+			continue
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 // CheckApplyPreconditions checks apply's git preconditions (spec 6.5).
 // Outside a git repository apply needs --no-commit, even with
 // --allow-dirty. Inside a repository, without --allow-dirty, the working
@@ -40,18 +66,11 @@ func CheckApplyPreconditions(dir string, allowDirty, noCommit bool) error {
 	if allowDirty {
 		return nil
 	}
-	out, err = run(dir, "status", "--porcelain", "--untracked-files=normal")
+	dirty, err := dirtyTree(dir)
 	if err != nil {
-		return fmt.Errorf("check working tree: %w\n%s", err, tailLines(out, 30))
+		return err
 	}
-	for _, line := range strings.Split(out, "\n") {
-		if len(line) < 4 {
-			continue
-		}
-		p := line[3:]
-		if p == ".flagwire" || strings.HasPrefix(p, ".flagwire/") {
-			continue
-		}
+	if dirty {
 		return fmt.Errorf("working tree has uncommitted changes; commit or stash them, or pass --allow-dirty")
 	}
 	return nil
