@@ -36,11 +36,20 @@ func GateFile(src []byte, sites []Site, flagsPath string, pkg Pkg) ([]byte, erro
 		return nil, fmt.Errorf("parse: %w", err)
 	}
 	name := flagImportName(f, flagsPath, pkg)
+	a := &adopter{src: src, f: f, fset: fset, pkg: pkg, flags: name}
 
 	var edits []Edit
 	for _, s := range sites {
 		c := s.C
 		constName := gen.ConstName(s.Key)
+		if c.Kind == "job" {
+			e, err := a.gateJob(c, constName)
+			if err != nil {
+				return nil, fmt.Errorf("gate job %s: %w", c.Target, err)
+			}
+			edits = append(edits, e...)
+			continue
+		}
 		if alreadyWrapped(src, c.HandlerOff, c.HandlerEnd, name, constName) {
 			continue
 		}
@@ -62,7 +71,17 @@ func GateFile(src []byte, sites []Site, flagsPath string, pkg Pkg) ([]byte, erro
 	if err != nil {
 		return nil, fmt.Errorf("apply gate edits: %w", err)
 	}
-	return addFlagsImport(edited, flagsPath, name)
+	out, err := addFlagsImport(edited, flagsPath, name)
+	if err != nil {
+		return nil, err
+	}
+	if a.needContext {
+		out, err = addImport(out, "context")
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // alreadyWrapped reports whether src[off:end] is already a call to

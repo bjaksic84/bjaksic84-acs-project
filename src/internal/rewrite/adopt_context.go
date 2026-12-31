@@ -15,22 +15,7 @@ import (
 // caller's type information decides when Pkg.Context has it; otherwise the
 // parameters of the functions around the read do, innermost first.
 func (a *adopter) context(r AdoptRead, rc readCall) string {
-	c, known := "", false
-	if a.pkg.Context != nil {
-		c, known = a.pkg.Context(r.Read.File, a.fset.Position(rc.call.Pos()).Offset)
-	}
-	if !known {
-		c = contextFromParams(rc.path, importedAs(a.f, "context"), importedAs(a.f, "net/http"))
-	}
-	if c != "" {
-		return c
-	}
-	name := importedAs(a.f, "context")
-	if name == "" {
-		name = "context"
-		a.needContext = true
-	}
-	return name + ".Background()"
+	return a.contextAt(r.Read.File, a.fset.Position(rc.call.Pos()).Offset, rc.path)
 }
 
 // contextFromParams chooses C from the parameters of the functions around a
