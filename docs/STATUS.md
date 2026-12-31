@@ -1,18 +1,18 @@
 # Status
 
-Updated 2026-12-30 (S11a done; S11b is next).
+Updated 2026-12-31 (S11b done; S20 is next).
 
 ## Current slice
 
-**S11b apply jobs** (`docs/PLAN.md`): `apply` gates a job by wrapping its `go` statement (6.5's
-table), with the context 6.5 chooses, and counts jobs in its output (7.1); both scripts need the
-network (`go get`). Two `apply-jobs` scripts. First, two small defects, a commit each:
-`dirtyTree` reading stdout alone (D-072), and an early failure between the manifest write and
-step 6 rolling back the changes (D-074). S11a scan jobs is done; score is 52 of 56.
+**S20 the terminal look** (`docs/PLAN.md`): on a terminal, flagwire's output has colour, titled
+parts, and steps that show what is past and what runs now (section 4); a pipe gets the same bytes
+as before. It has no acceptance tests of its own — the scripts read pipes with `NO_COLOR=1`, and
+every one that passes must still pass. Comes after S11b, before S12, for the demo (D-075).
+S11b apply jobs is done; score is 54 of 56.
 
 ## Score
 
-52 of 56 locked tests pass (tier 1: 31/31, tier 2: 21/25); 3 tier 3 drafts aren't counted.
+54 of 56 locked tests pass (tier 1: 31/31, tier 2: 23/25); 3 tier 3 drafts aren't counted.
 `make score` prints the table; `docs/metrics/score.csv` keeps the history.
 
 ## Done
@@ -341,11 +341,25 @@ step 6 rolling back the changes (D-074). S11a scan jobs is done; score is 52 of 
   file.) The reviewing model fixed three things (INT-096): `go err.Error()` crashed `scan`, several type
   arguments stayed in the target, and `#2` followed the import graph instead of the files' order, for routes
   since S3 (`5129581`, `50b1134`). S11b's card has code blocks for its tests' inputs (INT-097).
+- 2026-12-31: S11b done (`docs/sessions/2026-12-31-S11b-1.md`). First the two small defects of
+  older slices, a commit each (D-072, D-074): `gitx.dirtyTree` runs `git status --porcelain
+  --untracked-files=normal` and reads stdout alone, so git's warnings no longer make a clean tree
+  dirty, and the error on git failure is `check working tree: ` plus stderr (`99bd371`,
+  `TestCleanTreeWithWarning`); and a failure in `apply`'s or `adopt`'s steps 2 to 5 rolls back —
+  each `failf` from `applyManifest`'s to the `go.mod`/`go.sum` backup now calls `rollback`
+  (`fccceaf`, `TestEarlyFailureRollsBack`). Then `apply` gates a job: `gateJob` in
+  `internal/rewrite` wraps the `go` statement's two ends in `if flags.Enabled(C, flags.K, true)
+  {` and `}` (two insertions at the statement's offsets, gofmt indents the rest), the context
+  chosen by the shared `contextAt` — `ctx`, else `r.Context()`, else `context.Background()` —
+  and a statement already gated for the same key in the `if`'s own body is left alone
+  (`d43b3f3`, `TestGateJobCleanup`, `TestGateJobNested`, `TestGateJobAgain`); `applyGate` splits
+  its sites into routes and jobs and prints `gated <key>: 1 route, 2 jobs`, each job's row
+  showing its target (6.5 Output, 7.1) (`108e4f9`, `TestApplyJobs`). Both `apply-jobs` scripts and
+  the tier 1 apply/apply-verify/adopt scripts pass; score is 54 of 56 (tier 2: 23/25).
 
 ## Next
 
-The rest of tier 2, in `docs/PLAN.md`'s order: S11b apply jobs, S20 the terminal look, S12
-routers.
+The rest of tier 2, in `docs/PLAN.md`'s order: S20 the terminal look, S12 routers.
 
 ## Schedule (the reviewing model keeps this section)
 
