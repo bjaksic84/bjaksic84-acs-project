@@ -331,3 +331,21 @@ there as `wip(...)`, push, and send the chat (D-053).
   same test ran again on the same code: look for ", stalled" in its log, and at what the agent did next.
 - Glas can be cloned at a review when the owner's GitHub access includes it; then both `e2e-glas` scripts run
   with `glasgo.sh`, and `scan` and `propose` on Glas can be compared with the binary from before.
+
+## What S11b's review found (D-077)
+
+- Read each table test for what it compares with. A case whose input is changed first and then compared with
+  the unchanged text passes whatever the code does: `same bytes` has to mean the bytes that went in.
+- Compare each case's input with the card's words, not only its name: "a second statement in the `if`" was
+  there, in an `if` of another condition, so the rule it was for wasn't reached.
+- Run each rule's mutant before you trust a green table. A mutant that doesn't build says nothing: change it
+  until it does.
+- Probe idempotence with two keys on one site, in turn: one, two, one. The same key twice in a row isn't
+  enough.
+- To see an early failure, copy the module for a user without root's rights (`setpriv --reuid`) and take the
+  write bit from one file at a time: as root, every write works.
+- Compare two binaries over a whole run of commands on a fixture, stdout, stderr and exit codes, and look at
+  the number of lines too: two empty files are the same as well.
+- See terminal output through `script -qec '<command>' <file>`, and take the colours out for reading.
+- When a card changes how something is printed, look for the one place all of it goes through before you give
+  each print its own change.

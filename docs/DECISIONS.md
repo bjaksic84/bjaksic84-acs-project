@@ -2254,3 +2254,53 @@ Settled by the reviewing model in the spec (INT-098): in `propose`'s list a job 
 which is the id `apply --candidate` takes; a target has no type arguments; a file that doesn't type-check gives
 only anonymous jobs. Not carried, only noted: `go (h)(1)` has the target `(h)`, as `ExprString` prints it; a
 comment after a `go` statement on its line stands after the closing brace once the job is gated.
+
+## D-077 S11b: apply gates jobs; the terminal look gets its signs (2026-12-31)
+
+The check of S11b, from the export, the owner's chat copy, the harness log, the commits and probes of the
+binary. The whole suite gives 54 of 56 here too, and only S12's two are left. S11b ran 108 minutes to step 9,
+75 of them thinking, with 9 checkpoints, four budget cuts and no intervention; S11a took 96, 66, 8 and 5. It
+took the card's four steps in order, a commit each, and every unit test passed the first time its code ran.
+The card's names and numbers were right, and no existing test changed.
+
+**What the probes found.** Jobs are gated as 6.5 says, and the output counts them as 7.1 does. The
+reviewing model fixed two leftovers, as the owner asked (INT-100):
+
+- A site gated for `one` and then for `two` was gated for `one` again by a third `apply`, and so on: only the
+  outermost `Gate` of a route was looked at, since S7, and only the innermost `if` of a job, as the card
+  said. 6.5 leaves alone a site that is wrapped for the key already, so both look through the other keys' now.
+- When a file can't be written, the rollback failed on that same file and said `rollback failed`, though it
+  was as it had been and everything else was back. A file that hasn't changed isn't written again.
+
+**A test that couldn't fail.** `TestGateJobAgain` compared each changed text with the golden instead of with
+the text before the call. Three of its five cases passed without the rule they were for, and two of them
+didn't have the card's input either. Of 23 mutants of the session's code, seven survived its unit tests: those
+three rules, three smaller ones, and a manifest that can't be written, which only a probe can show. The code
+was right on all of them. The cases are the card's now, each compared with its own text, and four more were
+added.
+
+**Where the time went.** The first line of `src/` came after 11 minutes (30 in S11a), and nobody went over an
+input twice: code blocks in the card do that much. Step 3 took 43 of the 108 minutes, through four checkpoints; after
+each, the agent read the same three or four files again and drafted `gate_job.go` or its tests once more in
+its reasoning, for its Next step still said "read `gate.go`, `adopt_context.go`, `gate_test.go` first". And
+after step 9 was done and committed, a checkpoint came, and nine minutes went into whether the score row in
+`docs/metrics/score.csv` may be committed: `AGENTS.md` says "commit both", the session file and `STATUS.md`.
+
+**The one change for the next session** is in S20's card: "Done when" names the score row with the other
+two. The settings, `AGENTS.md` and the harness stay as they are. INT-099's rule had nothing to do: the
+harness logged no stretch that made nothing.
+
+**The terminal look, the owner's idea (INT-101).** He ran `propose` on the shop fixture, found the list
+"somewhat readable", and asked for signs like `:`, `-` and `->`, or icons, on top of S20's colour. Spec section 4
+has them: `●` and `:` for a feature or a flag, `├─` and `└─` for what it holds, `→` before a place or a next
+command, `-` between two facts, `✓` for what was done, `!` for what to look at. They are for a terminal only:
+the scripts, and people's own, read the plain lines. No emoji, for they are two columns wide and change with
+the font. One rule stands above a command's lines, with its name, instead of the parts `changes`, `checks` and
+`done`: the signs do that work.
+
+**S20's design was tried** in a scratch clone and thrown away. The card's first idea, a method of `style`
+at each print, would have put the look into every function that makes a line. Every command makes plain lines
+first, so one function from plain lines to the terminal's is enough, a table tests it whole, and off a
+terminal it isn't called. 18 commands on each of two fixtures give the same bytes in a pipe as before, the
+suite gives the same score, no existing test changes, and 19 of 20 mutants die in the card's tests (the last
+has its line in the card now). `NO_COLOR` set to nothing doesn't count, as its convention has it.

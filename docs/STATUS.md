@@ -4,11 +4,10 @@ Updated 2026-12-31 (S11b done; S20 is next).
 
 ## Current slice
 
-**S20 the terminal look** (`docs/PLAN.md`): on a terminal, flagwire's output has colour, titled
-parts, and steps that show what is past and what runs now (section 4); a pipe gets the same bytes
-as before. It has no acceptance tests of its own — the scripts read pipes with `NO_COLOR=1`, and
-every one that passes must still pass. Comes after S11b, before S12, for the demo (D-075).
-S11b apply jobs is done; score is 54 of 56.
+**S20 the terminal look** (`docs/PLAN.md`): on a terminal, flagwire's lines get colour and signs, and
+steps show what is past and what runs now (section 4); a pipe gets the same bytes as before. It has
+no acceptance tests of its own: the scripts read pipes, and every one that passes must still pass.
+Comes after S11b, before S12, for the demo (D-075, D-077). The owner looks at it on his terminal.
 
 ## Score
 
@@ -356,6 +355,11 @@ S11b apply jobs is done; score is 54 of 56.
   its sites into routes and jobs and prints `gated <key>: 1 route, 2 jobs`, each job's row
   showing its target (6.5 Output, 7.1) (`108e4f9`, `TestApplyJobs`). Both `apply-jobs` scripts and
   the tier 1 apply/apply-verify/adopt scripts pass; score is 54 of 56 (tier 2: 23/25).
+  The check (D-077): 108 minutes, step 9, no intervention, and it matches 6.5 and 7.1. The reviewing model
+  fixed two leftovers (INT-100): a route or a job gated for two keys was gated again when the first was applied
+  again, for routes since S7, and a rollback said `rollback failed` for a file that hadn't changed (`a57e8e3`,
+  `336da6d`). Three cases of `TestGateJobAgain` couldn't fail, and can now. S20's card has the owner's signs
+  (INT-101).
 
 ## Next
 
@@ -363,9 +367,9 @@ The rest of tier 2, in `docs/PLAN.md`'s order: S20 the terminal look, S12 router
 
 ## Schedule (the reviewing model keeps this section)
 
-S13 and S11a both took Wed 30 Dec, so a day is won back. S11b is next, that afternoon or Thu 31 Dec; then S20
-Fri 1 Jan and S12 Sat 2 Jan, which leaves Sun 3 Jan, when tier 2 ends, as the one buffer day (D-075). Tier 2
-is at 21 of 25, past the 20 that G2 needs: from here a slip cuts S12.
+S11b was done on Thu 31 Dec, before noon. S20 is next, that afternoon or Fri 1 Jan; then S12 Sat 2 Jan, which
+leaves Sun 3 Jan, when tier 2 ends, as the one buffer day (D-075). Tier 2 is at 23 of 25, past the 20 that G2
+needs: from here a slip cuts S12.
 
 ## Blocked
 

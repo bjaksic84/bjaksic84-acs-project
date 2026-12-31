@@ -71,11 +71,13 @@ other deployment platforms, a dashboard, a hosted service. They are the plan aft
   accepts it.
 - Output goes to stdout; errors and warnings go to stderr as `flagwire: <message>` and
   `flagwire: warning: <message>`. Output never contains colour codes when stdout is not a terminal,
-  or when `NO_COLOR` is set.
-- On a terminal, without `NO_COLOR`, the same lines are coloured, titled rules separate the parts of a
-  command's output, and stderr shows each step that takes time: `→ <step>` while it runs, then
-  `✓ <step> (<time>)`, or `✗ <step>` when it fails. A pipe or a file gets none of these, only the plain
-  lines this document gives.
+  or when `NO_COLOR` is set to anything but the empty string.
+- On a terminal, with `NO_COLOR` unset or empty and a `TERM` other than `dumb`, the same lines in the same
+  order get colour and signs: a titled rule above a command's lines, `●` and `:` for a feature or a flag and
+  what it is, `├─` and `└─` for what it holds, `→` before a place and before a next command, `-` between two
+  facts, `✓` for what was done, `!` for what to look at. stderr shows each step that takes time: `→ <step>`
+  while it runs, then in its place `✓ <step>`, with ` (<N>s)` from one second on, or `✗ <step>` when it
+  fails. A pipe or a file gets none of this, only the plain lines this document gives.
 - `--json` (where listed) prints one JSON document to stdout and nothing else there; the `note:`
   lines a command would print go to stderr instead.
 - flagwire never writes outside the module, except its credentials (section 7.4) and the temporary

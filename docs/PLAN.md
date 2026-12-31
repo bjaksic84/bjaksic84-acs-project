@@ -1192,36 +1192,135 @@ How a tier 2 card reads (S10-2's card showed the way, D-064):
 - **Done when** both `routers` scripts, the `scan-routes` scripts and `make check` pass.
 
 ### S20 the terminal look
-- **Goal:** on a terminal, flagwire's output has colour, titled parts, and steps that show what is past
-  and what runs now (section 4). A pipe gets the same bytes as before.
-- **Spec:** 4 (the terminal rule), 6.4, 6.5 and 6.7 (the plain lines, which stay).
-- **Tests:** none of its own: the scripts read pipes with `NO_COLOR=1`, and every one that passes must
-  still pass. Comes after S11b, before S12, for the demo (D-075).
+- **Goal:** on a terminal, flagwire's lines get colour and signs, and steps show what is past and what runs
+  now (section 4). A pipe gets the same bytes as before.
+- **Spec:** 4 (the terminal rule). The plain lines of 6.3.4, 6.4, 6.5, 6.7 and 6.8 stay.
+- **Tests:** none of its own: the scripts read pipes, and every one that passes must still pass. Comes after
+  S11b, before S12, for the demo (D-075).
 - **Needs:** nothing from the network. The owner looks at it on his terminal after the session.
+- **The idea:** the commands go on making their plain lines. One function, `look`, turns plain lines into
+  the terminal's, and only `printer` calls it, on a terminal.
 - **Order, each step committed with its tests:**
-  1. `internal/cli/style.go`: `type style bool`; `styleOf(f *os.File) style`, on when `f.Stat()` has
-     `os.ModeCharDevice`, `NO_COLOR` isn't in the environment and `TERM` isn't `dumb`; methods `key`
-     (bold cyan), `strong` (bold), `dim`, `good` (green), `bad` (red), `warn` (yellow), each `func(string)
-     string`; `section(w io.Writer, title string)`, which prints a blank line and `── <title> ───...`;
-     `step(text string) func(err error)`, which prints on stderr and returns what ends the line.
-     `failf` and `warnf` colour `flagwire:` red and `warning:` yellow on stderr.
-  2. Steps: in `runPropose` around `load.Load` and `propose.Ask`; in `applyStep6` and `applyStep7`
-     (`apply_verify.go`), so that `adopt` and `provider add` have them too.
-  3. Parts and colour: `propose` (`5 features`, keys, `toggle`, `job`, the last line), `scan`'s three
-     headings, `apply` and `adopt` (`changes`, `checks`, `done`), `status`.
-- **Size:** about 120 lines of code, 70 of them in `style.go`.
+  1. `internal/cli/style.go`, new, with nothing using it yet:
+     - `paint(code, text string) string`: `\x1b[<code>m`, the text, `\x1b[0m`; an empty text stays empty.
+     - `isTerminal(w io.Writer) bool`: `w` is an `*os.File` whose `Stat` mode has `os.ModeCharDevice`,
+       `NO_COLOR` is empty and `TERM` isn't `dumb`.
+     - `look(plain []string) []string`, by the rules below.
+     - `type printer struct { w io.Writer; on bool; title string }`, `newPrinter(w io.Writer, title string)
+       *printer` (`on` is `isTerminal(w)`), and `func (p *printer) lines(plain ...string)`: off, each line
+       as it is; on, `look` of them, and before the first line it ever prints an empty line and the rule:
+       `── <title> ` and `─` up to 40 columns, at least three.
+  2. The commands print through it: `printPlain` (`commands.go`, title `scan`), `printProposals`
+     (`propose`), `printStatus` (`status`) and the end of `runInit` (`init`) collect their lines and print
+     them in one `lines` call; those three keep their signatures. `runApply` (title `apply ` and the keys)
+     and `runAdopt` (`adopt`) make one printer, before the first line either can print (in `runAdopt`, a
+     `skipped` line), and use it for every plain line on stdout. The other commands stay as they are.
+  3. Steps: `startStep(w io.Writer, on bool, text string) func(error)` prints `→ <text>` without a newline
+     and returns the function that ends it; `step(text string) func(error)` is that for `os.Stderr`. Around
+     `load.Load` (`reading the module`) and `propose.Ask` (`asking <model>`) in `runPropose`, and in
+     `apply_verify.go` around each `go get <module>`, `go mod tidy` and each verify command, so that `adopt`
+     and `provider add` have them too. `failf` paints `flagwire:` red and `warnf` `warning:` yellow when
+     stderr is a terminal, and the three warnings printed with `fmt.Fprintf` (`commands.go`, `propose.go`,
+     `sync.go`) go through `warnf`.
+- **`look`, line by line:**
+  - A row starts with two spaces. It becomes two spaces, a dim `├─`, or `└─` when no row follows it, a space
+    and its parts, which two spaces separate in the plain line: ` → ` between two parts when one of them is a
+    place (`FILE:LINE`, or several with `, `), one space after a first part that is `env`, `flag`, `job` or
+    `route`, ` - ` otherwise. A first word `job` is magenta, `toggle`, `env` and `flag` yellow, `route` cyan.
+  - `next: A; B` becomes an empty line, `next:`, and `  → A` and `  → B`, the first three words bold.
+  - `KEY  FACT  FACT`, where `KEY` has no space, becomes `● KEY: FACT - FACT`, the key bold cyan
+    (`1;36`) and `default on` green.
+  - A first word `gated`, `adopted`, `generated`, `added`, `verified:`, `committed`, `initialised` or
+    `nothing` gets a green `✓` before the line, and the key after `gated` is bold cyan. `note:`, `skipped`,
+    `unused:` and `undeclared:` get a yellow `!`.
+  - Any other line (scan's three headings) is bold.
+- **Size:** about 240 lines of code, 175 of them in `style.go`, and 150 of tests. No unit test that exists
+  has to change.
 - **Traps:**
-  - Off means unchanged: every method returns its text as it is, `section` and `step` print nothing. The
-    plain lines keep their words and order on a terminal too: only codes, rules and steps are added.
-  - `--json` prints no `section`: stdout is the document alone. Steps are on stderr and may stay.
+  - A row's sign depends on the line after it: a line and all its rows go in one `lines` call. In `runApply`
+    that is `report.lines`, `genLine` and `setupLines` together.
+  - The key rule comes before the words: a feature can be called `gated`, and a verify command can have two
+    spaces in it. Both are in `TestLook`.
+  - `--json` prints no plain line, so no printer: stdout is the document alone. Steps are on stderr and stay.
   - stdout and stderr are asked apart: `flagwire propose > f` still shows the steps.
-  - A step's end rewrites its line (`\r`, then `\x1b[K`), so nothing else may print between the two: end
-    the step before a warning or an error is printed. Its time is shown from one second on.
-  - One code for two looks (`\x1b[1;36m`), not one inside the other: the first reset ends both.
-- **First:** `TestStyleOff`: with `style(false)`, every method, `section` and a step change nothing.
-- **Done when** `TestStyleOff`, `TestStyleOn` (`style(true)`: `key("a")` is `\x1b[1;36ma\x1b[0m`, an empty
-  text stays empty, `section` has the title), `TestStep` (into a buffer: `→ go vet`, then `✓` or `✗` in its
-  place), `TestStyleOfPipe` (an `os.Pipe` is off), every script that passes and `make check` pass.
+  - A step's end rewrites its line (`\r`, then `\x1b[K`), so nothing may print between the two: call it
+    right after the work, before the error is looked at.
+  - One code for two looks (`1;36`), not one inside the other: the first reset ends both.
+- **First:** `TestLook`.
+- **Done when** these pass, all in `internal/cli/style_test.go`:
+  - `TestLook`: `look` of these plain lines, colours taken out with the regexp `\x1b\[[0-9;]*m`:
+    ```
+    admin  Routes under /admin (2 routes)
+      GET /admin/orders
+      POST /admin/orders/{id}/refund
+    cleanup  Background job jobs.Worker.Cleanup
+      job jobs.Worker.Cleanup
+      toggle FEATURE_CLEANUP
+    next: flagwire apply KEY puts a feature's routes or jobs behind a flag; flagwire adopt NAME turns a toggle into one
+    gated admin: 1 route, 1 job
+      main.go:10  main.admin
+      main.go:12  GET /admin/x
+    generated flags (flags.go, setup.go)
+    note: no main package reaches a gated site
+    beta  default on  2 uses  flagd off
+    unused: a, b
+    Candidates (2)
+      job  main.admin  main.go:10
+      env  FEATURE_X  boolean  main.go:9
+    Flags in use (1)
+      flagwire:admin  boolean  a.go:3, b.go:4
+    gated  Routes under /gated (1 route)
+    verified: go  vet ./...
+    ```
+    is, whole:
+    ```
+    ● admin: Routes under /admin (2 routes)
+      ├─ GET /admin/orders
+      └─ POST /admin/orders/{id}/refund
+    ● cleanup: Background job jobs.Worker.Cleanup
+      ├─ job jobs.Worker.Cleanup
+      └─ toggle FEATURE_CLEANUP
+
+    next:
+      → flagwire apply KEY puts a feature's routes or jobs behind a flag
+      → flagwire adopt NAME turns a toggle into one
+    ✓ gated admin: 1 route, 1 job
+      ├─ main.go:10 → main.admin
+      └─ main.go:12 → GET /admin/x
+    ✓ generated flags (flags.go, setup.go)
+    ! note: no main package reaches a gated site
+    ● beta: default on - 2 uses - flagd off
+    ! unused: a, b
+    Candidates (2)
+      ├─ job main.admin → main.go:10
+      └─ env FEATURE_X - boolean → main.go:9
+    Flags in use (1)
+      └─ flagwire:admin - boolean → a.go:3, b.go:4
+    ● gated: Routes under /gated (1 route)
+    ✓ verified: go  vet ./...
+    ```
+    and with the colours it has each of these (`\x1b` is the escape character, as in a Go string):
+    ```
+    ● \x1b[1;36madmin\x1b[0m: Routes
+    \x1b[32m✓\x1b[0m gated \x1b[1;36madmin\x1b[0m: 1 route, 1 job
+    \x1b[35mjob\x1b[0m jobs.Worker.Cleanup
+    \x1b[33mtoggle\x1b[0m FEATURE_CLEANUP
+    \x1b[33m!\x1b[0m unused: a, b
+    → \x1b[1mflagwire apply KEY\x1b[0m puts
+    \x1b[32mdefault on\x1b[0m - 2 uses
+    \x1b[1mCandidates (2)\x1b[0m
+    ```
+    `paint("1", "")` is empty.
+  - `TestPrinter`, into a `bytes.Buffer`: from `newPrinter`, two lines come out as they are. With `on: true`
+    and the title `apply admin`, two `lines` calls give one rule, `── apply admin ` and 25 `─`, above the
+    first; a title of 60 letters is followed by a space and three `─`.
+  - `TestIsTerminal`: a pipe (`os.Pipe`) and a `bytes.Buffer` aren't one. `os.DevNull`, opened for writing, is
+    a character device: true with `NO_COLOR` empty and `TERM` `xterm`, false with `NO_COLOR` `1`, false with
+    `TERM` `dumb` (`t.Setenv`).
+  - `TestStep`: `startStep` into a buffer with `go vet ./...`, ended with nil, is `→ go vet ./...`, `\r\x1b[K`,
+    `✓ go vet ./...` and a newline, without a time; with an error, `✗` for `✓`; with `on` false, nothing.
+  - every script that passes, and `make check`. The last commit has the row that `make score` adds to
+    `docs/metrics/score.csv`, with the session file and `docs/STATUS.md`.
 
 S13's prompt (`internal/propose/prompts/propose.v1.md`) is written by the agent and reviewed by the
 owner; the tests check the request and the validation, not the prompt's wording.
