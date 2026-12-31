@@ -2,12 +2,11 @@ package rewrite
 
 import (
 	"errors"
+	"go/parser"
+	"go/token"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"go/parser"
-	"go/token"
 
 	"github.com/bjaksic84/bjaksic84-acs-project/src/internal/scan"
 )
@@ -107,51 +106,52 @@ func TestGateJobNested(t *testing.T) {
 // worker-cleanup golden, with candidates built by hand (a gated file
 // can't be scanned in a unit test: the flags package is not there, the
 // file would not type-check, and named jobs need types). The same key
-// leaves the bytes alone (spec 6.5, Idempotence); anything else re-gates.
+// leaves the bytes alone, also under another key's gate (spec 6.5,
+// Idempotence); anything else re-gates.
 func TestGateJobAgain(t *testing.T) {
 	base := string(mustRead(t, filepath.Join(repoRoot, "tests", "golden",
 		"worker-cleanup", "cmd", "worker", "main.go")))
-	baseN, err := normalizeGo([]byte(base))
-	if err != nil {
-		t.Fatalf("normalize base: %v", err)
-	}
-
-	const gatedIf = "if flags.Enabled(ctx, flags.Cleanup, true) {\n\t\tgo w.Cleanup(ctx)\n\t}"
-	second := strings.Replace(base, gatedIf,
-		"if ctx.Err() == nil {\n\t\tgo w.Cleanup(ctx)\n\t\tlog.Print(\"x\")\n\t}", 1)
-	els := strings.Replace(base, gatedIf,
-		"if ctx.Err() == nil {\n\t\tlog.Print(\"x\")\n\t} else {\n\t\tgo w.Cleanup(ctx)\n\t}", 1)
-	falsy := strings.Replace(base, "flags.Cleanup, true)", "flags.Cleanup, false)", 1)
-
+	const (
+		job  = "\t\tgo w.Cleanup(ctx)\n"
+		cond = "if flags.Enabled(ctx, flags.Cleanup, true) {\n"
+		stop = "\t\tstop()\n"
+	)
 	tests := []struct {
 		name      string
-		text      string
+		old, new  string // the golden's text, changed
 		constName string
 		same      bool
 	}{
-		{"same key", base, "Cleanup", true},
-		{"other key", base, "Other", false},
-		{"second statement", second, "Cleanup", false},
-		{"else", els, "Cleanup", false},
-		{"false", falsy, "Cleanup", false},
+		{"same key", "", "", "Cleanup", true},
+		{"other key", "", "", "Other", false},
+		{"other key inside", job, "if flags.Enabled(ctx, flags.Other, true) {\n" + job + "}\n", "Cleanup", true},
+		{"other key outside", cond + job + "\t}", "if flags.Enabled(ctx, flags.Other, true) {\n" + cond + job + "}\n}", "Other", true},
+		{"other condition inside", job, "if ctx.Err() == nil {\n" + job + "}\n", "Cleanup", false},
+		{"second statement", job, job + stop, "Cleanup", false},
+		{"else", job, stop + "\t} else {\n" + job, "Cleanup", false},
+		{"false", "flags.Cleanup, true)", "flags.Cleanup, false)", "Cleanup", false},
+		{"other function", "flags.Enabled(", "flags.Other(", "Cleanup", false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := gateAgain(tc.text, tc.constName)
+			if !strings.Contains(base, tc.old) {
+				t.Fatalf("the golden has no %q", tc.old)
+			}
+			src := strings.Replace(base, tc.old, tc.new, 1)
+			got, err := gateAgain(src, tc.constName)
 			if err != nil {
 				t.Fatalf("gateAgain: %v", err)
 			}
-			g, err := normalizeGo(got)
-			if err != nil {
-				t.Fatalf("normalize: %v", err)
-			}
-			if tc.same && g != baseN {
-				t.Errorf("same key must leave the bytes alone:\n%s", diffStrings(baseN, g))
-			}
-			if !tc.same && g == baseN {
-				t.Errorf("expected a change, got the same bytes:\n%s", g)
+			if same := string(got) == src; same != tc.same {
+				t.Errorf("same bytes: %v, want %v:\n%s", same, tc.same, got)
 			}
 		})
+	}
+	// A candidate where no go statement starts is an error, not a guess.
+	_, err := GateFile([]byte(base), []Site{{C: scan.Candidate{Kind: "job"}, Key: "cleanup"}},
+		"example.com/worker/internal/flags", Pkg{})
+	if err == nil || !strings.Contains(err.Error(), "no go statement") {
+		t.Errorf("a job at offset 0: %v", err)
 	}
 }
 

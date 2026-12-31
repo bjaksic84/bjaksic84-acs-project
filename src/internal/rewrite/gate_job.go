@@ -10,15 +10,14 @@ import (
 
 // gateJob returns the edits that wrap the go statement of job c in
 // if flags.Enabled(C, flags.K, true) { ... }, with C the context 6.5
-// picks at that statement's position (contextAt). When the statement is
-// already the only one in the body of an if with that key's condition, it
-// returns no edits (spec 6.5, Idempotence).
+// picks at that statement's position (contextAt). A job gated already for
+// that key gets no edits (spec 6.5, Idempotence).
 func (a *adopter) gateJob(c scan.Candidate, constName string) ([]Edit, error) {
 	stmt, path, err := goStatementAt(a.f, a.fset, c.HandlerOff)
 	if err != nil {
 		return nil, err
 	}
-	if a.gatedFor(stmt, path, constName) {
+	if a.gatedFor(path, constName) {
 		return nil, nil
 	}
 	off := a.fset.Position(stmt.Pos()).Offset
@@ -55,37 +54,50 @@ func goStatementAt(f *ast.File, fset *token.FileSet, off int) (*ast.GoStmt, []as
 	return stmt, path, nil
 }
 
-// gatedFor reports whether stmt is the only statement in the body, not the
-// else, of an if whose condition is flags.Enabled(_, flags.<constName>,
-// true) for the same key: the job is gated already (spec 6.5, Idempotence).
-func (a *adopter) gatedFor(stmt *ast.GoStmt, path []ast.Node, constName string) bool {
-	if len(path) < 2 {
-		return false
+// gatedFor reports whether the go statement below path is gated already for
+// constName's key (spec 6.5, Idempotence): it is the only statement in the
+// body, not the else, of an if on that key's flag. An if on another key's
+// flag may be in between, when the job was gated for that key later.
+func (a *adopter) gatedFor(path []ast.Node, constName string) bool {
+	for i := len(path) - 1; i > 0; i -= 2 {
+		block, ok := path[i].(*ast.BlockStmt)
+		if !ok || len(block.List) != 1 {
+			return false
+		}
+		ifs, ok := path[i-1].(*ast.IfStmt)
+		if !ok || ifs.Body != block {
+			return false
+		}
+		switch a.gateConst(ifs.Cond) {
+		case constName:
+			return true
+		case "":
+			return false
+		}
 	}
-	block, ok := path[len(path)-1].(*ast.BlockStmt)
-	if !ok || len(block.List) != 1 || block.List[0] != stmt {
-		return false
-	}
-	ifs, ok := path[len(path)-2].(*ast.IfStmt)
-	if !ok || ifs.Body != block {
-		return false
-	}
-	return a.gatedCond(ifs.Cond, constName)
+	return false
 }
 
-// gatedCond reports whether cond is flags.Enabled(_, flags.<constName>,
-// true), with the file's name for the flags import. The first argument is
+// gateConst returns K when cond is flags.Enabled(_, flags.K, true), with the
+// file's name for the flags import, and "" otherwise. The first argument is
 // anything: the context the site had when the job was gated.
-func (a *adopter) gatedCond(cond ast.Expr, constName string) bool {
+func (a *adopter) gateConst(cond ast.Expr) string {
 	ce, ok := cond.(*ast.CallExpr)
 	if !ok || len(ce.Args) != 3 || !a.isFlagsSel(ce.Fun, "Enabled") {
-		return false
+		return ""
 	}
-	id, ok := ce.Args[2].(*ast.Ident)
-	return ok && id.Name == "true" && a.isFlagsSel(ce.Args[1], constName)
+	def, ok := ce.Args[2].(*ast.Ident)
+	if !ok || def.Name != "true" {
+		return ""
+	}
+	flag, ok := ce.Args[1].(*ast.SelectorExpr)
+	if !ok || !a.isFlagsSel(flag, flag.Sel.Name) {
+		return ""
+	}
+	return flag.Sel.Name
 }
 
-// contextAt returns C for the job at rel, off (spec 6.5, context): ctx when
+// contextAt returns C for the job or the read at rel, off (spec 6.5, context): ctx when
 // an identifier ctx of type context.Context is in scope there, else
 // r.Context() when a parameter r of type *http.Request is, else
 // context.Background() under the file's name for the context import (one is

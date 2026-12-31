@@ -267,6 +267,12 @@ generated flags (flags.go, setup.go)
 added flags.Setup() to main.go
 `)
 	checkManifest(t, dir2, `{"flags": {"work": {"flagType": "boolean", "defaultValue": true, "description": "Background job main.admin"}}}`)
+
+	// One route is "1 route" without jobs too.
+	runToStep5(t, dir2, []string{"--no-commit", "--key", "page", "--candidate", "route:GET /admin/x"}, `gated page: 1 route
+  main.go:17  GET /admin/x
+generated flags (flags.go, setup.go)
+`)
 }
 
 // TestApplyKeepsOtherFlags: a flag apply didn't create stays in flags.json

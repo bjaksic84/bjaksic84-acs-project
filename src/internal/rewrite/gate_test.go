@@ -658,3 +658,26 @@ func beta(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+// TestAlreadyWrapped: a route gated for a key stays gated for it when another
+// key's gate is around it or inside it (spec 6.5, Idempotence).
+func TestAlreadyWrapped(t *testing.T) {
+	for _, tc := range []struct {
+		expr string
+		want bool
+	}{
+		{"h", false},
+		{"flags.GateFunc(flags.One, h)", true},
+		{"flags.Gate(flags.One, h)", true},
+		{"flags.GateFunc(flags.Two, h)", false},
+		{"flags.GateFunc(flags.Two, flags.GateFunc(flags.One, h))", true},
+		{"flags.GateFunc(flags.One, flags.GateFunc(flags.Two, h))", true},
+		{"flags.GateFunc(flags.Two, wrap(flags.GateFunc(flags.One, h)))", false},
+		{"other.GateFunc(flags.One, h)", false},
+		{"flags.GateFunc(other.One, h)", false},
+	} {
+		if got := alreadyWrapped([]byte(tc.expr), 0, len(tc.expr), "flags", "One"); got != tc.want {
+			t.Errorf("alreadyWrapped(%s) = %v, want %v", tc.expr, got, tc.want)
+		}
+	}
+}

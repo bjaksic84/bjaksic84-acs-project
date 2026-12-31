@@ -17,9 +17,10 @@ type Site struct {
 	Key string
 }
 
-// GateFile wraps the handler expression of every site in sites with
-// flags.Gate or flags.GateFunc (spec 6.5) and makes sure the file imports
-// the flags package. sites must all refer to the single file whose bytes
+// GateFile wraps the handler expression of every route in sites with
+// flags.Gate or flags.GateFunc, and the go statement of every job with an if
+// on flags.Enabled (gateJob), and makes sure the file imports the flags
+// package (spec 6.5). sites must all refer to the single file whose bytes
 // are src. pkg is that file's package, as the caller knows it
 // (internal/load, PLAN S7d note 2): the import name is taken if it is used
 // in the file or at package level in the package, not only in src. The
@@ -84,32 +85,25 @@ func GateFile(src []byte, sites []Site, flagsPath string, pkg Pkg) ([]byte, erro
 	return out, nil
 }
 
-// alreadyWrapped reports whether src[off:end] is already a call to
-// name.Gate or name.GateFunc whose first argument is name.constName
-// (spec 6.5, Idempotence).
+// alreadyWrapped reports whether src[off:end] is a call to name.Gate or
+// name.GateFunc whose first argument is name.constName, or such a call for
+// another key around one (spec 6.5, Idempotence).
 func alreadyWrapped(src []byte, off, end int, name, constName string) bool {
 	expr, err := parser.ParseExpr(string(src[off:end]))
 	if err != nil {
 		return false
 	}
-	call, ok := expr.(*ast.CallExpr)
-	if !ok || len(call.Args) < 1 {
-		return false
+	for {
+		call, ok := expr.(*ast.CallExpr)
+		if !ok || len(call.Args) != 2 {
+			return false
+		}
+		if !isSel(call.Fun, name, "Gate") && !isSel(call.Fun, name, "GateFunc") {
+			return false
+		}
+		if isSel(call.Args[0], name, constName) {
+			return true
+		}
+		expr = call.Args[1]
 	}
-	fun, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || (fun.Sel.Name != "Gate" && fun.Sel.Name != "GateFunc") {
-		return false
-	}
-	recv, ok := fun.X.(*ast.Ident)
-	if !ok || recv.Name != name {
-		return false
-	}
-	flag, ok := call.Args[0].(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	if x, ok := flag.X.(*ast.Ident); !ok || x.Name != name || flag.Sel.Name != constName {
-		return false
-	}
-	return true
 }
